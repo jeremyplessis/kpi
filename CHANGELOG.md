@@ -14,6 +14,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 - **Filtres « Toutes les années » / « Tous les mois » enfin pris en compte** : Sur l'écran KPI, les sélectionner puis cliquer sur « Appliquer les filtres » affichait toute la plage de vos données 🐞
   *Auparavant, ce clic ramenait à la période par défaut des 12 derniers mois, comme si aucun filtre n'avait été choisi. Désormais, seuls un écran ouvert sans filtre ou le lien « Effacer les filtres » appliquent ces 12 derniers mois ; « Toutes les années » / « Tous les mois » couvrent bien du mois le plus ancien au mois le plus récent de votre suivi, et les indicateurs sont recalculés sur cette période complète*
 
+- **Appliquer une période sans choisir d'indicateur enfin possible** : Sur l'écran KPI, changer la période (ex. 2025/01 → 2026/12) puis cliquer sur « Appliquer les filtres » recalcule les indicateurs miniatures sur cette période 🐞
+  *Auparavant, le navigateur bloquait le clic avec « veuillez sélectionner un élément dans la liste » tant qu'aucun indicateur n'était choisi, empêchant de filtrer le tableau de bord seul. Désormais, laisser « — Choisir un indicateur — » affiche le tableau de bord recalculé sur la période demandée, et sélectionner un indicateur continue d'ouvrir sa page détaillée avec la même période*
+
 ---
 
 ## 🎉 **0.0.9** *(26 novembre 2026)*
