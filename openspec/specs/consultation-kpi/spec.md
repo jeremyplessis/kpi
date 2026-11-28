@@ -131,3 +131,93 @@ Lorsque l'indicateur `NbProspects` ou `NbDemandes` est sélectionné, le graphiq
 - **WHEN** le formulaire de filtres de `/kpi` est rendu
 - **THEN** le sélecteur `indicateur` ne porte pas l'attribut HTML `required`
 - **AND** son option par défaut « — Choisir un indicateur — » (valeur vide) reste sélectionnée quand aucun indicateur n'est choisi
+
+### Requirement: Le graphique du taux de ghosting est un histogramme
+
+- **WHEN** l'utilisatrice consulte `/kpi?indicateur=TauxGhosting`
+- **THEN** le graphique affiché est de type `bar` (histogramme), pas `line` (courbe)
+- **AND** chaque mois est représenté par une barre verticale dont la hauteur correspond au taux de ghosting (%) du mois
+- **AND** l'axe Y reste borné entre 0 et 100 %
+- **AND** la couleur des barres est le jaune foncé de la charte graphique `rgba(218, 185, 65, ...)` (#DAB941), identique à la couleur du taux sur la page de détail `/kpi/TauxGhosting`
+
+#### Scenario: Consultation du taux de ghosting
+
+- **WHEN** l'URL est `/kpi?indicateur=TauxGhosting`
+- **THEN** le JavaScript du gabarit instancie `new Chart(ctx, { type: 'bar', ... })` pour le canvas `chartGhosting`
+- **AND** le tooltip affiche le taux en pourcentage avec une décimale
+
+### Requirement: Les libellés de mois sont formatés sur 2 chiffres via le filtre `mois02`
+
+- **WHEN** le graphique affiche des libellés année/mois (taux de ghosting sur `/kpi` et page de détail `/kpi/TauxGhosting`)
+- **THEN** chaque mois est formaté sur exactement 2 chiffres (`01` à `12`)
+- **AND** aucun libellé ne contient plus de 2 chiffres pour le mois (pas de `010`, `0101`, `0102`)
+- **AND** le formatage passe par le filtre Jinja2 personnalisé `mois02` enregistré dans `routes.py`
+
+#### Scenario: Libellés corrects pour les mois à 2 chiffres
+
+- **WHEN** la période couvre octobre à décembre 2026
+- **THEN** les libellés affichés sont `2026/10`, `2026/11`, `2026/12`
+- **AND** aucun libellé `2026/010`, `2026/0101` ou `2026/0102` n'apparaît
+
+#### Scenario: Non-régression des mois à 1 chiffre
+
+- **WHEN** la période couvre janvier à septembre 2026
+- **THEN** les libellés affichés sont `2026/01` à `2026/09` (inchangé)
+
+### Requirement: Le filtre Jinja2 `mois02` existe et formate sur 2 chiffres
+
+- **WHEN** l'application web est instanciée
+- **THEN** le filtre `mois02` est enregistré dans l'environnement Jinja2 (`env.filters["mois02"]`)
+- **AND** `mois02(1)` retourne `"01"`, `mois02(9)` retourne `"09"`, `mois02(10)` retourne `"10"`, `mois02(12)` retourne `"12"`
+
+#### Scenario: Non-régression des autres indicateurs
+
+- **WHEN** l'utilisatrice consulte un autre indicateur (ex. `TauxConversion`, `NbDemandes`)
+- **THEN** le type de graphique de ces indicateurs est inchangé
+
+### Requirement: Un camembert par année pour RdvParCanal
+
+Lorsque l'indicateur sélectionné est `RdvParCanal`, le graphique affiché est un ensemble de camemberts (Chart.js `type: 'pie'`), un par année présente dans la période filtrée.
+
+#### Scenario: Affichage des camemberts
+
+- **WHEN** l'utilisatrice sélectionne l'indicateur « RDV par canal » (`RdvParCanal`)
+- **THEN** un camembert est affiché pour chaque année présente dans les données filtrées
+- **AND** chaque camembert est de type `pie`
+- **AND** chaque part d'un camembert correspond à un canal
+- **AND** la valeur de chaque part est le nombre de RDV de ce canal pour cette année
+
+#### Scenario: Une seule année dans la période
+
+- **WHEN** la période filtrée ne couvre qu'une seule année
+- **THEN** un seul camembert est affiché
+
+#### Scenario: Plusieurs années dans la période
+
+- **WHEN** la période filtrée couvre plusieurs années (ex: 2024, 2025, 2026)
+- **THEN** trois camemberts sont affichés côte à côte, un par année
+- **AND** chaque camembert est titré avec son année
+
+#### Scenario: Canaux sans RDV
+
+- **WHEN** un canal n'a aucun RDV sur une année donnée
+- **THEN** il n'apparaît pas dans le camembert de cette année
+
+### Requirement: Cohérence visuelle des camemberts RdvParCanal
+
+Chaque camembert utilise la même palette de couleurs que les autres graphiques de l'application (fonction `getRandomColor` existante), avec la même couleur pour un canal donné d'une année à l'autre.
+
+#### Scenario: Couleurs cohérentes entre années
+
+- **WHEN** plusieurs camemberts sont affichés
+- **THEN** un même canal a la même couleur dans tous les camemberts
+- **AND** deux canaux différents ont des couleurs différentes
+
+### Requirement: Infobulle des camemberts RdvParCanal
+
+L'infobulle affiche le nom du canal et le nombre de RDV correspondant.
+
+#### Scenario: Survol d'une part
+
+- **WHEN** l'utilisatrice survole une part d'un camembert
+- **THEN** l'infobulle affiche « <canal> : <nombre> RDV »

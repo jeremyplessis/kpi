@@ -17,7 +17,27 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 - **Histogramme détaillé par canal** : Chaque barre mensuelle des indicateurs « Nombre de prospects » et « Nombre de demandes » est désormais empilée par canal 🎨
   *Auparavant, chaque barre affichait le total tous canaux confondus. Désormais, un segment coloré par canal (mail, instagram, formulaire de contact…) apparaît dans chaque barre, avec la légende et un tooltip « canal : valeur ». La hauteur totale de la barre reste identique à l'ancien total*
 
+### ✨ Nouveautés
+
+- **RDV par canal en camemberts** : Sur l'écran KPI, l'indicateur « RDV par canal » s'affiche désormais sous forme de camemberts (un par année) au lieu de barres groupées 📊
+  *Chaque camembert montre la répartition des rendez-vous entre les canaux pour une année donnée, avec une couleur identique pour un même canal d'une année à l'autre. Passez la souris sur une part pour voir « canal : nombre de RDV »*
+
+- **Nombre de conversions regroupé par année** : Sur l'écran KPI, l'indicateur « Nombre de conversions » affiche désormais les conversions regroupées par année, puis par statut (« Tous », « client », « prospect »), puis par canal 📅
+  *Auparavant, les conversions de toutes les années étaient mélangées. Désormais, chaque année forme un bloc dépliable : en dépliant une année, on voit « Tous » (cumul par canal, sans valeur affichée) et les vrais statuts, et en dépliant un statut, le détail par canal. Le total de l'année n'est pas doublé par la ligne « Tous ». Le graphique en barres, lui, n'affiche que les vrais statuts pour éviter un total visuel doublé*
+
+---
+
+## 🎉 **0.0.10** *(28 novembre 2026)*
+
+### ✨ Nouveautés
+
+- **Taux de ghosting en histogramme jaune** : Sur l'écran KPI, le graphique du taux de ghosting s'affiche désormais en barres verticales jaunes (#DAB941) au lieu d'une courbe 🧮
+  *L'histogramme facilite la comparaison directe entre les mois, et le jaune, couleur de la charte graphique, est identique à celle utilisée pour le taux sur la page de détail « Taux de ghosting — Détail mensuel ». L'axe vertical reste gradué de 0 à 100 %*
+
 ### 🐛 Corrections de bugs
+
+- **Libellés de mois enfin corrects sur les graphiques** : Les étiquettes de l'axe horizontal affichaient « 2026/010 » ou « 2026/0101 » au lieu de « 2026/10 » et « 2026/11 » 🐞
+  *Un enchaînement de remplacements de texte transformait le mois 10 en « 010 », 11 en « 0101 », 12 en « 0102 ». Les mois s'affichent désormais toujours sur deux chiffres (01 à 12), sur l'écran KPI comme sur la page de détail du taux de ghosting*
 
 - **Filtres « Toutes les années » / « Tous les mois » enfin pris en compte** : Sur l'écran KPI, les sélectionner puis cliquer sur « Appliquer les filtres » affichait toute la plage de vos données 🐞
   *Auparavant, ce clic ramenait à la période par défaut des 12 derniers mois, comme si aucun filtre n'avait été choisi. Désormais, seuls un écran ouvert sans filtre ou le lien « Effacer les filtres » appliquent ces 12 derniers mois ; « Toutes les années » / « Tous les mois » couvrent bien du mois le plus ancien au mois le plus récent de votre suivi, et les indicateurs sont recalculés sur cette période complète*

@@ -810,7 +810,7 @@ class TestPageKpiGhosting(unittest.TestCase):
     def test_tableau_autre_indicateur_2d_definit_isratio_a_zero(self) -> None:
         """Pour un indicateur à 2 dimensions non ratio, isRatio vaut 0."""
         _reponse = self._client.get(
-            "/kpi?indicateur=NbConversions&annee_debut=2026&mois_debut=1"
+            "/kpi?indicateur=RdvParCanal&annee_debut=2026&mois_debut=1"
             "&annee_fin=2026&mois_fin=12"
         )
         self.assertEqual(_reponse.status_code, 200)
@@ -861,6 +861,50 @@ class TestPageKpiGhosting(unittest.TestCase):
         self.assertEqual(_reponse.status_code, 200)
         self.assertNotIn("node.total || node", _reponse.text)
         self.assertNotIn("total || 0", _reponse.text)
+
+    def test_graphique_ghosting_en_histogramme(self) -> None:
+        """Le graphique du taux de ghosting est un histogramme (bar).
+
+        Change 41-tx-ghosting-histogramme : le canvas chartGhosting doit
+        être instancié avec type 'bar' et non 'line'.
+        """
+        _reponse = self._client.get("/kpi?indicateur=TauxGhosting")
+        self.assertEqual(_reponse.status_code, 200)
+        # Le canvas du graphique ghosting est présent.
+        self.assertIn('id="chartGhosting"', _reponse.text)
+        # Le graphique est bien un histogramme (bar), pas une courbe (line).
+        self.assertIn("type: 'bar'", _reponse.text)
+        # Les barres sont en jaune foncé #DAB941 (charte graphique),
+        # cohérent avec la page de détail /kpi/TauxGhosting.
+        self.assertIn("rgba(218, 185, 65, 0.7)", _reponse.text)
+        self.assertIn("rgba(218, 185, 65, 1)", _reponse.text)
+        # Non-régression : le graphique de la page de détail combinée
+        # (kpi_ghosting.html) n'est pas concerné par ce test.
+
+    def test_graphique_conversion_non_regression(self) -> None:
+        """Le graphique d'un autre indicateur n'est pas affecté."""
+        _reponse = self._client.get("/kpi?indicateur=TauxConversion")
+        self.assertEqual(_reponse.status_code, 200)
+        # La page de conversion n'a pas de canvas chartGhosting dédié.
+        self.assertNotIn('id="chartGhosting"', _reponse.text)
+
+    def test_libelles_mois_sur_deux_chiffres(self) -> None:
+        """Les libellés de mois sont formatés sur 2 chiffres, sans artefact.
+
+        Change 41-tx-ghosting-histogramme : le filtre Jinja2
+        ``"%02d"|format(mois)`` remplace la chaîne de ``replace`` en
+        cascade qui produisait « 2025/0102 » au lieu de « 2025/12 ».
+        Le jeu de test contient décembre 2025 : on vérifie le bon libellé.
+        """
+        _reponse = self._client.get("/kpi?indicateur=TauxGhosting")
+        self.assertEqual(_reponse.status_code, 200)
+        # Libellé correct pour décembre 2025 (mois 12, le pire cas de
+        # l'ancien replace en cascade qui produisait « 2025/0102 »).
+        self.assertIn('"2025/12"', _reponse.text)
+        # Aucun artefact de l'ancien replace en cascade.
+        self.assertNotIn("2025/0102", _reponse.text)
+        self.assertNotIn("2026/010", _reponse.text)
+        self.assertNotIn("2026/0101", _reponse.text)
 
 
 class TestPageKpiConversion(unittest.TestCase):
@@ -947,6 +991,152 @@ class TestPageKpiConversion(unittest.TestCase):
             "_detailAgg.confirmations / _detailAgg.demandes * 100",
             _reponse.text,
         )
+
+    def test_nb_conversions_regroupe_par_annee(self) -> None:
+        """L'indicateur NbConversions affiche 3 dimensions (année, statut, canal)."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=NbConversions&annee_debut=2026&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('id="corps-tableau"', _reponse.text)
+        # 3 dimensions → graphique stacked (barres empilées)
+        self.assertIn('id="chartStacked"', _reponse.text)
+        # isRatio = 0 (indicateur non ratio)
+        self.assertIn("const isRatio = 0;", _reponse.text)
+        # L'année 2026 apparaît dans les dimensions JS
+        self.assertIn('"2026"', _reponse.text)
+
+    def test_nb_conversions_graphique_exclut_tous(self) -> None:
+        """Le graphique stacked exclut la catégorie fictive « Tous ».
+
+        Le tableau dépliable conserve « Tous » (données JS globales), mais
+        le bloc chartStacked ne doit pas contenir key2 = "Tous".
+        """
+        _reponse = self._client.get(
+            "/kpi?indicateur=NbConversions&annee_debut=2026&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Extraire le bloc JS du graphique stacked
+        _texte = _reponse.text
+        _idx = _texte.find('id="chartStacked"')
+        self.assertGreater(_idx, 0)
+        _bloc_graphique = _texte[_idx:_idx + 3000]
+        # Dans le bloc graphique, aucune ligne ne doit définir key2 = "Tous"
+        self.assertNotIn('key2 = "Tous"', _bloc_graphique)
+
+    def test_nb_conversions_total_tableau_exclut_tous(self) -> None:
+        """calculateTotals exclut la clé « Tous » de la somme du parent (mais calcule son total)."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=NbConversions&annee_debut=2026&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Le filtre anti-double-comptage est présent dans le JS du tableau
+        self.assertIn('if (key === "Tous") continue;', _reponse.text)
+
+    def test_nb_conversions_cellule_tous_vide(self) -> None:
+        """La cellule de valeur de la ligne « Tous » est vide dans generateTableHTML."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=NbConversions&annee_debut=2026&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # La condition de cellule vide pour « Tous » est présente dans le JS
+        self.assertIn('key === "Tous"', _reponse.text)
+        self.assertIn('<td style="text-align: right;"></td>', _reponse.text)
+
+
+class TestPageKpiRdvParCanal(unittest.TestCase):
+    """Tests de la page KPI pour l'indicateur RDV par canal (camemberts).
+
+    L'indicateur RdvParCanal doit s'afficher sous forme de camemberts
+    (Chart.js ``type: 'pie'``), un par année présente dans les données.
+    """
+
+    def setUp(self) -> None:
+        """Prépare une base temporaire avec des RDV sur deux années."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _suivi = SuiviRepository(_base)
+            # 2025 : 2 RDV par mail, 1 RDV par instagram
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 6, 10), personne="Alice",
+                statut_contact="prospect",
+                action_public="Demande", canal="mail",
+                action_photographe="RDV", canal2="mail",
+            ))
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 9, 15), personne="Bob",
+                statut_contact="prospect",
+                action_public="Demande", canal="mail",
+                action_photographe="RDV", canal2="mail",
+            ))
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 11, 3), personne="Chloe",
+                statut_contact="prospect",
+                action_public="Demande", canal="instagram",
+                action_photographe="RDV", canal2="instagram",
+            ))
+            # 2026 : 1 RDV par téléphone
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2026, 2, 14), personne="David",
+                statut_contact="client",
+                action_public="Demande", canal="téléphone",
+                action_photographe="RDV", canal2="téléphone",
+            ))
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire."""
+        self._dossier.cleanup()
+
+    def test_camemberts_pie_par_annee(self) -> None:
+        """La page contient un camembert (type: 'pie') par année.
+
+        Avec des RDV en 2025 et 2026 (période explicite), deux canvas
+        avec ``type: 'pie'`` doivent être générés, titrés chacun avec
+        leur année.
+        """
+        _reponse = self._client.get(
+            "/kpi?indicateur=RdvParCanal&annee_debut=2025&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Deux camemberts, un par année
+        self.assertEqual(_reponse.text.count("type: 'pie'"), 2)
+        self.assertIn('id="pie-2025"', _reponse.text)
+        self.assertIn('id="pie-2026"', _reponse.text)
+        # Titres des années
+        self.assertIn("camembert-titre", _reponse.text)
+        # Infobulle au format « <canal> : <nombre> RDV »
+        self.assertIn("' RDV'", _reponse.text)
+
+    def test_camembert_donnees_canaux(self) -> None:
+        """Les canaux et valeurs apparaissent dans les données des camemberts."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=RdvParCanal&annee_debut=2025&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Canaux présents dans les labels des camemberts
+        self.assertIn('labels.push("mail")', _reponse.text)
+        self.assertIn('labels.push("instagram")', _reponse.text)
+        self.assertIn('labels.push("téléphone")', _reponse.text)
+        # Valeurs sommées par canal
+        self.assertIn("data.push(2.0)", _reponse.text)  # mail 2025
+        self.assertIn("data.push(1.0)", _reponse.text)  # instagram 2025, téléphone 2026
 
 
 class TestCharteGraphique(unittest.TestCase):

@@ -103,6 +103,11 @@ def formater_date_fr(_valeur: date | None) -> str:
     return f"{_valeur.day:02d}/{_valeur.month:02d}/{_valeur.year}"
 
 
+def formater_mois_02d(_mois: int) -> str:
+    """Formate un numéro de mois sur 2 chiffres (01 à 12)."""
+    return f"{_mois:02d}"
+
+
 def _periode_par_defaut(
     _aujourdhui: date | None = None,
 ) -> tuple[int, int, int, int]:
@@ -147,6 +152,7 @@ class ApplicationWeb:
         _dossier_gabarits = Path(__file__).parent / "gabarits"
         self.modeles = Jinja2Templates(directory=str(_dossier_gabarits))
         self.modeles.env.filters["date_fr"] = formater_date_fr
+        self.modeles.env.filters["mois02"] = formater_mois_02d
         self.modeles.env.globals["version"] = __version__
         self.modeles.env.globals["url_changelog"] = self._url_changelog()
         self.application = FastAPI(title="Suivi d'activité")
