@@ -507,8 +507,10 @@
       if (!ctx) return;
       
       // Regrouper par les 2 premières dimensions, sommer la troisième
+      // Exclure la catégorie fictive « Tous » pour éviter le double affichage
       const groups = {};
       {% for _ligne in lignes_indicateur %}
+      {% if _ligne.dimensions[1] != "Tous" %}
       {
         const key1 = "{{ _ligne.dimensions[0] }}";
         const key2 = "{{ _ligne.dimensions[1] }}";
@@ -523,6 +525,7 @@
         }
         groups[key1][key2] += value;
       }
+      {% endif %}
       {% endfor %}
       
       // Créer datasets pour chaque valeur de la 3ème dimension
@@ -724,10 +727,13 @@ function buildHierarchy(data, dimensions) {
       }
     } else {
       // Nœuds intermédiaires : on descend, puis on somme les totaux
+      // La clé « Tous » est un statut fictif : on calcule son total mais on
+      // l'exclut de la somme du parent pour éviter le double comptage.
       let total = 0, demandes = 0, reponses = 0, hasDetail = false;
       for (const key in node.children) {
         const child = node.children[key];
         calculateTotals(child);
+        if (key === "Tous") continue;
         total += child.total !== undefined ? child.total : 0;
         if (child.hasDetail) {
           demandes += child.demandes;
@@ -787,7 +793,10 @@ function generateTableHTML(hierarchy, dimensions, depth = 0, pathPrefix = '', le
     } else {
       brut = node.valeur;
     }
-    const valueCell = `<td style="text-align: right;">${formatValue(brut)}</td>`;
+    // Ligne « Tous » (statut fictif) : cellule de valeur vide
+    const valueCell = key === "Tous"
+      ? '<td style="text-align: right;"></td>'
+      : `<td style="text-align: right;">${formatValue(brut)}</td>`;
     
     // Zebra striping sur les lignes finales (sans enfants)
     const zebraClass = isLeaf ? (leafCounter.n++ % 2 === 0 ? ' feuille-pair' : ' feuille-impair') : '';
