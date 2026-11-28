@@ -18,9 +18,12 @@ Les autres indicateurs temporels (`NbProspects`, `NbDemandes`, `RdvParCanal`) ut
 
 Le template `kpi.html` gère déjà les tableaux multi-dimensions de manière générique via le mécanisme de dépliement hiérarchique existant.
 
+**Graphique** : le graphique en barres empilées à 3 dimensions (`chartStacked`) exclut la catégorie fictive « Tous » (filtrage côté template, dans la boucle Jinja qui alimente le JS du graphique). Le tableau dépliable conserve « Tous ».
+
 ## Alternatives écartées
 
-- **Supprimer le niveau « Tous »** : testé puis abandonné — l'utilisatrice souhaite conserver le cumul par canal au niveau 2.
+- **Supprimer le niveau « Tous » du jeu de résultat** : testé puis abandonné — l'utilisatrice souhaite conserver le cumul par canal au niveau 2 du tableau.
+- **Filtrer « Tous » côté moteur (calculer_periode)** : écarté — le tableau a besoin de la ligne « Tous », seul le graphique doit l'exclure.
 - **Modifier aussi le Taux de conversion** : hors périmètre de la demande.
 
 ## Impact

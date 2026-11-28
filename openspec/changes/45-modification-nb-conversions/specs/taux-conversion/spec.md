@@ -24,7 +24,7 @@ Le niveau 1 (année) est un regroupement : le cumul de l'année ne doit **pas** 
 
 - **WHEN** on agrège les conversions au niveau de l'année
 - **THEN** le total de l'année = somme des vrais statuts uniquement (client + prospect)
-- **AND** le statut fictif « Tous » n'est pas inclus dans ce cumul (il est déjà la somme des vrais statuts)
+- **AND** le statut fictif « Tous » n'est pas inclus dans ce cumul
 
 #### Scenario: Confirmation dans la période = conversion, associée à son année
 
@@ -42,3 +42,14 @@ Le niveau 1 (année) est un regroupement : le cumul de l'année ne doit **pas** 
 - **WHEN** la période filtrée couvre 2025 et 2026 (ex. « Toutes les années »)
 - **THEN** deux blocs année apparaissent : 2025 puis 2026, chacun avec « Tous » + statuts → canaux
 - **AND** les conversions de 2025 ne sont pas mélangées avec celles de 2026
+
+### Requirement: Le graphique exclut la catégorie fictive « Tous »
+
+Le tableau dépliable affiche « Tous » au niveau 2, mais le graphique en barres empilées (indicateurs à 3 dimensions) **ne doit pas** afficher la catégorie fictive « Tous » comme dataset : sinon le total visuel serait doublé (barre « Tous » + barres des vrais statuts).
+
+#### Scenario: Graphique stacked sans « Tous »
+
+- **WHEN** l'utilisatrice affiche l'indicateur « Nombre de conversions » (3 dimensions)
+- **THEN** le graphique `chartStacked` regroupe les données par (année, statut) en excluant le statut fictif « Tous »
+- **AND** les datasets du graphique ne contiennent que les vrais statuts (client, prospect)
+- **AND** le tableau dépliable conserve bien la ligne « Tous » au niveau 2

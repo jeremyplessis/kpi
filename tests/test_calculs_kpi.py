@@ -310,13 +310,13 @@ class TestNbConversions(unittest.TestCase):
     _FIN = (2025, 3)
 
     def test_ligne_tous(self) -> None:
-        """3 Confirmations dans P (Bob, Chloé, Franck) — total pour l'année 2025."""
+        """3 Confirmations dans P (Bob, Chloé, Franck) — total « Tous » pour 2025."""
         _lignes = NbConversions().calculer_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
         _total = sum(
             _l.valeur for _l in _lignes
-            if _l.dimensions[0] == "2025"
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
         )
         self.assertEqual(int(_total), 3)
 
@@ -344,7 +344,7 @@ class TestNbConversions(unittest.TestCase):
         _lignes = NbConversions().calculer_periode(_ev, self._DEBUT, self._FIN)
         _total = sum(
             _l.valeur for _l in _lignes
-            if _l.dimensions[0] == "2025"
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
         )
         self.assertEqual(int(_total), 3)  # pas 4
 
@@ -366,11 +366,11 @@ class TestNbConversions(unittest.TestCase):
         self.assertIn("2026", _annees)
         _total_2025 = sum(
             _l.valeur for _l in _lignes
-            if _l.dimensions[0] == "2025"
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
         )
         _total_2026 = sum(
             _l.valeur for _l in _lignes
-            if _l.dimensions[0] == "2026"
+            if _l.dimensions[0] == "2026" and _l.dimensions[1] == "Tous"
         )
         # 2025 : Bob fév, Bob mars, Chloé mars, Franck mars = 4
         self.assertEqual(int(_total_2025), 4)
@@ -385,13 +385,34 @@ class TestNbConversions(unittest.TestCase):
         _annees = {_l.dimensions[0] for _l in _lignes}
         self.assertEqual(_annees, {"2025"})
 
-    def test_aucune_ligne_tous(self) -> None:
-        """Aucune ligne avec dimensions[1] == 'Tous' dans le résultat."""
+    def test_ligne_tous_presente(self) -> None:
+        """Des lignes avec dimensions[1] == 'Tous' existent (cumul par canal)."""
         _lignes = NbConversions().calculer_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
         _tous = [_l for _l in _lignes if _l.dimensions[1] == "Tous"]
-        self.assertEqual(len(_tous), 0)
+        self.assertGreater(len(_tous), 0)
+
+    def test_cumul_annee_sans_double_comptage(self) -> None:
+        """Le cumul de l'année = somme des vrais statuts, pas « Tous » + statuts.
+
+        3 Confirmations dans P : total année 2025 = 3 (pas 6 si on comptait
+        « Tous » en plus des vrais statuts).
+        """
+        _lignes = NbConversions().calculer_periode(
+            self._TOUS, self._DEBUT, self._FIN
+        )
+        _total_vrais_statuts = sum(
+            _l.valeur for _l in _lignes
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] != "Tous"
+        )
+        _total_tous = sum(
+            _l.valeur for _l in _lignes
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
+        )
+        # « Tous » = somme des vrais statuts (pas un double comptage)
+        self.assertEqual(int(_total_vrais_statuts), 3)
+        self.assertEqual(int(_total_tous), 3)
 
 
 class TestTauxConversion(unittest.TestCase):

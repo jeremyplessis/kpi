@@ -15,12 +15,17 @@
 - [ ] 2.5 Test : période sur 1 seule année → 1 seul bloc année
 - [ ] 2.6 Non-régression : `python -m unittest discover -s tests` — tous les tests passent
 
-## 3. Tests web
+## 3. Graphique sans « Tous »
 
-- [ ] 3.1 Test dans `tests/test_web.py` : GET `/kpi?indicateur=NbConversions` retourne 200, tableau 3 dimensions avec années — verify: le rendu inclut les dimensions année
-- [ ] 3.2 Non-régression web : tous les tests web passent
+- [ ] 3.1 Modifier `src/kpi/web/gabarits/kpi.html` : dans la boucle Jinja du graphique 3D (`chartStacked`), ajouter `{% if _ligne.dimensions[1] != "Tous" %}` pour exclure la catégorie fictive — verify: `grep -n 'Tous' src/kpi/web/gabarits/kpi.html` montre le filtre
+- [ ] 3.2 Le tableau dépliable conserve « Tous » (pas de filtre dans cette partie du template)
 
-## 4. Vérification manuelle et style
+## 4. Tests web
 
-- [ ] 4.1 Lancer l'application, ouvrir `/kpi`, sélectionner « Nombre de conversions » sur « Toutes les années » — verify: hiérarchie année → Tous/statut → canal
-- [ ] 4.2 `pycodestyle src/ tests/` sans erreur sur les fichiers modifiés
+- [ ] 4.1 Test dans `tests/test_web.py` : GET `/kpi?indicateur=NbConversions` → le JS du graphique ne contient pas `"Tous"` comme key2, mais le tableau oui — verify: recherche de `key2 = "Tous"` absent, présence de `"Tous"` ailleurs dans le HTML
+- [ ] 4.2 Non-régression web : tous les tests web passent
+
+## 5. Vérification manuelle et style
+
+- [ ] 5.1 Lancer l'application, ouvrir `/kpi`, sélectionner « Nombre de conversions » sur « Toutes les années » — verify: tableau avec Tous/statut → canal, graphique sans « Tous »
+- [ ] 5.2 `pycodestyle src/ tests/` sans erreur sur les fichiers modifiés
