@@ -355,7 +355,7 @@
   </script>
   
   {% elif indicateur_selectionne in ("NbProspects", "NbDemandes") %}
-  <!-- Courbe par année/mois (somme sur les canaux) pour les indicateurs à 3 dimensions année/mois/canal -->
+  <!-- Histogramme par année/mois (somme sur les canaux) pour les indicateurs à 3 dimensions année/mois/canal -->
   <div style="height: 400px;"><canvas id="chartCourbe"></canvas></div>
   <script>
     document.addEventListener('DOMContentLoaded', function() {
@@ -375,18 +375,15 @@
       const labels = Object.keys(parMois).sort();
 
       new Chart(ctx, {
-        type: 'line',
+        type: 'bar',
         data: {
           labels: labels,
           datasets: [{
             label: '{{ indicateur_libelle }}',
             data: labels.map(label => parMois[label]),
-            backgroundColor: 'rgba(53, 63, 56, 0.15)',
+            backgroundColor: 'rgba(53, 63, 56, 0.7)',
             borderColor: 'rgba(53, 63, 56, 1)',
-            borderWidth: 2,
-            fill: true,
-            tension: 0.3,
-            pointRadius: 3
+            borderWidth: 1
           }]
         },
         options: {

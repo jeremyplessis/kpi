@@ -139,6 +139,16 @@ class TestEcranKPI(unittest.TestCase):
         _texte = _reponse.text
         self.assertIn("Nombre de prospects", _texte)
 
+    def test_kpi_nb_prospects_rendu_histogramme(self):
+        """L'indicateur NbProspects est rendu en histogramme (bar), pas en courbe."""
+        _reponse = self.client.get("/kpi?indicateur=NbProspects")
+        self.assertEqual(_reponse.status_code, 200)
+        _texte = _reponse.text
+        self.assertIn("type: 'bar'", _texte)
+        # Les propriétés de courbe ne doivent plus être présentes dans le bloc NbProspects
+        self.assertNotIn("fill: true", _texte)
+        self.assertNotIn("tension: 0.3", _texte)
+
     def test_kpi_taux_ghosting_affiche_les_donnees(self):
         """L'indicateur TauxGhosting affiche correctement les données."""
         _reponse = self.client.get("/kpi?indicateur=TauxGhosting")
