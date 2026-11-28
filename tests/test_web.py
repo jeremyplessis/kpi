@@ -862,6 +862,50 @@ class TestPageKpiGhosting(unittest.TestCase):
         self.assertNotIn("node.total || node", _reponse.text)
         self.assertNotIn("total || 0", _reponse.text)
 
+    def test_graphique_ghosting_en_histogramme(self) -> None:
+        """Le graphique du taux de ghosting est un histogramme (bar).
+
+        Change 41-tx-ghosting-histogramme : le canvas chartGhosting doit
+        être instancié avec type 'bar' et non 'line'.
+        """
+        _reponse = self._client.get("/kpi?indicateur=TauxGhosting")
+        self.assertEqual(_reponse.status_code, 200)
+        # Le canvas du graphique ghosting est présent.
+        self.assertIn('id="chartGhosting"', _reponse.text)
+        # Le graphique est bien un histogramme (bar), pas une courbe (line).
+        self.assertIn("type: 'bar'", _reponse.text)
+        # Les barres sont en jaune foncé #DAB941 (charte graphique),
+        # cohérent avec la page de détail /kpi/TauxGhosting.
+        self.assertIn("rgba(218, 185, 65, 0.7)", _reponse.text)
+        self.assertIn("rgba(218, 185, 65, 1)", _reponse.text)
+        # Non-régression : le graphique de la page de détail combinée
+        # (kpi_ghosting.html) n'est pas concerné par ce test.
+
+    def test_graphique_conversion_non_regression(self) -> None:
+        """Le graphique d'un autre indicateur n'est pas affecté."""
+        _reponse = self._client.get("/kpi?indicateur=TauxConversion")
+        self.assertEqual(_reponse.status_code, 200)
+        # La page de conversion n'a pas de canvas chartGhosting dédié.
+        self.assertNotIn('id="chartGhosting"', _reponse.text)
+
+    def test_libelles_mois_sur_deux_chiffres(self) -> None:
+        """Les libellés de mois sont formatés sur 2 chiffres, sans artefact.
+
+        Change 41-tx-ghosting-histogramme : le filtre Jinja2
+        ``"%02d"|format(mois)`` remplace la chaîne de ``replace`` en
+        cascade qui produisait « 2025/0102 » au lieu de « 2025/12 ».
+        Le jeu de test contient décembre 2025 : on vérifie le bon libellé.
+        """
+        _reponse = self._client.get("/kpi?indicateur=TauxGhosting")
+        self.assertEqual(_reponse.status_code, 200)
+        # Libellé correct pour décembre 2025 (mois 12, le pire cas de
+        # l'ancien replace en cascade qui produisait « 2025/0102 »).
+        self.assertIn('"2025/12"', _reponse.text)
+        # Aucun artefact de l'ancien replace en cascade.
+        self.assertNotIn("2025/0102", _reponse.text)
+        self.assertNotIn("2026/010", _reponse.text)
+        self.assertNotIn("2026/0101", _reponse.text)
+
 
 class TestPageKpiConversion(unittest.TestCase):
     """Tests de la page KPI pour l'indicateur Taux de conversion.
