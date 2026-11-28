@@ -9,6 +9,11 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ## 🔜 **À venir** *(Next Release)*
 
+### 🛠️ Améliorations
+
+- **Nombre de prospects en histogramme** : Le graphique de l'indicateur « Nombre de prospects » s'affiche désormais en barres 📊
+  *Auparavant en courbe, l'histogramme facilite la comparaison mois par mois des valeurs discrètes. « Nombre de demandes » suit le même affichage, les totaux restent identiques*
+
 ### 🐛 Corrections de bugs
 
 - **Filtres « Toutes les années » / « Tous les mois » enfin pris en compte** : Sur l'écran KPI, les sélectionner puis cliquer sur « Appliquer les filtres » affichait toute la plage de vos données 🐞
