@@ -7,15 +7,7 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
-## 🔜 **À venir** *(Next Release)*
-
-### 🛠️ Améliorations
-
-- **Nombre de prospects en histogramme** : Le graphique de l'indicateur « Nombre de prospects » s'affiche désormais en barres 📊
-  *Auparavant en courbe, l'histogramme facilite la comparaison mois par mois des valeurs discrètes. « Nombre de demandes » suit le même affichage, les totaux restent identiques*
-
-- **Histogramme détaillé par canal** : Chaque barre mensuelle des indicateurs « Nombre de prospects » et « Nombre de demandes » est désormais empilée par canal 🎨
-  *Auparavant, chaque barre affichait le total tous canaux confondus. Désormais, un segment coloré par canal (mail, instagram, formulaire de contact…) apparaît dans chaque barre, avec la légende et un tooltip « canal : valeur ». La hauteur totale de la barre reste identique à l'ancien total*
+## 🎉 **0.0.11** *(29 novembre 2026)*
 
 ### ✨ Nouveautés
 
@@ -24,6 +16,14 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 - **Nombre de conversions regroupé par année** : Sur l'écran KPI, l'indicateur « Nombre de conversions » affiche désormais les conversions regroupées par année, puis par statut (« Tous », « client », « prospect »), puis par canal 📅
   *Auparavant, les conversions de toutes les années étaient mélangées. Désormais, chaque année forme un bloc dépliable : en dépliant une année, on voit « Tous » (cumul par canal, sans valeur affichée) et les vrais statuts, et en dépliant un statut, le détail par canal. Le total de l'année n'est pas doublé par la ligne « Tous ». Le graphique en barres, lui, n'affiche que les vrais statuts pour éviter un total visuel doublé*
+
+### 🛠️ Améliorations
+
+- **Nombre de prospects en histogramme** : Le graphique de l'indicateur « Nombre de prospects » s'affiche désormais en barres 📊
+  *Auparavant en courbe, l'histogramme facilite la comparaison mois par mois des valeurs discrètes. « Nombre de demandes » suit le même affichage, les totaux restent identiques*
+
+- **Histogramme détaillé par canal** : Chaque barre mensuelle des indicateurs « Nombre de prospects » et « Nombre de demandes » est désormais empilée par canal 🎨
+  *Auparavant, chaque barre affichait le total tous canaux confondus. Désormais, un segment coloré par canal (mail, instagram, formulaire de contact…) apparaît dans chaque barre, avec la légende et un tooltip « canal : valeur ». La hauteur totale de la barre reste identique à l'ancien total*
 
 ---
 
