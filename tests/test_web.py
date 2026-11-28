@@ -810,7 +810,7 @@ class TestPageKpiGhosting(unittest.TestCase):
     def test_tableau_autre_indicateur_2d_definit_isratio_a_zero(self) -> None:
         """Pour un indicateur à 2 dimensions non ratio, isRatio vaut 0."""
         _reponse = self._client.get(
-            "/kpi?indicateur=NbConversions&annee_debut=2026&mois_debut=1"
+            "/kpi?indicateur=RdvParCanal&annee_debut=2026&mois_debut=1"
             "&annee_fin=2026&mois_fin=12"
         )
         self.assertEqual(_reponse.status_code, 200)
@@ -991,6 +991,21 @@ class TestPageKpiConversion(unittest.TestCase):
             "_detailAgg.confirmations / _detailAgg.demandes * 100",
             _reponse.text,
         )
+
+    def test_nb_conversions_regroupe_par_annee(self) -> None:
+        """L'indicateur NbConversions affiche 3 dimensions (année, statut, canal)."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=NbConversions&annee_debut=2026&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('id="corps-tableau"', _reponse.text)
+        # 3 dimensions → graphique stacked (barres empilées)
+        self.assertIn('id="chartStacked"', _reponse.text)
+        # isRatio = 0 (indicateur non ratio)
+        self.assertIn("const isRatio = 0;", _reponse.text)
+        # L'année 2026 apparaît dans les dimensions JS
+        self.assertIn('"2026"', _reponse.text)
 
 
 class TestPageKpiRdvParCanal(unittest.TestCase):
