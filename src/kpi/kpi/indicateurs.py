@@ -355,28 +355,18 @@ class NbConversions(Indicateur):
         _, _statut, _canal = _calculer_demandeurs_ouverts(
             _tous_evenements, _debut, _fin
         )
-        # Agrégation par (année, statut, canal), par (année, canal) cumul
+        # Agrégation par (année, statut, canal) uniquement — pas de niveau « Tous »
         _par_annee_statut_canal: dict[tuple[int, str, str], int] = defaultdict(int)
-        _par_annee_canal: dict[tuple[int, str], int] = defaultdict(int)
         _par_annee_statut: dict[tuple[int, str], int] = defaultdict(int)
         for (_personne, _annee), _nb in _conf_par_personne_annee.items():
             _s = _statut.get(_personne, "prospect")
             _c = _canal.get(_personne, "(vide)")
             _par_annee_statut_canal[(_annee, _s, _c)] += _nb
             _par_annee_statut[(_annee, _s)] += _nb
-            _par_annee_canal[(_annee, _c)] += _nb
         _lignes: list[LigneIndicateur] = []
-        _annees = sorted({_a for (_a, _c) in _par_annee_canal})
+        _annees = sorted({_a for (_a, _s) in _par_annee_statut})
         for _annee in _annees:
-            # Canaux cumulés sous « Tous » pour cette année
-            for _c in sorted(_c for (_a, _c) in _par_annee_canal if _a == _annee):
-                _lignes.append(
-                    LigneIndicateur(
-                        dimensions=(str(_annee), "Tous", _c),
-                        valeur=float(_par_annee_canal[(_annee, _c)]),
-                    )
-                )
-            # Détail par statut puis canal pour cette année
+            # Niveau 2 : statut, niveau 3 : canal
             for _s in sorted(_s for (_a, _s) in _par_annee_statut if _a == _annee):
                 _canaux = sorted(
                     _c for (_a, _ss, _c) in _par_annee_statut_canal

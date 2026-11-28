@@ -310,13 +310,13 @@ class TestNbConversions(unittest.TestCase):
     _FIN = (2025, 3)
 
     def test_ligne_tous(self) -> None:
-        """3 Confirmations dans P (Bob, Chloé, Franck) — somme des canaux sous « Tous » pour 2025."""
+        """3 Confirmations dans P (Bob, Chloé, Franck) — total pour l'année 2025."""
         _lignes = NbConversions().calculer_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
         _total = sum(
             _l.valeur for _l in _lignes
-            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
+            if _l.dimensions[0] == "2025"
         )
         self.assertEqual(int(_total), 3)
 
@@ -344,7 +344,7 @@ class TestNbConversions(unittest.TestCase):
         _lignes = NbConversions().calculer_periode(_ev, self._DEBUT, self._FIN)
         _total = sum(
             _l.valeur for _l in _lignes
-            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
+            if _l.dimensions[0] == "2025"
         )
         self.assertEqual(int(_total), 3)  # pas 4
 
@@ -366,11 +366,11 @@ class TestNbConversions(unittest.TestCase):
         self.assertIn("2026", _annees)
         _total_2025 = sum(
             _l.valeur for _l in _lignes
-            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
+            if _l.dimensions[0] == "2025"
         )
         _total_2026 = sum(
             _l.valeur for _l in _lignes
-            if _l.dimensions[0] == "2026" and _l.dimensions[1] == "Tous"
+            if _l.dimensions[0] == "2026"
         )
         # 2025 : Bob fév, Bob mars, Chloé mars, Franck mars = 4
         self.assertEqual(int(_total_2025), 4)
@@ -384,6 +384,14 @@ class TestNbConversions(unittest.TestCase):
         )
         _annees = {_l.dimensions[0] for _l in _lignes}
         self.assertEqual(_annees, {"2025"})
+
+    def test_aucune_ligne_tous(self) -> None:
+        """Aucune ligne avec dimensions[1] == 'Tous' dans le résultat."""
+        _lignes = NbConversions().calculer_periode(
+            self._TOUS, self._DEBUT, self._FIN
+        )
+        _tous = [_l for _l in _lignes if _l.dimensions[1] == "Tous"]
+        self.assertEqual(len(_tous), 0)
 
 
 class TestTauxConversion(unittest.TestCase):
