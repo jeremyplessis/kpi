@@ -20,7 +20,7 @@ Le template `kpi.html` gère déjà les tableaux multi-dimensions de manière g�
 
 **Graphique** : le graphique en barres empilées à 3 dimensions (`chartStacked`) exclut la catégorie fictive « Tous » (filtrage côté template, dans la boucle Jinja qui alimente le JS du graphique). Le tableau dépliable conserve « Tous ».
 
-**Total du tableau dépliable** : dans `calculateTotals` (JS du template), le cumul d'un nœud intermédiaire exclut la clé `"Tous"` pour éviter le double comptage au niveau de l'année. La ligne « Tous » reste affichée et dépliable.
+**Total du tableau dépliable** : dans `calculateTotals` (JS du template), le cumul d'un nœud intermédiaire exclut la clé `"Tous"` pour éviter le double comptage au niveau de l'année. Dans `generateTableHTML`, la cellule de valeur de la ligne « Tous » est rendue vide (option retenue par l'utilisatrice : pas de valeur affichée pour « Tous », seul le dépliement par canal a du sens).
 
 ## Alternatives écartées
 

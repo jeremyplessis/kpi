@@ -18,13 +18,15 @@
 ## 3. Graphique et total du tableau sans double comptage de « Tous »
 
 - [ ] 3.1 Modifier `src/kpi/web/gabarits/kpi.html` : dans la boucle Jinja du graphique 3D (`chartStacked`), ajouter `{% if _ligne.dimensions[1] != "Tous" %}` pour exclure la catégorie fictive — verify: `grep -n 'Tous' src/kpi/web/gabarits/kpi.html` montre le filtre
-- [ ] 3.2 Modifier `calculateTotals` dans `kpi.html` : exclure la clé `"Tous"` du cumul des nœuds intermédiaires (`if (key === "Tous") continue;`) — verify: le total d'une année = somme des vrais statuts
-- [ ] 3.3 Le tableau dépliable conserve « Tous » affiché et dépliable au niveau 2
+- [ ] 3.2 Modifier `calculateTotals` dans `kpi.html` : calculer le total de tous les enfants (y compris « Tous »), mais exclure la clé `"Tous"` uniquement de la somme du parent — verify: le total d'une année = somme des vrais statuts
+- [ ] 3.3 Modifier `generateTableHTML` dans `kpi.html` : quand la clé du nœud est « Tous », rendre la cellule de valeur vide — verify: pas de « 0 » affiché pour « Tous »
+- [ ] 3.4 Le tableau dépliable conserve « Tous » dépliable au niveau 2 (détail par canal accessible)
 
 ## 4. Tests web
 
 - [ ] 4.1 Test dans `tests/test_web.py` : GET `/kpi?indicateur=NbConversions` → le JS du graphique ne contient pas `"Tous"` comme key2 — verify: `test_nb_conversions_graphique_exclut_tous`
-- [ ] 4.2 Test : le JS de `calculateTotals` contient le filtre `key === "Tous"` — verify: recherche dans le HTML rendu
+- [ ] 4.2 Test : le JS de `calculateTotals` exclut « Tous » de la somme du parent mais calcule son total — verify: recherche dans le HTML rendu
+- [ ] 4.2b Test : la cellule de valeur de « Tous » est vide dans le rendu du tableau — verify: le JS de generateTableHTML contient la condition sur "Tous" pour la cellule vide
 - [ ] 4.3 Non-régression web : tous les tests web passent
 
 ## 5. Vérification manuelle et style

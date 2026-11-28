@@ -24,8 +24,13 @@ Le niveau 1 (année) est un regroupement : le cumul de l'année ne doit **pas** 
 
 - **WHEN** le tableau dépliable calcule le total d'une année (niveau 1)
 - **THEN** le total de l'année = somme des vrais statuts uniquement (client + prospect)
-- **AND** la ligne « Tous » (niveau 2) n'est pas incluse dans ce cumul, même si elle est affichée dans le tableau
-- **AND** la ligne « Tous » reste dépliable au niveau 2 avec son détail par canal
+- **AND** la ligne « Tous » (niveau 2) n'est pas incluse dans ce cumul
+
+#### Scenario: La ligne « Tous » n'affiche pas de valeur propre
+
+- **WHEN** le tableau dépliable affiche la ligne « Tous » au niveau 2
+- **THEN** la cellule de valeur de « Tous » est vide (pas de « 0 », pas de total)
+- **AND** la ligne « Tous » reste dépliable : en cliquant dessus, le détail par canal apparaît normalement
 
 #### Scenario: Confirmation dans la période = conversion, associée à son année
 
