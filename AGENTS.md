@@ -316,28 +316,11 @@ Même format que les commits : `<type>([scope]): <description>`
 
 ### Prise en charge d'une nouvelle demande "D"
 
-1. Créer la branche **D** à partir de develop
-2. Utiliser openspec-propose pour construire la spécification **D** liée à cette branche
-3. Amender la spécification **D** si besoin via openspec-explore
-4. Commit de la branche **D** en rédigeant le commit à l'aide de la SKILL **conventional-commits**
-5. Utiliser openspec-apply **D** pour implémenter la spécification **D**
-6. Commit de la branche **D** en rédigeant le commit à l'aide de la SKILL **conventional-commits**
-7. Tester le développement (tests automatisés + test manuel à faire par l'utilisateurice), revenir en 3 en cas de bug
-8. Utiliser openspec-archive-change **D** pour archiver la spécification **D**
-9. Mettre à jour le fichier CHANGELOG.md via la SKILL **changelog**
-10. Commit de la branche **D** en rédigeant le commit à l'aide de la SKILL **conventional-commits**
-11. Push de la branche **D** par mes soins : affiche la commande à jouer
-12. Rédaction par mes soins du message de pull request (validation par l'utilisateurice)
-13. Création et validation de la PR sur GitHub (à faire manuellement ou via `gh` CLI si disponible)
-14. Switch sur la branche **develop** + Pull de la branche **develop**
-15. Suppression de la branche **D**
+Utiliser la skill traiter-demande.
 
 ### Publication d'une nouvelle version "vX"
 
-1. Rédaction d'un message de pull request de la branche **develop** dans la branche **main** dans le cadre de la publication de la version **vX**
-2. Création et validation de la PR sur GitHub (à faire manuellement ou via `gh` CLI si disponible)
-3. Switch sur la branche **main** + Pull de la branche **main**
-4. Création d'un tag **vX** + Push des tags de la branche **main** par mes soins : affiche les commandes à jouer
+Utiliser la skill publier-version.
 
 ## Points d'attention
 
