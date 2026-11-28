@@ -993,6 +993,97 @@ class TestPageKpiConversion(unittest.TestCase):
         )
 
 
+class TestPageKpiRdvParCanal(unittest.TestCase):
+    """Tests de la page KPI pour l'indicateur RDV par canal (camemberts).
+
+    L'indicateur RdvParCanal doit s'afficher sous forme de camemberts
+    (Chart.js ``type: 'pie'``), un par année présente dans les données.
+    """
+
+    def setUp(self) -> None:
+        """Prépare une base temporaire avec des RDV sur deux années."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _suivi = SuiviRepository(_base)
+            # 2025 : 2 RDV par mail, 1 RDV par instagram
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 6, 10), personne="Alice",
+                statut_contact="prospect",
+                action_public="Demande", canal="mail",
+                action_photographe="RDV", canal2="mail",
+            ))
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 9, 15), personne="Bob",
+                statut_contact="prospect",
+                action_public="Demande", canal="mail",
+                action_photographe="RDV", canal2="mail",
+            ))
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 11, 3), personne="Chloe",
+                statut_contact="prospect",
+                action_public="Demande", canal="instagram",
+                action_photographe="RDV", canal2="instagram",
+            ))
+            # 2026 : 1 RDV par téléphone
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2026, 2, 14), personne="David",
+                statut_contact="client",
+                action_public="Demande", canal="téléphone",
+                action_photographe="RDV", canal2="téléphone",
+            ))
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire."""
+        self._dossier.cleanup()
+
+    def test_camemberts_pie_par_annee(self) -> None:
+        """La page contient un camembert (type: 'pie') par année.
+
+        Avec des RDV en 2025 et 2026 (période explicite), deux canvas
+        avec ``type: 'pie'`` doivent être générés, titrés chacun avec
+        leur année.
+        """
+        _reponse = self._client.get(
+            "/kpi?indicateur=RdvParCanal&annee_debut=2025&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Deux camemberts, un par année
+        self.assertEqual(_reponse.text.count("type: 'pie'"), 2)
+        self.assertIn('id="pie-2025"', _reponse.text)
+        self.assertIn('id="pie-2026"', _reponse.text)
+        # Titres des années
+        self.assertIn("camembert-titre", _reponse.text)
+        # Infobulle au format « <canal> : <nombre> RDV »
+        self.assertIn("' RDV'", _reponse.text)
+
+    def test_camembert_donnees_canaux(self) -> None:
+        """Les canaux et valeurs apparaissent dans les données des camemberts."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=RdvParCanal&annee_debut=2025&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Canaux présents dans les labels des camemberts
+        self.assertIn('labels.push("mail")', _reponse.text)
+        self.assertIn('labels.push("instagram")', _reponse.text)
+        self.assertIn('labels.push("téléphone")', _reponse.text)
+        # Valeurs sommées par canal
+        self.assertIn("data.push(2.0)", _reponse.text)  # mail 2025
+        self.assertIn("data.push(1.0)", _reponse.text)  # instagram 2025, téléphone 2026
+
+
 class TestCharteGraphique(unittest.TestCase):
     """Tests du thème conforme à la charte graphique (nov. 2026)."""
 
