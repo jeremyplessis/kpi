@@ -7,6 +7,15 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
+## 🔜 **À venir** *(Next Release)*
+
+### ✨ Nouveautés
+
+- **RDV par canal en camemberts** : Sur l'écran KPI, l'indicateur « RDV par canal » s'affiche désormais sous forme de camemberts (un par année) au lieu de barres groupées 📊
+  *Chaque camembert montre la répartition des rendez-vous entre les canaux pour une année donnée, avec une couleur identique pour un même canal d'une année à l'autre. Passez la souris sur une part pour voir « canal : nombre de RDV »*
+
+---
+
 ## 🎉 **0.0.10** *(28 novembre 2026)*
 
 ### ✨ Nouveautés
