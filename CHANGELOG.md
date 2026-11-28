@@ -7,6 +7,18 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
+## 🔜 **À venir** *(Next Release)*
+
+### ✨ Nouveautés
+
+- **RDV par canal en camemberts** : Sur l'écran KPI, l'indicateur « RDV par canal » s'affiche désormais sous forme de camemberts (un par année) au lieu de barres groupées 📊
+  *Chaque camembert montre la répartition des rendez-vous entre les canaux pour une année donnée, avec une couleur identique pour un même canal d'une année à l'autre. Passez la souris sur une part pour voir « canal : nombre de RDV »*
+
+- **Nombre de conversions regroupé par année** : Sur l'écran KPI, l'indicateur « Nombre de conversions » affiche désormais les conversions regroupées par année, puis par statut (« Tous », « client », « prospect »), puis par canal 📅
+  *Auparavant, les conversions de toutes les années étaient mélangées. Désormais, chaque année forme un bloc dépliable : en dépliant une année, on voit « Tous » (cumul par canal, sans valeur affichée) et les vrais statuts, et en dépliant un statut, le détail par canal. Le total de l'année n'est pas doublé par la ligne « Tous ». Le graphique en barres, lui, n'affiche que les vrais statuts pour éviter un total visuel doublé*
+
+---
+
 ## 🎉 **0.0.10** *(28 novembre 2026)*
 
 ### ✨ Nouveautés

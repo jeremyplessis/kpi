@@ -284,6 +284,91 @@
     });
   </script>
   
+  {% elif indicateur_selectionne == "RdvParCanal" %}
+  <!-- Camemberts (un par année) pour l'indicateur RDV par canal -->
+  {% set _ns = namespace(annees=[]) %}
+  {% for _ligne in lignes_indicateur %}
+    {% set _a = _ligne.dimensions[0] %}
+    {% if _a not in _ns.annees %}
+      {% set _ns.annees = _ns.annees + [_a] %}
+    {% endif %}
+  {% endfor %}
+  {% set _ns.annees = _ns.annees | sort %}
+  <div class="camemberts-rdv">
+    {% for _annee in _ns.annees %}
+    <div class="camembert-annee">
+      <h3 class="camembert-titre">{{ _annee }}</h3>
+      <div style="height: 300px;"><canvas id="pie-{{ _annee }}"></canvas></div>
+    </div>
+    {% endfor %}
+  </div>
+  <script>
+    function getRandomColor(seed) {
+      const colors = [
+        'rgba(53, 63, 56, 0.75)', 'rgba(71, 88, 54, 0.75)', 'rgba(135, 150, 117, 0.75)',
+        'rgba(146, 175, 166, 0.75)', 'rgba(193, 211, 206, 0.75)', 'rgba(218, 185, 65, 0.75)',
+        'rgba(236, 217, 129, 0.75)', 'rgba(171, 168, 87, 0.75)', 'rgba(209, 207, 149, 0.75)',
+        'rgba(117, 123, 116, 0.75)', 'rgba(180, 182, 177, 0.75)', 'rgba(11, 16, 12, 0.75)'
+      ];
+      let hash = 0;
+      for (let i = 0; i < seed.length; i++) {
+        hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return colors[Math.abs(hash) % colors.length];
+    }
+    
+    document.addEventListener('DOMContentLoaded', function() {
+      {% for _annee in _ns.annees %}
+      (function() {
+        const ctx = document.getElementById('pie-{{ _annee }}');
+        if (!ctx) return;
+        
+        const labels = [];
+        const data = [];
+        const bgColors = [];
+        {% for _ligne in lignes_indicateur %}
+        {% if _ligne.dimensions[0] == _annee %}
+        labels.push("{{ _ligne.dimensions[1] }}");
+        data.push({{ _ligne.valeur }});
+        bgColors.push(getRandomColor("{{ _ligne.dimensions[1] }}"));
+        {% endif %}
+        {% endfor %}
+        
+        new Chart(ctx, {
+          type: 'pie',
+          data: {
+            labels: labels,
+            datasets: [{
+              data: data,
+              backgroundColor: bgColors,
+              borderWidth: 1
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'right' },
+              tooltip: {
+                callbacks: {
+                  label: function(context) {
+                    return context.label + ' : ' + context.parsed + ' RDV';
+                  }
+                }
+              }
+            }
+          }
+        });
+      })();
+      {% endfor %}
+    });
+  </script>
+  <style>
+    .camemberts-rdv { display: flex; flex-wrap: wrap; gap: 1.5rem; justify-content: center; }
+    .camembert-annee { flex: 1 1 300px; max-width: 400px; }
+    .camembert-titre { text-align: center; margin: 0 0 0.5rem; font-size: 1.1rem; }
+  </style>
+  
   {% elif indicateur_dimensions|length == 2 %}
   <!-- Graphique pour indicateurs à 2 dimensions -->
   <div style="height: 400px;"><canvas id="chartGrouped"></canvas></div>
@@ -422,8 +507,10 @@
       if (!ctx) return;
       
       // Regrouper par les 2 premières dimensions, sommer la troisième
+      // Exclure la catégorie fictive « Tous » pour éviter le double affichage
       const groups = {};
       {% for _ligne in lignes_indicateur %}
+      {% if _ligne.dimensions[1] != "Tous" %}
       {
         const key1 = "{{ _ligne.dimensions[0] }}";
         const key2 = "{{ _ligne.dimensions[1] }}";
@@ -438,6 +525,7 @@
         }
         groups[key1][key2] += value;
       }
+      {% endif %}
       {% endfor %}
       
       // Créer datasets pour chaque valeur de la 3ème dimension
@@ -639,10 +727,13 @@ function buildHierarchy(data, dimensions) {
       }
     } else {
       // Nœuds intermédiaires : on descend, puis on somme les totaux
+      // La clé « Tous » est un statut fictif : on calcule son total mais on
+      // l'exclut de la somme du parent pour éviter le double comptage.
       let total = 0, demandes = 0, reponses = 0, hasDetail = false;
       for (const key in node.children) {
         const child = node.children[key];
         calculateTotals(child);
+        if (key === "Tous") continue;
         total += child.total !== undefined ? child.total : 0;
         if (child.hasDetail) {
           demandes += child.demandes;
@@ -702,7 +793,10 @@ function generateTableHTML(hierarchy, dimensions, depth = 0, pathPrefix = '', le
     } else {
       brut = node.valeur;
     }
-    const valueCell = `<td style="text-align: right;">${formatValue(brut)}</td>`;
+    // Ligne « Tous » (statut fictif) : cellule de valeur vide
+    const valueCell = key === "Tous"
+      ? '<td style="text-align: right;"></td>'
+      : `<td style="text-align: right;">${formatValue(brut)}</td>`;
     
     // Zebra striping sur les lignes finales (sans enfants)
     const zebraClass = isLeaf ? (leafCounter.n++ % 2 === 0 ? ' feuille-pair' : ' feuille-impair') : '';
