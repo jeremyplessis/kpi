@@ -11,7 +11,7 @@
   <form method="get" action="/kpi" class="filtres">
     <div class="en-ligne">
       <label for="indicateur" class="visuellement-cache">Indicateur</label>
-      <select id="indicateur" name="indicateur" required>
+      <select id="indicateur" name="indicateur">
         <option value="">— Choisir un indicateur —</option>
         {% for _indic in indicateurs_disponibles %}
         <option value="{{ _indic.nom }}" {% if indicateur_selectionne == _indic.nom %}selected{% endif %}>

@@ -1189,6 +1189,62 @@ class TestBornesAnneesMois(unittest.TestCase):
         finally:
             _dossier.cleanup()
 
+    def test_page_kpi_periode_sans_indicateur_tableau_de_bord(self) -> None:
+        """Période seule (sans indicateur) : le tableau de bord est recalculé.
+
+        Le sélecteur d'indicateur n'est plus « required » : la soumission du
+        formulaire avec une période et « — Choisir un indicateur — » produit
+        les cartes de synthèse calculées sur la période demandée.
+        """
+        _reponse = self._client.get(
+            "/kpi?annee_debut=2025&mois_debut=1&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Tableau de bord affiché (aucun indicateur sélectionné).
+        self.assertIn("grille-cartes", _reponse.text)
+        # La période demandée est répercutée dans les filtres et les liens
+        # des cartes (les sparklines couvrent la période filtrée).
+        self.assertIn(
+            '<option value="2025" selected>2025</option>', _reponse.text
+        )
+        self.assertIn(
+            '<option value="2026" selected>2026</option>', _reponse.text
+        )
+        self.assertIn("annee_debut=2025", _reponse.text)
+        self.assertIn("mois_fin=12", _reponse.text)
+
+    def test_page_kpi_sans_parametre_tableau_de_bord_12_mois(self) -> None:
+        """Sans aucun paramètre : 12 mois glissants + tableau de bord."""
+        _reponse = self._client.get("/kpi")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("grille-cartes", _reponse.text)
+        _a, _m, _af, _mf = _periode_par_defaut()
+        self.assertIn(
+            f'<option value="{_a}" selected>{_a}</option>', _reponse.text
+        )
+        self.assertIn(
+            f'<option value="{_af}" selected>{_af}</option>', _reponse.text
+        )
+
+    def test_page_kpi_indicateur_selectionne_non_regression(self) -> None:
+        """Indicateur + période : page détaillée filtrée (2025→2026)."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=TauxGhosting&annee_debut=2025&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertNotIn("grille-cartes", _reponse.text)
+        # 2024/6 exclu de la période, 2026/1 inclus.
+        self.assertNotIn('"2024/6"', _reponse.text)
+        self.assertIn('"2026/1"', _reponse.text)
+
+    def test_selecteur_indicateur_non_required(self) -> None:
+        """Le sélecteur d'indicateur ne porte plus l'attribut HTML required."""
+        _reponse = self._client.get("/kpi")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertNotIn('name="indicateur" required', _reponse.text)
+        self.assertIn('name="indicateur"', _reponse.text)
+
 
 class TestLienChangelog(unittest.TestCase):
     """Tests du lien « changements » vers le CHANGELOG publié sur GitHub."""
