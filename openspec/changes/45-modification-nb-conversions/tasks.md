@@ -15,15 +15,17 @@
 - [ ] 2.5 Test : période sur 1 seule année → 1 seul bloc année
 - [ ] 2.6 Non-régression : `python -m unittest discover -s tests` — tous les tests passent
 
-## 3. Graphique sans « Tous »
+## 3. Graphique et total du tableau sans double comptage de « Tous »
 
 - [ ] 3.1 Modifier `src/kpi/web/gabarits/kpi.html` : dans la boucle Jinja du graphique 3D (`chartStacked`), ajouter `{% if _ligne.dimensions[1] != "Tous" %}` pour exclure la catégorie fictive — verify: `grep -n 'Tous' src/kpi/web/gabarits/kpi.html` montre le filtre
-- [ ] 3.2 Le tableau dépliable conserve « Tous » (pas de filtre dans cette partie du template)
+- [ ] 3.2 Modifier `calculateTotals` dans `kpi.html` : exclure la clé `"Tous"` du cumul des nœuds intermédiaires (`if (key === "Tous") continue;`) — verify: le total d'une année = somme des vrais statuts
+- [ ] 3.3 Le tableau dépliable conserve « Tous » affiché et dépliable au niveau 2
 
 ## 4. Tests web
 
-- [ ] 4.1 Test dans `tests/test_web.py` : GET `/kpi?indicateur=NbConversions` → le JS du graphique ne contient pas `"Tous"` comme key2, mais le tableau oui — verify: recherche de `key2 = "Tous"` absent, présence de `"Tous"` ailleurs dans le HTML
-- [ ] 4.2 Non-régression web : tous les tests web passent
+- [ ] 4.1 Test dans `tests/test_web.py` : GET `/kpi?indicateur=NbConversions` → le JS du graphique ne contient pas `"Tous"` comme key2 — verify: `test_nb_conversions_graphique_exclut_tous`
+- [ ] 4.2 Test : le JS de `calculateTotals` contient le filtre `key === "Tous"` — verify: recherche dans le HTML rendu
+- [ ] 4.3 Non-régression web : tous les tests web passent
 
 ## 5. Vérification manuelle et style
 

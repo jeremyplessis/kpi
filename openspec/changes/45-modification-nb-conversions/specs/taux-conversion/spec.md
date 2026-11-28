@@ -22,9 +22,10 @@ Le niveau 1 (année) est un regroupement : le cumul de l'année ne doit **pas** 
 
 #### Scenario: Cumul année sans double comptage du statut « Tous »
 
-- **WHEN** on agrège les conversions au niveau de l'année
+- **WHEN** le tableau dépliable calcule le total d'une année (niveau 1)
 - **THEN** le total de l'année = somme des vrais statuts uniquement (client + prospect)
-- **AND** le statut fictif « Tous » n'est pas inclus dans ce cumul
+- **AND** la ligne « Tous » (niveau 2) n'est pas incluse dans ce cumul, même si elle est affichée dans le tableau
+- **AND** la ligne « Tous » reste dépliable au niveau 2 avec son détail par canal
 
 #### Scenario: Confirmation dans la période = conversion, associée à son année
 
