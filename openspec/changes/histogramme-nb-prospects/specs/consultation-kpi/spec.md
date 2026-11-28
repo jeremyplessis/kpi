@@ -1,19 +1,27 @@
-# Delta: consultation-kpi — Histogramme pour NbProspects
+# Delta: consultation-kpi — Histogramme empilé par canal pour NbProspects
 
 ## ADDED Requirements
 
-### Requirement: Rendu histogramme pour l'indicateur Nombre de prospects
+### Requirement: Rendu histogramme empilé par canal pour l'indicateur Nombre de prospects
 
-Lorsque l'indicateur `NbProspects` est sélectionné, le graphique affiché est un histogramme (bar chart Chart.js), et non une courbe.
+Lorsque l'indicateur `NbProspects` est sélectionné, le graphique affiché est un histogramme (bar chart Chart.js) dont chaque barre mensuelle est **détaillée par canal** (barres empilées), et non une courbe.
 
 #### Scenario: Sélection de l'indicateur Nombre de prospects
 
 - **WHEN** l'utilisatrice sélectionne l'indicateur `NbProspects` sur `/kpi`
 - **THEN** le graphique rendu utilise `type: 'bar'` dans la configuration Chart.js
-- **AND** les données affichées sont les sommes par mois (tous canaux confondus), identiques à celles de la courbe précédente
+- **AND** chaque barre correspond à un couple année/mois, empilée par canal (un dataset par canal)
+- **AND** `scales.x.stacked` et `scales.y.stacked` valent `true`
+- **AND** la légende affiche les canaux (`legend.display: true`)
 - **AND** le graphique ne comporte pas de propriétés de courbe (`fill: true`, `tension`, `pointRadius`)
+- **AND** la somme des segments d'un mois est identique au total tous canaux confondus de l'ancienne courbe
+
+#### Scenario: Tooltip par canal
+
+- **WHEN** l'utilisatrice survole une part d'une barre mensuelle
+- **THEN** le tooltip affiche « canal : valeur » pour ce segment
 
 #### Scenario: Cohérence avec l'indicateur Nombre de demandes
 
 - **WHEN** l'indicateur `NbDemandes` est sélectionné (partage le même bloc de template)
-- **THEN** le rendu reste cohérent : si NbProspects passe en histogramme, NbDemandes suit le même traitement ou reste inchangé selon la décision produit — **par défaut, les deux indicateurs partagent le même bloc et passent tous deux en histogramme**
+- **THEN** le rendu est identique : histogramme empilé par canal

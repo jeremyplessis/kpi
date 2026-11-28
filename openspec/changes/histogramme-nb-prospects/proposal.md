@@ -1,21 +1,21 @@
-# Proposal: Histogramme pour le nombre de prospects
+# Proposal: Histogramme empilé par canal pour le nombre de prospects
 
 ## Why
 
-L'indicateur « Nombre de prospects » (NbProspects) est actuellement affiché sous forme de courbe (line chart) dans l'écran de consultation KPI. Une courbe suggère une continuité temporelle qui n'est pas toujours pertinente pour un décompte de prospects par mois. Un histogramme (bar chart) est plus adapté pour comparer des valeurs discrètes mois par mois.
+L'indicateur « Nombre de prospects » (NbProspects) est affiché sous forme d'histogramme dont chaque barre mensuelle est la somme de tous les canaux. Cette agrégation masque la répartition par canal (mail, instagram, téléphone…), qui est pourtant une information clé pour comprendre la provenance des prospects.
 
 ## What Changes
 
-- Modification du type de graphique Chart.js pour l'indicateur `NbProspects` : passage de `type: 'line'` à `type: 'bar'`
-- Adaptation des propriétés visuelles du dataset (suppression des propriétés spécifiques à une courbe : `fill`, `tension`, `pointRadius` ; ajustement de `backgroundColor` pour un rendu en barres pleines)
-- Le graphique conserve la même agrégation (somme par couple année/mois, tous canaux confondus)
+- Modification du graphique Chart.js pour `NbProspects` (et `NbDemandes`, même bloc) : passage d'une barre par mois (total tous canaux) à un **histogramme empilé par canal** — un segment par canal dans chaque barre mensuelle
+- `scales.x/y.stacked = true`, légende des canaux affichée, tooltip « canal : valeur » par segment
+- La somme des segments d'un mois reste identique au total précédent (cohérence garantie)
 
 ## Capabilities
 
 ### Modified Capabilities
-- `consultation-kpi`: Le rendu graphique de l'indicateur NbProspects passe d'une courbe à un histogramme
+- `consultation-kpi`: Le rendu graphique de NbProspects/NbDemandes passe d'un histogramme simple à un histogramme empilé par canal
 
 ## Impact
 
-- `src/kpi/web/gabarits/kpi.html` : modifier le bloc `{% elif indicateur_selectionne in ("NbProspects", "NbDemandes") %}` — changer `type: 'line'` en `type: 'bar'` et ajuster les propriétés du dataset
-- `tests/test_kpi_web.py` : ajouter un test vérifiant que le template rendu pour NbProspects contient `type: 'bar'`
+- `src/kpi/web/gabarits/kpi.html` : modifier le bloc `{% elif indicateur_selectionne in ("NbProspects", "NbDemandes") %}` — regroupement `(année/mois, canal)`, datasets multiples, stacked
+- `tests/test_web.py` : test vérifiant `stacked: true` et la présence d'un dataset par canal
