@@ -334,10 +334,11 @@ Même format que les commits : `<type>([scope]): <description>`
 
 ### Publication d'une nouvelle version "vX"
 
-1. Rédaction d'un message de pull request de la branche **develop** dans la branche **main** dans le cadre de la publication de la version **vX**
-2. Création et validation de la PR sur GitHub (à faire manuellement ou via `gh` CLI si disponible)
-3. Switch sur la branche **main** + Pull de la branche **main**
-4. Création d'un tag **vX** + Push des tags de la branche **main** par mes soins : affiche les commandes à jouer
+1. Mettre à jour le fichier CHANGELOG.md via la SKILL **changelog**
+2. Rédaction d'un message de pull request de la branche **develop** dans la branche **main** dans le cadre de la publication de la version **vX**
+3. Création et validation de la PR sur GitHub (à faire manuellement ou via `gh` CLI si disponible)
+4. Switch sur la branche **main** + Pull de la branche **main**
+5. Création d'un tag **vX** + Push des tags de la branche **main** par mes soins : affiche les commandes à jouer
 
 ## Points d'attention
 
