@@ -324,14 +324,14 @@ def _compter_confirmations_dans_periode(
 
 
 class NbConversions(Indicateur):
-    """Nombre de conversions (Confirmations) dans la période, par année, statut et canal."""
+    """Nombre de conversions (Confirmations) dans la période, par statut et canal."""
 
     libelle: ClassVar[str] = "Nombre de conversions"
     description: ClassVar[str] = (
         "Événements « Confirmation » du photographe dans la période, "
-        "regroupés par année, statut puis canal de la première demande."
+        "regroupés par statut puis canal de la première demande."
     )
-    dimensions: ClassVar[tuple[str, ...]] = ("année", "statut", "canal")
+    dimensions: ClassVar[tuple[str, ...]] = ("statut", "canal")
 
     def calculer(self, _evenements: Sequence[EvenementSuivi]) -> list[LigneIndicateur]:
         """Compatibilité : période = toutes les données."""
@@ -343,52 +343,44 @@ class NbConversions(Indicateur):
         _debut: tuple[int, int] | None,
         _fin: tuple[int, int] | None,
     ) -> list[LigneIndicateur]:
-        """Compte les Confirmations dans [début, fin] par (année, statut, canal)."""
-        # Compte les Confirmations par (personne, année) dans la période
-        _conf_par_personne_annee: dict[tuple[str, int], int] = defaultdict(int)
-        for _ev in _tous_evenements:
-            if (
-                _ev.action_photographe == "Confirmation"
-                and _dans_periode(_ev, _debut, _fin)
-            ):
-                _conf_par_personne_annee[(_ev.personne, _ev.annee)] += 1
+        """Compte les Confirmations dans [début, fin] par (statut, canal)."""
+        _confirmations = _compter_confirmations_dans_periode(
+            _tous_evenements, _debut, _fin
+        )
         _, _statut, _canal = _calculer_demandeurs_ouverts(
             _tous_evenements, _debut, _fin
         )
-        # Agrégation par (année, statut, canal) + cumul par (année, canal) pour « Tous »
-        _par_annee_statut_canal: dict[tuple[int, str, str], int] = defaultdict(int)
-        _par_annee_canal: dict[tuple[int, str], int] = defaultdict(int)
-        _par_annee_statut: dict[tuple[int, str], int] = defaultdict(int)
-        for (_personne, _annee), _nb in _conf_par_personne_annee.items():
+        # Agrégation par (statut, canal), par statut, et par canal (cumul)
+        _par_statut_canal: dict[tuple[str, str], int] = defaultdict(int)
+        _par_statut: dict[str, int] = defaultdict(int)
+        _par_canal: dict[str, int] = defaultdict(int)
+        for _personne, _nb in _confirmations.items():
             _s = _statut.get(_personne, "prospect")
             _c = _canal.get(_personne, "(vide)")
-            _par_annee_statut_canal[(_annee, _s, _c)] += _nb
-            _par_annee_statut[(_annee, _s)] += _nb
-            _par_annee_canal[(_annee, _c)] += _nb
+            _par_statut_canal[(_s, _c)] += _nb
+            _par_statut[_s] += _nb
+            _par_canal[_c] += _nb
+        _total = sum(_confirmations.values())
         _lignes: list[LigneIndicateur] = []
-        _annees = sorted({_a for (_a, _c) in _par_annee_canal})
-        for _annee in _annees:
-            # Niveau 2 fictif « Tous » : cumul par canal (tous statuts confondus)
-            for _c in sorted(_c for (_a, _c) in _par_annee_canal if _a == _annee):
+        # Canaux cumulés sous « Tous »
+        for _c in sorted(_par_canal):
+            _lignes.append(
+                LigneIndicateur(
+                    dimensions=("Tous", _c),
+                    valeur=float(_par_canal[_c]),
+                )
+            )
+        for _s in sorted(_par_statut):
+            _canaux = sorted(
+                _c for (_ss, _c) in _par_statut_canal if _ss == _s
+            )
+            for _c in _canaux:
                 _lignes.append(
                     LigneIndicateur(
-                        dimensions=(str(_annee), "Tous", _c),
-                        valeur=float(_par_annee_canal[(_annee, _c)]),
+                        dimensions=(_s, _c),
+                        valeur=float(_par_statut_canal[(_s, _c)]),
                     )
                 )
-            # Niveau 2 réel : statut, niveau 3 : canal
-            for _s in sorted(_s for (_a, _s) in _par_annee_statut if _a == _annee):
-                _canaux = sorted(
-                    _c for (_a, _ss, _c) in _par_annee_statut_canal
-                    if _a == _annee and _ss == _s
-                )
-                for _c in _canaux:
-                    _lignes.append(
-                        LigneIndicateur(
-                            dimensions=(str(_annee), _s, _c),
-                            valeur=float(_par_annee_statut_canal[(_annee, _s, _c)]),
-                        )
-                    )
         return _lignes
 
 
