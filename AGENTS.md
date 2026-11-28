@@ -312,16 +312,6 @@ Même format que les commits : `<type>([scope]): <description>`
 - [ ] Documentation technique mise à jour
 ```
 
-## Workflows à respecter
-
-### Prise en charge d'une nouvelle demande "D"
-
-Utiliser la skill traiter-demande.
-
-### Publication d'une nouvelle version "vX"
-
-Utiliser la skill publier-version.
-
 ## Points d'attention
 
 1. **Données réelles** : Ne jamais commiter le fichier `KPI.xlsx` ou les bases SQLite contenant des données réelles
