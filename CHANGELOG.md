@@ -9,6 +9,14 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ## 🔜 **À venir** *(Next Release)*
 
+### 🛠️ Améliorations
+
+- **Nombre de prospects en histogramme** : Le graphique de l'indicateur « Nombre de prospects » s'affiche désormais en barres 📊
+  *Auparavant en courbe, l'histogramme facilite la comparaison mois par mois des valeurs discrètes. « Nombre de demandes » suit le même affichage, les totaux restent identiques*
+
+- **Histogramme détaillé par canal** : Chaque barre mensuelle des indicateurs « Nombre de prospects » et « Nombre de demandes » est désormais empilée par canal 🎨
+  *Auparavant, chaque barre affichait le total tous canaux confondus. Désormais, un segment coloré par canal (mail, instagram, formulaire de contact…) apparaît dans chaque barre, avec la légende et un tooltip « canal : valeur ». La hauteur totale de la barre reste identique à l'ancien total*
+
 ### ✨ Nouveautés
 
 - **RDV par canal en camemberts** : Sur l'écran KPI, l'indicateur « RDV par canal » s'affiche désormais sous forme de camemberts (un par année) au lieu de barres groupées 📊

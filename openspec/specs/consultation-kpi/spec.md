@@ -79,6 +79,18 @@ dans le code JavaScript généré.
 - **THEN** le tableau dépliable affiche les données (pas d'écran vide)
 - **AND** la console JavaScript ne contient aucune erreur de syntaxe
 
+### Requirement: Histogramme empilé par canal pour NbProspects et NbDemandes
+
+Lorsque l'indicateur `NbProspects` ou `NbDemandes` est sélectionné, le graphique est un histogramme (bar chart) dont chaque barre mensuelle est **empilée par canal** (un dataset par canal).
+
+#### Scenario: Rendu empilé par canal
+
+- **WHEN** l'utilisatrice sélectionne `NbProspects` sur `/kpi`
+- **THEN** le graphique utilise `type: 'bar'` avec `scales.x.stacked: true` et `scales.y.stacked: true`
+- **AND** un dataset est créé par canal, avec la légende affichée
+- **AND** la somme des segments d'un mois est identique au total tous canaux confondus
+- **AND** le tooltip affiche « canal : valeur » pour chaque segment
+
 #### Scenario: Sélection d'un indicateur à 2 dimensions
 
 - **WHEN** l'utilisatrice sélectionne TauxGhosting ou RdvParCanal
