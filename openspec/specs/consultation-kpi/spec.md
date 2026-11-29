@@ -221,3 +221,15 @@ L'infobulle affiche le nom du canal et le nombre de RDV correspondant.
 
 - **WHEN** l'utilisatrice survole une part d'un camembert
 - **THEN** l'infobulle affiche « <canal> : <nombre> RDV »
+
+### Requirement: Camemberts par année pour NbConversions
+
+Lorsque l'indicateur sélectionné est `NbConversions`, le graphique affiché est un ensemble de camemberts (Chart.js `type: 'pie'`), un par année présente dans la période filtrée. Chaque part d'un camembert correspond à une combinaison « statut — canal » (la catégorie « Tous » est exclue des camemberts). La couleur de chaque part est déterminée par le canal via `getRandomColor`, identique aux camemberts `RdvParCanal`. L'infobulle affiche « <statut> — <canal> : <nombre> conversion(s) ».
+
+#### Scenario: Un camembert par année avec parts statut/canal
+
+- **WHEN** l'utilisatrice sélectionne l'indicateur « Nombre de conversions » (`NbConversions`) sur une période couvrant deux années
+- **THEN** deux camemberts sont affichés, un par année, titrés chacun
+- **AND** chaque part a pour label « <statut> — <canal> »
+- **AND** aucune part « Tous — … » n'apparaît
+- **AND** l'infobulle d'une part affiche « <statut> — <canal> : <nombre> conversion(s) »
