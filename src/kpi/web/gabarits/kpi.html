@@ -593,6 +593,79 @@
     });
   </script>
 
+  {% elif indicateur_selectionne == "TauxConversion" %}
+  <!-- Graphique dédié au taux de conversion : une barre par couple Année - Statut
+       (hors « Tous »), ordonnée en pourcentage, non empilée -->
+  <div style="height: 400px;"><canvas id="chartTauxConversion"></canvas></div>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const ctx = document.getElementById('chartTauxConversion');
+      if (!ctx) return;
+
+      // Couples « Année - Statut » réellement présents dans l'indicateur
+      // (hors « Tous » ; les catégories à 0 % sont déjà masquées côté serveur)
+      const couplesActifs = new Set();
+      for (const l of lignesIndicateur) {
+        if (l.dimensions[1] === 'Tous') continue;
+        couplesActifs.add(l.dimensions[0] + ' - ' + l.dimensions[1]);
+      }
+
+      // Agréger le détail (demandes/confirmations) par couple actif
+      const parCouple = {};
+      for (const key in lignesDetail) {
+        const parts = key.split('/');
+        if (parts.length < 3 || parts[1] === 'Tous') continue;
+        const label = parts[0] + ' - ' + parts[1];
+        if (!couplesActifs.has(label)) continue;
+        if (!parCouple[label]) parCouple[label] = { demandes: 0, confirmations: 0 };
+        parCouple[label].demandes += lignesDetail[key].demandes || 0;
+        parCouple[label].confirmations += lignesDetail[key].confirmations || 0;
+      }
+      const labels = Object.keys(parCouple).sort();
+      const data = labels.map(l => {
+        const d = parCouple[l];
+        return d.demandes > 0 ? Math.min(100, d.confirmations / d.demandes * 100) : 0;
+      });
+
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Taux de conversion (%)',
+            data: data,
+            backgroundColor: 'rgba(218, 185, 65, 0.7)',
+            borderColor: 'rgba(218, 185, 65, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return context.dataset.label + ': ' + context.parsed.y.toFixed(1) + '%';
+                }
+              }
+            }
+          },
+          scales: {
+            x: { stacked: false },
+            y: {
+              beginAtZero: true,
+              max: 100,
+              stacked: false,
+              title: { display: true, text: 'Taux (%)' }
+            }
+          }
+        }
+      });
+    });
+  </script>
+
   {% elif indicateur_dimensions|length >= 3 %}
   <!-- Graphique pour indicateurs à 3 dimensions ou plus -->
   <div style="height: 500px;"><canvas id="chartStacked"></canvas></div>
@@ -601,38 +674,34 @@
       const ctx = document.getElementById('chartStacked');
       if (!ctx) return;
       
-      // Regrouper par les 2 premières dimensions, sommer la troisième
-      // Exclure la catégorie fictive « Tous » pour éviter le double affichage
+      // Abscisse : couples « Année - Statut » (hors « Tous ») ;
+      // barres empilées : part de chaque canal (3ème dimension)
       const groups = {};
       {% for _ligne in lignes_indicateur %}
       {% if _ligne.dimensions[1] != "Tous" %}
       {
-        const key1 = "{{ _ligne.dimensions[0] }}";
-        const key2 = "{{ _ligne.dimensions[1] }}";
-        const key3 = "{{ _ligne.dimensions[2] }}";
+        const label = "{{ _ligne.dimensions[0] }} - {{ _ligne.dimensions[1] }}";
+        const canal = "{{ _ligne.dimensions[2] }}";
         const value = {{ _ligne.valeur }};
 
-        if (!groups[key1]) {
-          groups[key1] = {};
+        if (!groups[label]) {
+          groups[label] = {};
         }
-        if (!groups[key1][key2]) {
-          groups[key1][key2] = 0;
-        }
-        groups[key1][key2] += value;
+        groups[label][canal] = (groups[label][canal] || 0) + value;
       }
       {% endif %}
       {% endfor %}
-      
-      // Créer datasets pour chaque valeur de la 3ème dimension
-      const allKeys2 = new Set();
-      Object.values(groups).forEach(g => Object.keys(g).forEach(k => allKeys2.add(k)));
-      const allKeys2Array = Array.from(allKeys2).sort();
-      
+
+      // Créer un dataset par canal (3ème dimension), empilé
+      const allCanaux = new Set();
+      Object.values(groups).forEach(g => Object.keys(g).forEach(k => allCanaux.add(k)));
+      const allCanauxArray = Array.from(allCanaux).sort();
+
       const labels = Object.keys(groups).sort();
-      const datasets = allKeys2Array.map(key2 => ({
-        label: key2,
-        data: labels.map(label => groups[label][key2] || 0),
-        backgroundColor: getRandomColor(key2)
+      const datasets = allCanauxArray.map(canal => ({
+        label: canal,
+        data: labels.map(label => groups[label][canal] || 0),
+        backgroundColor: getRandomColor(canal)
       }));
       
       function getRandomColor(seed) {
@@ -649,6 +718,9 @@
         return colors[Math.abs(hash) % colors.length];
       }
       
+      const isPercentage = {{ 1 if indicateur_selectionne in ("TauxGhosting", "TauxConversion") else 0 }};
+      const isRatio = {{ 1 if indicateur_selectionne == "TauxGhosting" else 0 }};
+
       new Chart(ctx, {
         type: 'bar',
         data: {
@@ -662,12 +734,18 @@
             legend: { position: 'top' },
             tooltip: {
               mode: 'index',
-              intersect: false
+              intersect: false,
+              callbacks: {
+                label: function(context) {
+                  const v = isRatio ? context.parsed.y * 100 : context.parsed.y;
+                  return context.dataset.label + ': ' + (isPercentage ? v.toFixed(1) + '%' : v);
+                }
+              }
             }
           },
           scales: {
             x: { stacked: true },
-            y: { beginAtZero: true, stacked: true }
+            y: { beginAtZero: true, stacked: true, max: isPercentage ? 100 : undefined }
           }
         }
       });

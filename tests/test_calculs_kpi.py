@@ -416,59 +416,187 @@ class TestNbConversions(unittest.TestCase):
 
 
 class TestTauxConversion(unittest.TestCase):
-    """Tests de l'indicateur « Taux de conversion »."""
+    """Tests de l'indicateur « Taux de conversion ».
 
-    _TOUS = TestNbConversions._TOUS
-    _DEBUT = TestNbConversions._DEBUT
-    _FIN = TestNbConversions._FIN
+    Formules pour la période P :
+    - tx(P, A, statut, canal) = conf(A ∈ P, S, C) / dem(A, non ghostée, S, C) × 100
+    - tx(P, A, statut)        = conf(A, S) / dem(A, S) × 100
+    - tx(P)                   = conf(P) / dem(ouverture ≤ fin P, non ghostée) × 100
 
-    def test_taux_global(self) -> None:
-        """Vérifie le détail par canal sous « Tous ».
-        Demandeurs ouverts: Alice(mail), Chloé(mail), Dave(tel), Émilie(site).
-        Confirmations P: Bob(mail), Chloé(mail), Franck((vide)).
-        → Tous/mail = 2 conf / 2 demandeurs = 100 %."""
+    « Demande non ghostée » (ouverture ≤ fin P, pas limitée à l'année
+    sélectionnée) : la personne a au moins une réponse (mêmes critères que
+    le taux de ghosting). Une demande conclue par un paiement compte QUAND
+    MÊME dans le dénominateur.
+
+    Jeu de données (P = mars 2025, fin = (2025, 3)) :
+    - Alice : demande janv (prospect, mail) + réponse → demandeuse
+    - Bob : demande mars (prospect, mail) + réponse → demandeur
+    - Chloé : demande mars (client, mail) + réponse → demandeuse
+    - Dave : demande mars (tel) SANS réponse → ghosté, exclu
+    - Erin : demande fév (site) + réponse + Paiement en mars → demande
+      payée mais NON ghostée : elle compte quand même dans le dénominateur
+    - Franck : demande mars (prospect, mail) + réponse + Confirmation
+      (Paiement) en mars → demande payée, compte dans le dénominateur ;
+      sa Confirmation compte dans le numérateur
+    """
+
+    _TOUS = [
+        EvenementSuivi(
+            date=date(2025, 1, 10), personne="Alice",
+            statut_contact="prospect", action_public="Demande", canal="mail",
+        ),
+        EvenementSuivi(
+            date=date(2025, 1, 11), personne="Alice",
+            action_public="Échanges",
+        ),
+        EvenementSuivi(
+            date=date(2025, 3, 1), personne="Chloé",
+            statut_contact="client", action_public="Demande", canal="mail",
+        ),
+        EvenementSuivi(
+            date=date(2025, 3, 2), personne="Chloé",
+            action_public="Réponse",
+        ),
+        EvenementSuivi(
+            date=date(2025, 3, 10), personne="Bob",
+            statut_contact="prospect", action_public="Demande", canal="mail",
+        ),
+        EvenementSuivi(
+            date=date(2025, 3, 11), personne="Bob",
+            action_public="Réponse",
+        ),
+        EvenementSuivi(
+            date=date(2025, 3, 5), personne="Dave",
+            statut_contact="prospect", action_public="Demande", canal="tel",
+        ),
+        EvenementSuivi(
+            date=date(2025, 2, 1), personne="Erin",
+            statut_contact="prospect", action_public="Demande", canal="site",
+        ),
+        EvenementSuivi(
+            date=date(2025, 2, 2), personne="Erin",
+            action_public="Réponse",
+        ),
+        EvenementSuivi(
+            date=date(2025, 3, 15), personne="Erin",
+            action_public="Paiement",
+        ),
+        EvenementSuivi(
+            date=date(2025, 3, 8), personne="Franck",
+            statut_contact="prospect", action_public="Demande", canal="mail",
+        ),
+        EvenementSuivi(
+            date=date(2025, 3, 9), personne="Franck",
+            action_public="Réponse",
+        ),
+        EvenementSuivi(
+            date=date(2025, 3, 20), personne="Franck",
+            action_public="Paiement", action_photographe="Confirmation",
+        ),
+    ]
+    _DEBUT = (2025, 3)
+    _FIN = (2025, 3)
+
+    def test_taux_tous_mail(self) -> None:
+        """tx(P, 2025, « Tous », mail) = 1 conf (Franck) / 4 demandes non
+        ghostées (Alice, Bob, Chloé, Franck — Franck payé mais compté) × 100
+        = 25 %."""
         _lignes = TauxConversion().calculer_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
-        _lignes_tous = [_l for _l in _lignes if _l.dimensions[0] == "Tous"]
-        self.assertTrue(len(_lignes_tous) > 0)
-        _mail = [_l for _l in _lignes_tous if _l.dimensions[1] == "mail"][0]
-        self.assertAlmostEqual(_mail.valeur, 100.0)  # 2 conf / 2 demandeurs
+        _mail = [_l for _l in _lignes if _l.dimensions == ("2025", "Tous", "mail")][0]
+        self.assertAlmostEqual(_mail.valeur, 25.0)
 
-    def test_demande_avant_periode_sans_confirmation_ouverte(self) -> None:
-        """Alice (demande janv mail, aucune Confirmation) est ouverte :
-        elle est dans les demandeurs mail → 2 demandeurs mail, 2 conf → 100 %."""
+    def test_demande_ghostee_exclue_du_denominateur(self) -> None:
+        """Dave (demande tel sans aucune réponse) est ghosté : aucune ligne tel."""
         _lignes = TauxConversion().calculer_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
-        _mail = [_l for _l in _lignes if _l.dimensions == ("Tous", "mail")][0]
-        self.assertAlmostEqual(_mail.valeur, 100.0)
+        self.assertEqual([_l for _l in _lignes if _l.dimensions[2] == "tel"], [])
 
-    def test_demande_avant_periode_confirmation_avant_fin_fermee(self) -> None:
-        """Bob (demande janv mail, Confirmation fév ≤ fin P) : demande FERMÉE, pas demandeur.
-        Mais sa Confirmation de mars compte quand même → mail = 2 conf / 2 demandeurs = 100 %.
-        Si Bob était demandeur : 3 demandeurs, taux = 2/3 = 66,7 %."""
-        _lignes = TauxConversion().calculer_periode(
+    def test_demande_conclue_par_paiement_comptee(self) -> None:
+        """Une demande payée compte QUAND MÊME dans le dénominateur :
+        Erin (site, payée) est présente, et 4 demandes mail (Franck inclus)."""
+        _detail = TauxConversion().calculer_detail_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
-        _mail = [_l for _l in _lignes if _l.dimensions == ("Tous", "mail")][0]
-        self.assertAlmostEqual(_mail.valeur, 100.0)  # et pas 66,7 %
+        _par_cle = {_d.dimensions: _d.demandes for _d in _detail}
+        self.assertEqual(_par_cle[("2025", "Tous", "site")], 1)   # Erin payée
+        self.assertEqual(_par_cle[("2025", "Tous", "mail")], 4)   # dont Franck payé
 
-    def test_composante_clients(self) -> None:
-        """Client canal mail : Chloé = 1 demandeur, 1 Confirmation → 100 %."""
-        _lignes = TauxConversion().calculer_periode(
+    def test_demande_ouverture_avant_periode_comptee(self) -> None:
+        """Alice : demande en janvier (avant P) mais ouverture ≤ fin P, non
+        ghostée, non conclue → elle compte dans le dénominateur."""
+        _detail = TauxConversion().calculer_detail_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
-        _client_mail = [_l for _l in _lignes if _l.dimensions == ("client", "mail")][0]
-        self.assertAlmostEqual(_client_mail.valeur, 100.0)
+        _par_cle = {_d.dimensions: _d.demandes for _d in _detail}
+        self.assertEqual(_par_cle[("2025", "prospect", "mail")], 3)  # Alice + Bob + Franck
+        self.assertEqual(_par_cle[("2025", "client", "mail")], 1)  # Chloé
 
     def test_composante_prospects(self) -> None:
-        """Prospect canal mail : Alice = 1 demandeur, Bob = 1 Confirmation → 100 %."""
+        """tx(P, 2025, prospect, mail) = 1 conf (Franck) / 3 demandes (Alice,
+        Bob, Franck) × 100 = 33,3 %."""
         _lignes = TauxConversion().calculer_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
-        _prospect_mail = [_l for _l in _lignes if _l.dimensions == ("prospect", "mail")][0]
-        self.assertAlmostEqual(_prospect_mail.valeur, 100.0)
+        _l = [_l for _l in _lignes if _l.dimensions == ("2025", "prospect", "mail")][0]
+        self.assertAlmostEqual(_l.valeur, 100 / 3)
+
+    def test_composante_client_masquee_a_0(self) -> None:
+        """tx(P, 2025, client, mail) = 0/1 = 0 % → canal masqué (pas de ligne)."""
+        _lignes = TauxConversion().calculer_periode(
+            self._TOUS, self._DEBUT, self._FIN
+        )
+        self.assertEqual(
+            [_l for _l in _lignes if _l.dimensions == ("2025", "client", "mail")], []
+        )
+
+    def test_decoupage_par_annee_calendaire(self) -> None:
+        """P = 2025/01 → 2026/12 : blocs 2025 et 2026. Zoé (demande non ghostée
+        2026, non conclue) compte dans le dénominateur 2026 ; Yan (Confirmation
+        2026 seule) dans le numérateur 2026."""
+        _ev = self._TOUS + [
+            EvenementSuivi(
+                date=date(2026, 2, 1), personne="Zoé",
+                statut_contact="client", action_public="Demande", canal="tel",
+            ),
+            EvenementSuivi(
+                date=date(2026, 2, 2), personne="Zoé",
+                action_public="Réponse",
+            ),
+            EvenementSuivi(
+                date=date(2026, 2, 10), personne="Yan",
+                action_public="Paiement", action_photographe="Confirmation",
+            ),
+        ]
+        _lignes = TauxConversion().calculer_periode(_ev, (2025, 1), (2026, 12))
+        _racines = {_l.dimensions[0] for _l in _lignes}
+        self.assertIn("2025", _racines)
+        _detail = TauxConversion().calculer_detail_periode(_ev, (2025, 1), (2026, 12))
+        _cles = {_d.dimensions for _d in _detail}
+        self.assertIn(("2026", "client", "tel"), _cles)   # demande Zoé
+        self.assertIn(("2026", "prospect", "(vide)"), _cles)  # confirmation Yan
+        # tx global = 2 conf (Franck 2025 + Yan 2026) / 6 demandes non ghostées
+        # (Alice, Bob, Chloé, Franck, Erin, Zoé) = 33,3 %
+        _taux = TauxConversion().taux_global_periode(_ev, (2025, 1), (2026, 12))
+        self.assertAlmostEqual(_taux, 100 / 3)
+
+    def test_aucune_demande_non_ghostee(self) -> None:
+        """Période 2024 : aucune demande ouverte ≤ fin 2024 → aucune ligne."""
+        _lignes = TauxConversion().calculer_periode(
+            self._TOUS, (2024, 1), (2024, 1)
+        )
+        self.assertEqual(len(_lignes), 0)
+
+    def test_taux_borne_0_100(self) -> None:
+        """Le taux est toujours entre 0 et 100 %."""
+        _lignes = TauxConversion().calculer_periode(
+            self._TOUS, self._DEBUT, self._FIN
+        )
+        for _l in _lignes:
+            self.assertGreaterEqual(_l.valeur, 0.0)
+            self.assertLessEqual(_l.valeur, 100.0)
 
     def test_statut_vide_devient_prospect(self) -> None:
         """Une Demande avec statut=None est classée 'prospect' (pas '(vide)')."""
@@ -486,22 +614,6 @@ class TestTauxConversion(unittest.TestCase):
         _statuts = {_l.dimensions[1] for _l in _lignes}
         self.assertIn("prospect", _statuts)
         self.assertNotIn("(vide)", _statuts)
-
-    def test_aucune_demande_ouverte(self) -> None:
-        """Période avant toutes les demandes (2024) → aucune ligne."""
-        _lignes = TauxConversion().calculer_periode(
-            self._TOUS, (2024, 1), (2024, 1)
-        )
-        self.assertEqual(len(_lignes), 0)
-
-    def test_taux_borne_0_100(self) -> None:
-        """Le taux est toujours entre 0 et 100 %."""
-        _lignes = TauxConversion().calculer_periode(
-            self._TOUS, self._DEBUT, self._FIN
-        )
-        for _l in _lignes:
-            self.assertGreaterEqual(_l.valeur, 0.0)
-            self.assertLessEqual(_l.valeur, 100.0)
 
     def test_statut_premiere_demande(self) -> None:
         """Le statut retenu est celui de la première demande chronologique."""
@@ -525,61 +637,29 @@ class TestTauxConversion(unittest.TestCase):
         self.assertNotIn("client", _statuts)
 
     def test_detail_periode_compteurs(self) -> None:
-        """Détail demandes/confirmations par (« Tous »/statut, canal).
-
-        Avec le jeu _TOUS sur P = mars 2025 : demandeurs ouverts =
-        Alice (prospect, mail), Chloé (client, mail), Dave (prospect, tel),
-        Émilie (prospect, site) ; Confirmations = Bob (prospect, mail),
-        Chloé (client, mail), Franck (prospect, canal (vide)).
-        Les combinaisons à 0 % (tel, site) sont présentes aussi : elles
-        doivent peser dans le dénominateur du taux agrégé par statut.
-        """
+        """Détail demandes/confirmations par (année, « Tous »/statut, canal)."""
         _detail = TauxConversion().calculer_detail_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
         _par_cle = {
             _d.dimensions: (_d.demandes, _d.confirmations) for _d in _detail
         }
-        self.assertEqual(_par_cle[("Tous", "mail")], (2, 2))
-        self.assertEqual(_par_cle[("Tous", "tel")], (1, 0))
-        self.assertEqual(_par_cle[("Tous", "site")], (1, 0))
-        self.assertEqual(_par_cle[("Tous", "(vide)")], (0, 1))
-        self.assertEqual(_par_cle[("client", "mail")], (1, 1))
-        self.assertEqual(_par_cle[("prospect", "mail")], (1, 1))
-        self.assertEqual(_par_cle[("prospect", "tel")], (1, 0))
+        self.assertEqual(_par_cle[("2025", "Tous", "mail")], (4, 1))
+        self.assertEqual(_par_cle[("2025", "client", "mail")], (1, 0))
+        self.assertEqual(_par_cle[("2025", "prospect", "mail")], (3, 1))
+        self.assertEqual(_par_cle[("2025", "Tous", "site")], (1, 0))  # Erin payée, comptée
+        self.assertNotIn(("2025", "Tous", "tel"), _par_cle)   # Dave ghosté
 
     def test_taux_global_recalcule_depuis_compteurs(self) -> None:
-        """Taux global = somme confirmations / somme demandes = 3/4 = 75 %.
-
-        Ce n'est PAS la moyenne des taux par canal (qui donnerait
-        (100 + 0 + 0)/3 ≈ 33,3 % sur les canaux avec demande).
-        """
+        """tx(P) = 1 confirmation (Franck) / 5 demandes non ghostées (Alice,
+        Bob, Chloé, Franck, Erin — payés mais comptés) × 100 = 20 %."""
         _taux = TauxConversion().taux_global_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
-        self.assertAlmostEqual(_taux, 75.0)
-
-    def test_taux_agrege_par_statut_depuis_detail(self) -> None:
-        """Taux agrégé par statut, recalculé depuis le détail (non sommé).
-
-        prospect = 2 confirmations / 3 demandes ≈ 66,7 % (et pas 100 %),
-        client = 1/1 = 100 %.
-        """
-        _detail = TauxConversion().calculer_detail_periode(
-            self._TOUS, self._DEBUT, self._FIN
-        )
-        _dem: dict[str, int] = defaultdict(int)
-        _conf: dict[str, int] = defaultdict(int)
-        for _d in _detail:
-            if _d.dimensions[0] != "Tous":
-                _dem[_d.dimensions[0]] += _d.demandes
-                _conf[_d.dimensions[0]] += _d.confirmations
-        _taux_prospect = _conf["prospect"] / _dem["prospect"] * 100
-        self.assertAlmostEqual(_taux_prospect, 200 / 3)
-        self.assertAlmostEqual(_conf["client"] / _dem["client"] * 100, 100.0)
+        self.assertAlmostEqual(_taux, 20.0)
 
     def test_taux_global_sans_demande(self) -> None:
-        """Aucune demande ouverte sur la période → taux global = 0."""
+        """Aucune demande non ghostée ouverte ≤ fin P → tx(P) = 0."""
         _taux = TauxConversion().taux_global_periode(
             self._TOUS, (2024, 1), (2024, 1)
         )

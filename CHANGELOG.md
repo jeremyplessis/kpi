@@ -14,6 +14,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 - **Nombre de conversions en camemberts** : Sur l'écran KPI, l'indicateur « Nombre de conversions » s'affiche désormais sous forme de camemberts (un par année) au lieu de barres empilées 📊
   *Chaque camembert montre la répartition des conversions par combinaison « statut — canal » (ex. « client — mail »), avec la même couleur par canal que les camemberts « RDV par canal ». La ligne « Tous » reste visible dans le tableau dépliable mais est exclue des camemberts. Passez la souris sur une part pour voir « statut — canal : nombre de conversions »*
 
+- **Taux de conversion regroupé par année** : Sur l'écran KPI, l'indicateur « Taux de conversion » affiche désormais les taux regroupés par année, puis par statut (« Tous », « client », « prospect »), puis par canal 📅
+  *Le taux se calcule sur la période choisie : confirmations de la période au numérateur, demandes non ghostées (ouverte ≤ fin de période, ayant reçu une réponse) au dénominateur — une demande payée compte quand même. Le graphique dédié affiche une barre par couple « Année - Statut » (hors « Tous »), ordonnée en pourcentage de 0 à 100 % ; seules les catégories dont le taux est non nul apparaissent, comme dans le tableau*
+
 ---
 
 ## 🎉 **0.0.11** *(29 novembre 2026)*
