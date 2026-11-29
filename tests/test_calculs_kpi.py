@@ -310,22 +310,26 @@ class TestNbConversions(unittest.TestCase):
     _FIN = (2025, 3)
 
     def test_ligne_tous(self) -> None:
-        """3 Confirmations dans P (Bob, Chloé, Franck) — somme des canaux sous « Tous »."""
+        """3 Confirmations dans P (Bob, Chloé, Franck) — total « Tous » pour 2025."""
         _lignes = NbConversions().calculer_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
-        _total = sum(_l.valeur for _l in _lignes if _l.dimensions[0] == "Tous")
+        _total = sum(
+            _l.valeur for _l in _lignes
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
+        )
         self.assertEqual(int(_total), 3)
 
     def test_depliement_par_statut(self) -> None:
-        """client=1 (Chloé), prospect=2 (Bob + Franck)."""
+        """client=1 (Chloé), prospect=2 (Bob + Franck) pour l'année 2025."""
         _lignes = NbConversions().calculer_periode(
             self._TOUS, self._DEBUT, self._FIN
         )
         _par_statut = {}
         for _l in _lignes:
-            if _l.dimensions[0] in ("client", "prospect"):
-                _par_statut[_l.dimensions[0]] = _par_statut.get(_l.dimensions[0], 0) + int(_l.valeur)
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] in ("client", "prospect"):
+                _s = _l.dimensions[1]
+                _par_statut[_s] = _par_statut.get(_s, 0) + int(_l.valeur)
         self.assertEqual(_par_statut.get("client"), 1)
         self.assertEqual(_par_statut.get("prospect"), 2)
 
@@ -338,8 +342,77 @@ class TestNbConversions(unittest.TestCase):
             )
         ]
         _lignes = NbConversions().calculer_periode(_ev, self._DEBUT, self._FIN)
-        _total = sum(_l.valeur for _l in _lignes if _l.dimensions[0] == "Tous")
+        _total = sum(
+            _l.valeur for _l in _lignes
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
+        )
         self.assertEqual(int(_total), 3)  # pas 4
+
+    def test_regroupement_par_annee(self) -> None:
+        """Confirmations en 2025 et 2026 → deux blocs année distincts.
+
+        Période = 2025/01 → 2026/12 pour couvrir les deux années.
+        Confirmations attendues : 2025 = 3 (Bob fév + Bob mars + Chloé mars + Franck mars = 4 en fait, voir détail), 2026 = 1 (Alice).
+        """
+        _ev = self._TOUS + [
+            EvenementSuivi(
+                date=date(2026, 1, 15), personne="Alice",
+                action_photographe="Confirmation",
+            )
+        ]
+        _lignes = NbConversions().calculer_periode(_ev, (2025, 1), (2026, 12))
+        _annees = {_l.dimensions[0] for _l in _lignes}
+        self.assertIn("2025", _annees)
+        self.assertIn("2026", _annees)
+        _total_2025 = sum(
+            _l.valeur for _l in _lignes
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
+        )
+        _total_2026 = sum(
+            _l.valeur for _l in _lignes
+            if _l.dimensions[0] == "2026" and _l.dimensions[1] == "Tous"
+        )
+        # 2025 : Bob fév, Bob mars, Chloé mars, Franck mars = 4
+        self.assertEqual(int(_total_2025), 4)
+        # 2026 : Alice janvier = 1
+        self.assertEqual(int(_total_2026), 1)
+
+    def test_periode_une_seule_annee(self) -> None:
+        """Période 2025/03 → 2025/03 : une seule année (2025) dans les lignes."""
+        _lignes = NbConversions().calculer_periode(
+            self._TOUS, self._DEBUT, self._FIN
+        )
+        _annees = {_l.dimensions[0] for _l in _lignes}
+        self.assertEqual(_annees, {"2025"})
+
+    def test_ligne_tous_presente(self) -> None:
+        """Des lignes avec dimensions[1] == 'Tous' existent (cumul par canal)."""
+        _lignes = NbConversions().calculer_periode(
+            self._TOUS, self._DEBUT, self._FIN
+        )
+        _tous = [_l for _l in _lignes if _l.dimensions[1] == "Tous"]
+        self.assertGreater(len(_tous), 0)
+
+    def test_cumul_annee_sans_double_comptage(self) -> None:
+        """Le cumul de l'année = somme des vrais statuts, pas « Tous » + statuts.
+
+        3 Confirmations dans P : total année 2025 = 3 (pas 6 si on comptait
+        « Tous » en plus des vrais statuts).
+        """
+        _lignes = NbConversions().calculer_periode(
+            self._TOUS, self._DEBUT, self._FIN
+        )
+        _total_vrais_statuts = sum(
+            _l.valeur for _l in _lignes
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] != "Tous"
+        )
+        _total_tous = sum(
+            _l.valeur for _l in _lignes
+            if _l.dimensions[0] == "2025" and _l.dimensions[1] == "Tous"
+        )
+        # « Tous » = somme des vrais statuts (pas un double comptage)
+        self.assertEqual(int(_total_vrais_statuts), 3)
+        self.assertEqual(int(_total_tous), 3)
 
 
 class TestTauxConversion(unittest.TestCase):
@@ -410,7 +483,7 @@ class TestTauxConversion(unittest.TestCase):
             ),
         ]
         _lignes = NbConversions().calculer_periode(_ev, self._DEBUT, self._FIN)
-        _statuts = {_l.dimensions[0] for _l in _lignes}
+        _statuts = {_l.dimensions[1] for _l in _lignes}
         self.assertIn("prospect", _statuts)
         self.assertNotIn("(vide)", _statuts)
 
@@ -447,7 +520,7 @@ class TestTauxConversion(unittest.TestCase):
             ),
         ]
         _lignes = NbConversions().calculer_periode(_ev, (2025, 3), (2025, 3))
-        _statuts = {_l.dimensions[0] for _l in _lignes}
+        _statuts = {_l.dimensions[1] for _l in _lignes}
         self.assertIn("prospect", _statuts)
         self.assertNotIn("client", _statuts)
 
