@@ -23,11 +23,15 @@ L'indicateur `TauxConversion` (défini dans `src/kpi/kpi/indicateurs.py`) a deux
 ### Decision 1: Année de référence
 
 - **Conversion** : année de l'événement `Confirmation` (`evenement.annee`).
-- **Demandeur** : année de sa première demande (chronologiquement).
+- **Demandeur** : année de sa demande **dans la période P** (et non de sa première demande historique).
+
+### Decision 1b: Dénominateur — demandes non ghostées sur la période
+
+Le dénominateur ne compte que les demandes non ghostées sur la période de calcul : une personne est demandeuse si elle a au moins une demande dans P **et** au moins une réponse (`action_public` non nul, hors `ACTIONS_SANS_REPONSE` — même définition que `TauxGhosting`). Les demandes antérieures à P sont exclues. Cette règle s'applique aussi à `taux_global_periode` (cohérence global/détail).
 
 ### Decision 2: Structure des compteurs
 
-Étendre `_compteurs_periode` pour indexer par `(année, statut, canal)` au lieu de `(statut, canal)`, en produisant également les cumuls par `(année, canal)` pour le statut fictif « Tous ».
+Étendre `_compteurs_periode` pour indexer par `(année, statut, canal)`, en produisant également les cumuls par `(année, "Tous", canal)`. `_calculer_demandeurs_ouverts` retourne désormais l'ensemble des années des demandes de la personne dans P.
 
 ### Decision 3: Hiérarchie de sortie (identique au change 45)
 
@@ -45,5 +49,6 @@ Règle existante conservée : un canal avec 0 % dans une année n'apparaît pas 
 
 ## Risks / Trade-offs
 
-- **Année du demandeur vs année de la conversion** : une personne peut avoir sa première demande en 2025 et sa confirmation en 2026. Elle comptera comme demandeur 2025 et comme conversion 2026. C'est un choix métier documenté ; le taux par année mesure la conversion des cohortes de demandeurs par année de première demande.
+- **Année du demandeur vs année de la conversion** : une personne peut avoir sa demande non ghostée en 2025 et sa confirmation en 2026. Elle comptera comme demandeuse 2025 et comme conversion 2026. C'est un choix métier documenté.
+- **Demandes antérieures exclues** : une demande de 2025 encore ouverte mais vue depuis une période 2026 n'apparaît plus dans le dénominateur — c'est le changement de règle validé avec l'utilisatrice (demandes non ghostées sur la période de calcul).
 - **Comparabilité avec le taux global** : la somme des taux par année ne fait pas le taux global (ce sont des ratios, pas des effectifs). Documenté dans la spec.

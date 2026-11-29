@@ -43,10 +43,20 @@ Le niveau 1 (année) est un regroupement : le cumul de l'année ne doit **pas** 
 - **WHEN** un événement a `action_photographe = "Confirmation"` dans la période, à une date donnée
 - **THEN** il compte pour 1 conversion dans l'année de cet événement (`evenement.annee`)
 
-#### Scenario: Année d'un demandeur = année de sa première demande
+#### Scenario: Dénominateur = demandes non ghostées sur la période de calcul
 
-- **WHEN** une personne a au moins une demande ouverte sur la période
-- **THEN** son année de référence est celle de sa première demande (chronologiquement, avant ou dans la période)
+- **WHEN** une personne a une demande dans la période P et au moins une réponse (`action_public` non nul, hors `- / Demande / Réservation / Relance`)
+- **THEN** elle est comptée comme demandeuse
+- **WHEN** une personne a une demande dans P mais aucune réponse (demande ghostée)
+- **THEN** elle n'est PAS comptée dans le dénominateur
+- **WHEN** une personne a une demande avant P (même avec réponse, même sans Confirmation)
+- **THEN** elle n'est PAS comptée dans le dénominateur (hors période de calcul)
+
+#### Scenario: Année d'un demandeur = année de sa demande dans P
+
+- **WHEN** une personne a au moins une demande non ghostée dans la période
+- **THEN** son année de référence est l'année de cette demande dans P
+- **AND** si elle a des demandes non ghostées dans plusieurs années de P, elle compte dans chaque année concernée
 
 #### Scenario: Canaux à 0 % masqués (règle conservée)
 
@@ -69,7 +79,7 @@ Le niveau 1 (année) est un regroupement : le cumul de l'année ne doit **pas** 
 - **WHEN** le taux est calculé pour une combinaison (année, statut, canal)
 - **THEN** il est toujours entre 0 et 100 (inclus)
 
-#### Scenario: Aucune demande ouverte dans une année
+#### Scenario: Aucune demande non ghostée dans une année
 
 - **WHEN** aucune personne n'a de demande ouverte pour une année donnée
 - **THEN** cette année n'apparaît pas dans le regroupement (ou affiche 0,0 % si des confirmations y figurent sans demandeur — cas impossible par construction)

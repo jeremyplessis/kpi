@@ -71,30 +71,41 @@ Le tableau dépliable affiche « Tous » au niveau 2, mais le graphique en barre
 - **AND** les datasets du graphique ne contiennent que les vrais statuts (client, prospect)
 - **AND** le tableau dépliable conserve bien la ligne « Tous » au niveau 2
 
-### Requirement: Indicateur « Taux de conversion »
+### Requirement: Indicateur « Taux de conversion » regroupé par année, statut et canal
 
-L'application calcule le taux de conversion sur la période filtrée : pourcentage de demandes ouvertes converties en séances. La hiérarchie dépliable est : **Tous → canal → statut → canal**. Les canaux dont le taux vaut 0 % ne sont pas affichés.
+L'application calcule le taux de conversion sur la période filtrée : pourcentage de demandes ouvertes converties en séances. La hiérarchie dépliable est à 3 niveaux : **année → statut → canal**. Les dimensions de l'indicateur sont `("année", "statut", "canal")`.
+
+Au niveau 2 (statut), on trouve le statut fictif **« Tous »** (cumul de tous les statuts par canal) suivi des vrais statuts (client, prospect). Les canaux dont le taux vaut 0 % ne sont pas affichés.
 
 ```
 taux_global           = nb_confirmations_dans_P / nb_demandeurs_ouverts × 100
-taux_statut_S_canal_C = confirmations_{S,C} / demandeurs_{S,C} × 100
+taux_année_A_statut_S_canal_C = confirmations_{A,S,C} / demandeurs_{A,S,C} × 100
 ```
 
-#### Scenario: Demande dans la période, toujours comptée
+L'année d'une conversion est celle de l'événement Confirmation ; l'année d'un demandeur est celle de sa première demande.
 
-- **WHEN** une personne a une demande dans la période P (même avec une Confirmation dans P)
-- **THEN** elle est comptée dans les demandeurs ouverts
+#### Scenario: Hiérarchie année → Tous/statut → canal
 
-#### Scenario: Demande antérieure sans Confirmation avant fin de période
+- **WHEN** l'utilisatrice affiche l'indicateur « Taux de conversion » sur une période couvrant plusieurs années
+- **THEN** les lignes sont regroupées par année (triées par ordre chronologique) — niveau 1
+- **AND** sous chaque année, le statut fictif « Tous » apparaît avec le cumul par canal (tous statuts confondus) — niveau 2
+- **AND** sous chaque année, les vrais statuts (client, prospect) apparaissent également — niveau 2
+- **AND** en dépliant un statut (fictif ou réel) d'une année, son détail par canal apparaît — niveau 3
 
-- **WHEN** une personne a une demande avant P et aucune Confirmation à une date ≤ fin de P
-- **THEN** elle est comptée dans les demandeurs ouverts
+#### Scenario: Demande non ghostée dans la période, comptée
 
-#### Scenario: Demande antérieure avec Confirmation avant fin de période
+- **WHEN** une personne a une demande dans la période P et au moins une réponse (`action_public` non nul, hors `- / Demande / Réservation / Relance`)
+- **THEN** elle est comptée dans les demandeurs (demande non ghostée sur la période de calcul)
 
-- **WHEN** une personne a une demande avant P et une Confirmation à une date ≤ fin de P (même hors de P)
-- **THEN** elle n'est PAS comptée dans les demandeurs ouverts (sa demande est fermée)
-- **AND** si la Confirmation est dans P, elle est comptée dans les conversions
+#### Scenario: Demande ghostée dans la période, exclue
+
+- **WHEN** une personne a une demande dans la période P mais aucune réponse
+- **THEN** elle n'est PAS comptée dans les demandeurs
+
+#### Scenario: Demande antérieure à la période, exclue
+
+- **WHEN** une personne a une demande avant P (avec ou sans réponse, avec ou sans Confirmation)
+- **THEN** elle n'est PAS comptée dans les demandeurs : seules les demandes non ghostées **sur la période de calcul** forment le dénominateur
 
 #### Scenario: Calcul du taux par canal
 
@@ -106,9 +117,9 @@ taux_statut_S_canal_C = confirmations_{S,C} / demandeurs_{S,C} × 100
 - **WHEN** un canal a un taux de 0 % (0 Confirmation ou 0 demandeur)
 - **THEN** il n'apparaît pas dans le dépliement
 
-#### Scenario: Aucune demande ouverte
+#### Scenario: Aucune demande non ghostée sur la période
 
-- **WHEN** aucune personne n'a de demande ouverte sur la période
+- **WHEN** aucune personne n'a de demande non ghostée sur la période
 - **THEN** aucune ligne n'est produite
 
 #### Scenario: Statut vide = prospect
@@ -136,5 +147,5 @@ Les deux indicateurs apparaissent dans la liste de `/kpi`, dans les cartes du ta
 #### Scenario: Page de détail du taux de conversion
 
 - **WHEN** l'utilisatrice sélectionne « Taux de conversion » dans `/kpi`
-- **THEN** le tableau dépliable affiche les canaux sous « Tous », puis le détail par statut → canal
-- **AND** le graphique Chart.js affiche les taux par canal
+- **THEN** le tableau dépliable affiche les années en niveau 1, puis « Tous » et les statuts, puis le détail par canal
+- **AND** le graphique Chart.js (barres empilées, 3 dimensions) affiche les taux par (année, statut) en excluant la catégorie fictive « Tous »

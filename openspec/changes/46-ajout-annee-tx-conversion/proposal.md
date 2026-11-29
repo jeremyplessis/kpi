@@ -18,17 +18,19 @@ Le change 45 a ajouté la dimension année à l'indicateur « Nombre de conversi
 - Pas de modification du schéma SQLite ni des repositories.
 - Pas de changement du tableau de bord.
 
-## Règles métier pour le regroupement par année
+## Formules de calcul (période P = [début, fin])
 
-- **Année d'une conversion** : année de l'événement `Confirmation` (`evenement.annee`).
-- **Année d'un demandeur** : année de sa première demande (chronologiquement, avant ou dans la période).
-- **Taux par année A** = confirmations de l'année A / demandeurs dont la première demande est en A × 100.
-- **Hiérarchie** : **année (niveau 1) → statut fictif « Tous » + vrais statuts (niveau 2) → canal (niveau 3)**.
-- Le cumul au niveau année exclut le statut fictif « Tous ».
-- Les canaux à 0 % restent masqués (règle existante conservée).
+- **Numérateur** : nombre de Confirmations dont la date est dans P.
+- **Dénominateur** : nombre de demandes **non ghostées**, sans limitation à l'année sélectionnée, dont la date d'ouverture est ≤ fin de P. Une demande est retenue si elle n'est pas « ghostée » : la personne a au moins une réponse (`action_public` non nul, hors `- / Demande / Réservation / Relance`, à toute date — mêmes critères que `TauxGhosting`). **Une demande conclue par un paiement compte quand même dans le dénominateur.** Les demandes ouvertes avant P comptent donc si elles sont non ghostées. Exemple : pour P = 2025/01 → 2025/12, le dénominateur = toutes les demandes ouvertes ≤ 31/12/2025, non ghostées (payées ou non).
+- **Dimension canal** : `tx(P, année, statut, canal)` = conf(année A ∈ P, S, C) / dem(ouverture ≤ fin P, non ghostée, année de demande = A, S, C) × 100.
+- **Dimension statut** : `tx(P, année, statut)` = conf(A, S) / dem(A, non ghostée, S) × 100.
+- **Dimension année** : nœuds par année calendaire A (de la demande pour le dénominateur, de la Confirmation pour le numérateur) ; `tx(P)` global = conf(P) / dem(ouverture ≤ fin P, non ghostée) × 100, affiché sur la carte du tableau de bord.
+- Taux borné à [0, 100]. Canaux à 0 % masqués. Hiérarchie : **année → « Tous »/statut → canal**.
+- **Graphique dédié** : distinct de celui de « Nombre de conversions » — barres **non empilées**, une barre par couple `Année - Statut` (hors « Tous »), ordonnée en pourcentage (0–100 %), triées par année puis statut.
 
 ## Hypothèses enregistrées
 
-- L'année utilisée pour les conversions est celle de l'événement de Confirmation.
-- L'année utilisée pour les demandeurs est celle de leur première demande.
-- La hiérarchie et le traitement du statut fictif « Tous » suivent exactement le même modèle que le change 45 appliqué à `NbConversions`.
+- Le statut et le canal d'une personne sont ceux de sa première demande (chronologiquement).
+- « Non ghostée » = au moins une réponse au sens du taux de ghosting, à toute date.
+- Une demande conclue par un paiement compte quand même dans le dénominateur.
+- Le dénominateur d'une année A est constitué des demandes non ghostées d'année A dont l'ouverture est ≤ fin P.
