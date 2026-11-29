@@ -7,6 +7,15 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
+## 🔜 **À venir** *(Next Release)*
+
+### ✨ Nouveautés
+
+- **Nombre de conversions en camemberts** : Sur l'écran KPI, l'indicateur « Nombre de conversions » s'affiche désormais sous forme de camemberts (un par année) au lieu de barres empilées 📊
+  *Chaque camembert montre la répartition des conversions par combinaison « statut — canal » (ex. « client — mail »), avec la même couleur par canal que les camemberts « RDV par canal ». La ligne « Tous » reste visible dans le tableau dépliable mais est exclue des camemberts. Passez la souris sur une part pour voir « statut — canal : nombre de conversions »*
+
+---
+
 ## 🎉 **0.0.11** *(29 novembre 2026)*
 
 ### ✨ Nouveautés
