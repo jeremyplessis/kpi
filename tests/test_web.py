@@ -926,23 +926,36 @@ class TestPageKpiConversion(unittest.TestCase):
                 for _valeur in _valeurs:
                     _referentiels.obtenir_ou_creer(_table, _valeur)
             _suivi = SuiviRepository(_base)
-            # Alice : demande + confirmation (prospect, mail) -> 1/1 = 100 %
+            # Alice : demande + réponse + confirmation (prospect, mail).
+            # La confirmation n'a pas de Paiement en action_public : la
+            # demande n'est pas conclue -> Alice reste dans le dénominateur.
+            # -> 1/1 = 100 %
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 1, 5), personne="Alice",
                 statut_contact="prospect",
                 action_public="Demande", canal="mail",
             ))
             _suivi.ajouter(EvenementSuivi(
+                date=date(2026, 1, 7), personne="Alice",
+                action_public="Réponse",
+            ))
+            _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 1, 20), personne="Alice",
                 action_photographe="Confirmation",
             ))
-            # Bob : demande sans confirmation (prospect, instagram) -> 0/1
+            # Bob : demande + réponse, sans confirmation (prospect, instagram)
+            # -> demande non ghostée, 0/1
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 1, 10), personne="Bob",
                 statut_contact="prospect",
                 action_public="Demande", canal="instagram",
             ))
-            # Chloé : demande sans confirmation (client, mail) -> 0/1 = 0 %
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2026, 1, 12), personne="Bob",
+                action_public="Réponse",
+            ))
+            # Chloé : demande sans aucune réponse (client, mail) -> ghostée,
+            # exclue du dénominateur
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 2, 2), personne="Chloe",
                 statut_contact="client",
@@ -959,24 +972,66 @@ class TestPageKpiConversion(unittest.TestCase):
         self._dossier.cleanup()
 
     def test_detail_confirmations_serialise(self) -> None:
-        """Le détail demandes/confirmations par (statut, canal) est transmis.
+        """Le détail demandes/confirmations par (année, statut, canal) est transmis.
 
-        Y compris la combinaison à 0 % (prospect/instagram : 0 confirmation
+        Y compris la combinaison à 0 % (2026/prospect/instagram : 0 confirmation
         sur 1 demande) : elle doit peser dans le dénominateur du statut.
         """
         _reponse = self._client.get("/kpi?indicateur=TauxConversion")
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn("const isConversion = 1;", _reponse.text)
-        self.assertIn('"prospect/instagram"', _reponse.text)
+        self.assertIn('"2026/prospect/instagram"', _reponse.text)
         _regex = (
-            r'"prospect/instagram":\s*\{\s*demandes:\s*1,'
+            r'"2026/prospect/instagram":\s*\{\s*demandes:\s*1,'
             r"\s*confirmations:\s*0"
         )
         self.assertRegex(_reponse.text, _regex)
         self.assertRegex(
             _reponse.text,
-            r'"prospect/mail":\s*\{\s*demandes:\s*1,\s*confirmations:\s*1',
+            r'"2026/prospect/mail":\s*\{\s*demandes:\s*1,\s*confirmations:\s*1',
         )
+
+    def test_taux_conversion_graphique_dedie(self) -> None:
+        """Le taux de conversion a son propre graphique (distinct du 3D générique).
+
+        Une barre par couple « Année - Statut » (hors « Tous »), non empilée,
+        ordonnée en pourcentage 0-100.
+        """
+        _reponse = self._client.get(
+            "/kpi?indicateur=TauxConversion&annee_debut=2026&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('id="corps-tableau"', _reponse.text)
+        # Graphique dédié, pas le bloc 3D générique
+        self.assertIn('id="chartTauxConversion"', _reponse.text)
+        self.assertNotIn('id="chartStacked"', _reponse.text)
+        _idx = _reponse.text.find('id="chartTauxConversion"')
+        _bloc = _reponse.text[_idx:]
+        # Couples « Année - Statut » en abscisse, hors « Tous », non empilé
+        self.assertIn("parts[0] + ' - ' + parts[1]", _bloc)
+        self.assertIn("parts[1] === 'Tous'", _bloc)
+        self.assertIn('x: { stacked: false }', _bloc)
+        self.assertIn('max: 100', _bloc)
+        # Les couples affichés sont ceux présents dans l'indicateur (hors « Tous »)
+        self.assertIn('couplesActifs.add(', _bloc)
+        self.assertIn('if (!couplesActifs.has(label)) continue;', _bloc)
+
+    def test_taux_conversion_graphique_un_mois(self) -> None:
+        """Le graphique ne retient que les couples « Année - Statut » présents
+        dans l'indicateur (catégories à 0 % masquées comme dans le tableau)."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=TauxConversion&annee_debut=2026&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('id="chartTauxConversion"', _reponse.text)
+        # Le filtrage s'appuie sur lignesIndicateur (lignes à 0 % masquées)
+        _idx = _reponse.text.find('id="chartTauxConversion"')
+        _bloc = _reponse.text[_idx:]
+        self.assertIn('for (const l of lignesIndicateur)', _bloc)
+        self.assertIn('couplesActifs', _bloc)
+        self.assertIn('if (!couplesActifs.has(label)) continue;', _bloc)
 
     def test_tableau_recalcule_le_taux_agrege_par_statut(self) -> None:
         """Le JS recalcule le taux d'un nœud parent (C/D × 100 agrégés).
@@ -1000,31 +1055,32 @@ class TestPageKpiConversion(unittest.TestCase):
         )
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn('id="corps-tableau"', _reponse.text)
-        # 3 dimensions → graphique stacked (barres empilées)
-        self.assertIn('id="chartStacked"', _reponse.text)
+        # 3 dimensions → camemberts par année (un canvas pie par année)
+        self.assertIn('id="pie-conv-2026"', _reponse.text)
+        self.assertIn("type: 'pie'", _reponse.text)
         # isRatio = 0 (indicateur non ratio)
         self.assertIn("const isRatio = 0;", _reponse.text)
         # L'année 2026 apparaît dans les dimensions JS
         self.assertIn('"2026"', _reponse.text)
 
     def test_nb_conversions_graphique_exclut_tous(self) -> None:
-        """Le graphique stacked exclut la catégorie fictive « Tous ».
+        """Les camemberts excluent la catégorie fictive « Tous ».
 
         Le tableau dépliable conserve « Tous » (données JS globales), mais
-        le bloc chartStacked ne doit pas contenir key2 = "Tous".
+        aucun camembert ne doit contenir de part « Tous — … ».
         """
         _reponse = self._client.get(
             "/kpi?indicateur=NbConversions&annee_debut=2026&mois_debut=1"
             "&annee_fin=2026&mois_fin=12"
         )
         self.assertEqual(_reponse.status_code, 200)
-        # Extraire le bloc JS du graphique stacked
+        # Extraire le bloc JS des camemberts
         _texte = _reponse.text
-        _idx = _texte.find('id="chartStacked"')
+        _idx = _texte.find('id="pie-conv-2026"')
         self.assertGreater(_idx, 0)
         _bloc_graphique = _texte[_idx:_idx + 3000]
-        # Dans le bloc graphique, aucune ligne ne doit définir key2 = "Tous"
-        self.assertNotIn('key2 = "Tous"', _bloc_graphique)
+        # Dans le bloc camembert, aucun label ne doit commencer par « Tous — »
+        self.assertNotIn('labels.push("Tous —', _bloc_graphique)
 
     def test_nb_conversions_total_tableau_exclut_tous(self) -> None:
         """calculateTotals exclut la clé « Tous » de la somme du parent (mais calcule son total)."""
@@ -1137,6 +1193,99 @@ class TestPageKpiRdvParCanal(unittest.TestCase):
         # Valeurs sommées par canal
         self.assertIn("data.push(2.0)", _reponse.text)  # mail 2025
         self.assertIn("data.push(1.0)", _reponse.text)  # instagram 2025, téléphone 2026
+
+
+class TestPageKpiNbConversionsCamemberts(unittest.TestCase):
+    """Tests de la page KPI pour l'indicateur Nombre de conversions en camemberts.
+
+    L'indicateur NbConversions doit s'afficher sous forme de camemberts
+    (Chart.js ``type: 'pie'``), un par année, avec des parts combinant
+    statut et canal (ex. « client — mail »).
+    """
+
+    def setUp(self) -> None:
+        """Prépare une base temporaire avec des confirmations sur deux années."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _suivi = SuiviRepository(_base)
+            # 2025 : Alice (prospect, mail) confirmée, Bob (client, instagram) confirmé
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 3, 10), personne="Alice",
+                statut_contact="prospect",
+                action_public="Demande", canal="mail",
+            ))
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 3, 15), personne="Alice",
+                action_photographe="Confirmation",
+            ))
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 7, 20), personne="Bob",
+                statut_contact="client",
+                action_public="Demande", canal="instagram",
+            ))
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2025, 7, 25), personne="Bob",
+                action_photographe="Confirmation",
+            ))
+            # 2026 : Chloé (client, mail) confirmée
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2026, 2, 14), personne="Chloe",
+                statut_contact="client",
+                action_public="Demande", canal="mail",
+            ))
+            _suivi.ajouter(EvenementSuivi(
+                date=date(2026, 2, 18), personne="Chloe",
+                action_photographe="Confirmation",
+            ))
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire."""
+        self._dossier.cleanup()
+
+    def test_camemberts_pie_par_annee(self) -> None:
+        """Un camembert (type: 'pie') est rendu par année, titré."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=NbConversions&annee_debut=2025&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(_reponse.text.count("type: 'pie'"), 2)
+        self.assertIn('id="pie-conv-2025"', _reponse.text)
+        self.assertIn('id="pie-conv-2026"', _reponse.text)
+        self.assertIn("camembert-titre", _reponse.text)
+
+    def test_camemberts_labels_statut_canal(self) -> None:
+        """Les parts combinent statut et canal : « prospect — mail », etc."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=NbConversions&annee_debut=2025&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('labels.push("prospect — mail")', _reponse.text)
+        self.assertIn('labels.push("client — instagram")', _reponse.text)
+        self.assertIn('labels.push("client — mail")', _reponse.text)
+        # Infobulle au format « statut — canal : n conversion(s) »
+        self.assertIn("conversion(s)", _reponse.text)
+
+    def test_camemberts_excluent_tous(self) -> None:
+        """Aucune part « Tous — … » dans les camemberts."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=NbConversions&annee_debut=2025&mois_debut=1"
+            "&annee_fin=2026&mois_fin=12"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertNotIn('labels.push("Tous —', _reponse.text)
 
 
 class TestCharteGraphique(unittest.TestCase):

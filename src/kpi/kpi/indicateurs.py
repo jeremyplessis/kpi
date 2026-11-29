@@ -62,9 +62,10 @@ class LigneGhosting(NamedTuple):
 class LigneConversionDetail(NamedTuple):
     """Détail d'un taux de conversion : demandes ouvertes et confirmations.
 
-    ``dimensions`` vaut ``("Tous", canal)`` ou ``(statut, canal)``. Ce détail
-    sert à recalculer un taux agrégé (ex. par statut) depuis les compteurs :
-    jamais en sommant des taux, ce qui n'aurait pas de sens pour un ratio.
+    ``dimensions`` vaut ``(année, "Tous", canal)`` ou ``(année, statut, canal)``.
+    Ce détail sert à recalculer un taux agrégé (ex. par statut) depuis les
+    compteurs : jamais en sommant des taux, ce qui n'aurait pas de sens
+    pour un ratio.
     """
 
     dimensions: tuple
@@ -253,35 +254,30 @@ def _dans_periode(
     return True
 
 
-def _avant_periode(
-    _ev: EvenementSuivi,
-    _debut: tuple[int, int] | None,
-) -> bool:
-    """Vrai si l'événement est strictement avant le début de période."""
-    if _debut is None:
-        return False
-    return _borne_annee_mois(_ev) < _debut
-
-
 def _calculer_demandeurs_ouverts(
     _tous_evenements: Sequence[EvenementSuivi],
     _debut: tuple[int, int] | None,
     _fin: tuple[int, int] | None,
-) -> tuple[set[str], dict[str, str], dict[str, str]]:
-    """Retourne (demandeurs_ouverts, statut_par_personne, canal_par_personne).
+) -> tuple[dict[str, set[int]], dict[str, str], dict[str, str]]:
+    """Retourne (années_demandes, statut, canal) par personne.
 
-    - ``demandeurs_ouverts`` : personnes ayant au moins une demande dans la
-      période, OU une demande avant la période sans aucune Confirmation
-      à une date ≤ fin de période (la demande n'a jamais été convertie).
-    - ``statut_par_personne`` : statut de la première demande de chaque
-      personne (chronologiquement). Un statut vide (None) vaut « prospect ».
-    - ``canal_par_personne`` : canal de la première demande de chaque personne.
+    - ``années_demandes`` : pour chaque personne ayant au moins une demande
+      **non ghostée** dont la date d'ouverture est ≤ fin de période
+      (``None`` = sans borne), l'ensemble des années de ses demandes
+      comptées (ouverture ≤ fin P). Une demande est retenue si elle n'est
+      pas « ghostée » : la personne a au moins une réponse (``action_public``
+      non nul, hors ``ACTIONS_SANS_REPONSE``, à toute date — mêmes critères
+      que le taux de ghosting). Une demande conclue par un paiement compte
+      **quand même** dans le dénominateur. Les demandes ouvertes avant la
+      période comptent donc dans le dénominateur, à condition de ne pas
+      être ghostées.
+    - ``statut`` : statut de la première demande de chaque personne
+      (chronologiquement). Un statut vide (None) vaut « prospect ».
+    - ``canal`` : canal de la première demande de chaque personne.
     """
     _premiere_demande: dict[str, tuple[tuple[int, int], str, str]] = {}
-    _demande_dans_periode: set[str] = set()
-    _demande_avant: set[str] = set()
-    # Confirmations à toute date ≤ fin de période (ferment la demande).
-    _confirmation_avant_fin: set[str] = set()
+    _repondeurs: set[str] = set()
+    _demandes_annees: dict[str, set[int]] = defaultdict(set)
     for _ev in _tous_evenements:
         if _ev.action_public in ACTIONS_DEMANDE:
             _cle = _borne_annee_mois(_ev)
@@ -291,20 +287,16 @@ def _calculer_demandeurs_ouverts(
                     _ev.statut_contact or "prospect",
                     _ev.canal or "(vide)",
                 )
-            if _dans_periode(_ev, _debut, _fin):
-                _demande_dans_periode.add(_ev.personne)
-            elif _avant_periode(_ev, _debut):
-                _demande_avant.add(_ev.personne)
-        if _ev.action_photographe == "Confirmation":
-            _cle = _borne_annee_mois(_ev)
             if _fin is None or _cle <= _fin:
-                _confirmation_avant_fin.add(_ev.personne)
-    _demandeurs = _demande_dans_periode | (
-        _demande_avant - _confirmation_avant_fin
-    )
+                _demandes_annees[_ev.personne].add(_ev.annee)
+        elif _ev.action_public is not None and (
+            _ev.action_public not in ACTIONS_SANS_REPONSE
+        ):
+            _repondeurs.add(_ev.personne)
+    _annees = {p: _a for p, _a in _demandes_annees.items() if p in _repondeurs}
     _statut = {_p: _s for _p, (_, _s, _) in _premiere_demande.items()}
     _canal = {_p: _c for _p, (_, _, _c) in _premiere_demande.items()}
-    return _demandeurs, _statut, _canal
+    return _annees, _statut, _canal
 
 
 def _compter_confirmations_dans_periode(
@@ -393,14 +385,28 @@ class NbConversions(Indicateur):
 
 
 class TauxConversion(Indicateur):
-    """Taux de conversion : Confirmations / demandes ouvertes × 100, par statut et canal."""
+    """Taux de conversion sur la période P, par année, statut et canal.
+
+    Formules (demandes « non ghostées » = la personne a au moins une réponse,
+    et la date d'ouverture de la demande est ≤ fin de P ; confirmations dont
+    la date est dans P) :
+
+    - ``tx(P, A, statut, canal)`` = conf(A ∈ P, S, C) / dem(A, non ghostée, S, C) × 100
+    - ``tx(P, A, statut)``        = conf(A, S) / dem(A, non ghostée, S) × 100
+    - ``tx(P)``                   = conf(P) / dem(ouverture ≤ fin P, non ghostée) × 100
+
+    L'année A du dénominateur est celle de la demande ; celle du numérateur
+    est celle de la Confirmation. ``tx(P)`` (global) est porté par
+    ``taux_global_periode`` (carte du tableau de bord).
+    """
 
     libelle: ClassVar[str] = "Taux de conversion"
     description: ClassVar[str] = (
-        "Pourcentage de demandes ouvertes converties (Confirmation) "
-        "dans la période, décomposé par statut puis canal."
+        "Pourcentage de demandes non ghostées (ouvertes à fin de période) "
+        "converties (Confirmation) dans la période, décomposé par année, "
+        "statut puis canal."
     )
-    dimensions: ClassVar[tuple[str, ...]] = ("statut", "canal")
+    dimensions: ClassVar[tuple[str, ...]] = ("année", "statut", "canal")
 
     def calculer(self, _evenements: Sequence[EvenementSuivi]) -> list[LigneIndicateur]:
         """Compatibilité : période = toutes les données."""
@@ -411,32 +417,38 @@ class TauxConversion(Indicateur):
         _tous_evenements: Sequence[EvenementSuivi],
         _debut: tuple[int, int] | None,
         _fin: tuple[int, int] | None,
-    ) -> tuple[dict[tuple[str, str], int], dict[tuple[str, str], int]]:
-        """Retourne (demandes, confirmations) indexées par (statut, canal).
+    ) -> tuple[dict[tuple[int, str, str], int], dict[tuple[int, str, str], int]]:
+        """Retourne (demandes, confirmations) indexées par (année, statut, canal).
 
-        Chaque personne contribue à la fois à la ligne ``("Tous", canal)``
-        et à la ligne ``(statut, canal)`` : les agrégats « Tous » et par
-        statut se lisent directement dans ces compteurs, et un taux agrégé
-        se recalcule depuis eux (jamais en sommant des taux).
+        - Demandes : par personne et par année de demande, pour les demandes
+          non ghostées dont l'ouverture est ≤ fin P (voir
+          ``_calculer_demandeurs_ouverts``).
+        - Confirmations : événements « Confirmation » dont la date est dans P,
+          indexés par année de la Confirmation.
+        Chaque unité contribue à la ligne ``(A, "Tous", canal)`` et à la
+        ligne ``(A, statut, canal)`` : un taux agrégé se recalcule depuis ces
+        compteurs (jamais en sommant des taux).
         """
-        _demandeurs, _statut, _canal = _calculer_demandeurs_ouverts(
+        _annees_dem, _statut, _canal = _calculer_demandeurs_ouverts(
             _tous_evenements, _debut, _fin
         )
-        _confirmations = _compter_confirmations_dans_periode(
-            _tous_evenements, _debut, _fin
-        )
-        _dem: dict[tuple[str, str], int] = defaultdict(int)
-        _conf: dict[tuple[str, str], int] = defaultdict(int)
-        for _p in _demandeurs:
+        _dem: dict[tuple[int, str, str], int] = defaultdict(int)
+        _conf: dict[tuple[int, str, str], int] = defaultdict(int)
+        for _p, _annees in _annees_dem.items():
             _s = _statut.get(_p, "prospect")
             _c = _canal.get(_p, "(vide)")
-            _dem[("Tous", _c)] += 1
-            _dem[(_s, _c)] += 1
-        for _p, _nb in _confirmations.items():
-            _s = _statut.get(_p, "prospect")
-            _c = _canal.get(_p, "(vide)")
-            _conf[("Tous", _c)] += _nb
-            _conf[(_s, _c)] += _nb
+            for _a in _annees:
+                _dem[(_a, "Tous", _c)] += 1
+                _dem[(_a, _s, _c)] += 1
+        for _ev in _tous_evenements:
+            if (
+                _ev.action_photographe == "Confirmation"
+                and _dans_periode(_ev, _debut, _fin)
+            ):
+                _s = _statut.get(_ev.personne, "prospect")
+                _c = _canal.get(_ev.personne, "(vide)")
+                _conf[(_ev.annee, "Tous", _c)] += 1
+                _conf[(_ev.annee, _s, _c)] += 1
         return dict(_dem), dict(_conf)
 
     def calculer_detail_periode(
@@ -445,7 +457,7 @@ class TauxConversion(Indicateur):
         _debut: tuple[int, int] | None,
         _fin: tuple[int, int] | None,
     ) -> list[LigneConversionDetail]:
-        """Détail (demandes, confirmations) par (« Tous »/statut, canal).
+        """Détail (demandes, confirmations) par (année, « Tous »/statut, canal).
 
         Toutes les combinaisons sont retournées, y compris à 0 % : un canal
         sans conversion mais avec des demandes doit quand même peser dans
@@ -455,11 +467,11 @@ class TauxConversion(Indicateur):
         _cles = sorted(set(_dem) | set(_conf))
         return [
             LigneConversionDetail(
-                dimensions=_cle,
-                demandes=_dem.get(_cle, 0),
-                confirmations=_conf.get(_cle, 0),
+                dimensions=(str(_a), _s, _c),
+                demandes=_dem.get((_a, _s, _c), 0),
+                confirmations=_conf.get((_a, _s, _c), 0),
             )
-            for _cle in _cles
+            for (_a, _s, _c) in _cles
         ]
 
     def taux_global_periode(
@@ -468,19 +480,17 @@ class TauxConversion(Indicateur):
         _debut: tuple[int, int] | None,
         _fin: tuple[int, int] | None,
     ) -> float:
-        """Taux global (%) sur la période : confirmations / demandes ouvertes.
-
-        Recalculé depuis les compteurs, jamais depuis les taux par canal.
-        """
+        """tx(P) global = confirmations dans P / demandes non ghostées ouvertes
+        ≤ fin P × 100, borné à 100 %."""
         _dem, _conf = self._compteurs_periode(_tous_evenements, _debut, _fin)
         _nb_demandeurs = sum(
-            _nb for _cle, _nb in _dem.items() if _cle[0] == "Tous"
+            _nb for _cle, _nb in _dem.items() if _cle[1] == "Tous"
         )
         _nb_confirmations = sum(
-            _nb for _cle, _nb in _conf.items() if _cle[0] == "Tous"
+            _nb for _cle, _nb in _conf.items() if _cle[1] == "Tous"
         )
         if _nb_demandeurs > 0:
-            return _nb_confirmations / _nb_demandeurs * 100.0
+            return min(100.0, _nb_confirmations / _nb_demandeurs * 100.0)
         return 0.0
 
     def calculer_periode(
@@ -489,43 +499,43 @@ class TauxConversion(Indicateur):
         _debut: tuple[int, int] | None,
         _fin: tuple[int, int] | None,
     ) -> list[LigneIndicateur]:
-        """Calcule les composantes du taux par (statut, canal), en %."""
-        _dem_statut_canal, _conf_statut_canal = self._compteurs_periode(
-            _tous_evenements, _debut, _fin
-        )
-        _dem_canal: dict[str, int] = defaultdict(int)
-        _conf_canal: dict[str, int] = defaultdict(int)
-        _dem_statut: dict[str, int] = defaultdict(int)
-        for (_s, _c), _nb in _dem_statut_canal.items():
-            if _s == "Tous":
-                _dem_canal[_c] += _nb
-            else:
-                _dem_statut[_s] += _nb
-        for (_s, _c), _nb in _conf_statut_canal.items():
-            if _s == "Tous":
-                _conf_canal[_c] += _nb
+        """Calcule tx(P, année, statut, canal) et tx(P, année, « Tous », canal)."""
+        _dem, _conf = self._compteurs_periode(_tous_evenements, _debut, _fin)
         _lignes: list[LigneIndicateur] = []
-        # Canaux cumulés sous « Tous » (tous statuts confondus)
-        for _c in sorted(_dem_canal):
-            _nd = _dem_canal[_c]
-            _nc = _conf_canal.get(_c, 0)
-            _t = (_nc / _nd * 100.0) if _nd > 0 else 0.0
-            if _t > 0:  # ne pas afficher les canaux à 0 %
-                _lignes.append(
-                    LigneIndicateur(dimensions=("Tous", _c), valeur=_t)
-                )
-        for _s in sorted(_dem_statut):
-            _canaux = sorted(
-                _c for (_ss, _c) in _dem_statut_canal if _ss == _s
+        _annees = sorted({_a for (_a, _s, _c) in set(_dem) | set(_conf)})
+        for _annee in _annees:
+            # Niveau 2 fictif « Tous » : cumul par canal (tous statuts confondus)
+            _canaux_tous = sorted(
+                {_c for (_a, _s, _c) in _dem if _a == _annee and _s == "Tous"}
             )
-            for _c in _canaux:
-                _nd = _dem_statut_canal[(_s, _c)]
-                _nc = _conf_statut_canal.get((_s, _c), 0)
-                _t = (_nc / _nd * 100.0) if _nd > 0 else 0.0
+            for _c in _canaux_tous:
+                _nd = _dem[(_annee, "Tous", _c)]
+                _nc = _conf.get((_annee, "Tous", _c), 0)
+                _t = min(100.0, _nc / _nd * 100.0) if _nd > 0 else 0.0
                 if _t > 0:  # ne pas afficher les canaux à 0 %
                     _lignes.append(
-                        LigneIndicateur(dimensions=(_s, _c), valeur=_t)
+                        LigneIndicateur(
+                            dimensions=(str(_annee), "Tous", _c), valeur=_t
+                        )
                     )
+            # Niveau 2 réel : statut, niveau 3 : canal
+            _statuts = sorted(
+                {_s for (_a, _s, _c) in _dem if _a == _annee and _s != "Tous"}
+            )
+            for _s in _statuts:
+                _canaux = sorted(
+                    {_c for (_a, _ss, _c) in _dem if _a == _annee and _ss == _s}
+                )
+                for _c in _canaux:
+                    _nd = _dem[(_annee, _s, _c)]
+                    _nc = _conf.get((_annee, _s, _c), 0)
+                    _t = min(100.0, _nc / _nd * 100.0) if _nd > 0 else 0.0
+                    if _t > 0:  # ne pas afficher les canaux à 0 %
+                        _lignes.append(
+                            LigneIndicateur(
+                                dimensions=(str(_annee), _s, _c), valeur=_t
+                            )
+                        )
         return _lignes
 
 
