@@ -355,45 +355,58 @@
   </script>
   
   {% elif indicateur_selectionne in ("NbProspects", "NbDemandes") %}
-  <!-- Courbe par année/mois (somme sur les canaux) pour les indicateurs à 3 dimensions année/mois/canal -->
+  <!-- Histogramme empilé par canal, par année/mois, pour les indicateurs à 3 dimensions année/mois/canal -->
   <div style="height: 400px;"><canvas id="chartCourbe"></canvas></div>
   <script>
     document.addEventListener('DOMContentLoaded', function() {
       const ctx = document.getElementById('chartCourbe');
       if (!ctx) return;
 
-      // Sommer les valeurs par couple année/mois, tous canaux confondus
-      const parMois = {};
+      // Regrouper les valeurs par couple (année/mois, canal)
+      const parMoisCanal = {};
       {% for _ligne in lignes_indicateur %}
       {
         const key = "{{ _ligne.dimensions[0] }}/" + String("{{ _ligne.dimensions[1] }}").padStart(2, '0');
+        const canal = "{{ _ligne.dimensions[2] }}";
         const value = {{ _ligne.valeur }};
-        parMois[key] = (parMois[key] || 0) + value;
+        if (!parMoisCanal[key]) parMoisCanal[key] = {};
+        parMoisCanal[key][canal] = (parMoisCanal[key][canal] || 0) + value;
       }
       {% endfor %}
 
-      const labels = Object.keys(parMois).sort();
+      const labels = Object.keys(parMoisCanal).sort();
+      const canaux = [...new Set(labels.flatMap(l => Object.keys(parMoisCanal[l])))].sort();
+
+      function getRandomColor(seed) {
+        const colors = [
+          'rgba(53, 63, 56, 0.75)', 'rgba(71, 88, 54, 0.75)', 'rgba(135, 150, 117, 0.75)',
+          'rgba(146, 175, 166, 0.75)', 'rgba(193, 211, 206, 0.75)', 'rgba(218, 185, 65, 0.75)',
+          'rgba(236, 217, 129, 0.75)', 'rgba(171, 168, 87, 0.75)', 'rgba(209, 207, 149, 0.75)',
+          'rgba(117, 123, 116, 0.75)', 'rgba(180, 182, 177, 0.75)', 'rgba(11, 16, 12, 0.75)'
+        ];
+        let hash = 0;
+        for (let i = 0; i < seed.length; i++) {
+          hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        return colors[Math.abs(hash) % colors.length];
+      }
 
       new Chart(ctx, {
-        type: 'line',
+        type: 'bar',
         data: {
           labels: labels,
-          datasets: [{
-            label: '{{ indicateur_libelle }}',
-            data: labels.map(label => parMois[label]),
-            backgroundColor: 'rgba(53, 63, 56, 0.15)',
-            borderColor: 'rgba(53, 63, 56, 1)',
-            borderWidth: 2,
-            fill: true,
-            tension: 0.3,
-            pointRadius: 3
-          }]
+          datasets: canaux.map(canal => ({
+            label: canal,
+            data: labels.map(label => parMoisCanal[label][canal] || 0),
+            backgroundColor: getRandomColor(canal),
+            borderWidth: 0
+          }))
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { display: false },
+            legend: { display: true },
             tooltip: {
               callbacks: {
                 label: function(context) {
@@ -403,7 +416,9 @@
             }
           },
           scales: {
+            x: { stacked: true },
             y: {
+              stacked: true,
               beginAtZero: true,
               title: { display: true, text: '{{ indicateur_libelle }}' }
             }
