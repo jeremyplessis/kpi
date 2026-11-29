@@ -7,6 +7,15 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
+## 🔜 **À venir** *(Next Release)*
+
+### ✨ Nouveautés
+
+- **Taux de conversion regroupé par année** : Sur l'écran KPI, l'indicateur « Taux de conversion » affiche désormais les taux regroupés par année, puis par statut (« Tous », « client », « prospect »), puis par canal 📅
+  *Le taux se calcule sur la période choisie : confirmations de la période au numérateur, demandes non ghostées (ouverte ≤ fin de période, ayant reçu une réponse) au dénominateur — une demande payée compte quand même. Le graphique dédié affiche une barre par couple « Année - Statut » (hors « Tous »), ordonnée en pourcentage de 0 à 100 % ; seules les catégories dont le taux est non nul apparaissent, comme dans le tableau*
+
+---
+
 ## 🎉 **0.0.11** *(29 novembre 2026)*
 
 ### ✨ Nouveautés
