@@ -7,6 +7,15 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
+## 🔜 **À venir** *(Next Release)*
+
+### 🐛 Corrections de bugs
+
+- **« Tous les mois » avec une année sélectionnée enfin correct** : Quand vous choisissez une année précise (ex. 2026) avec « Tous les mois » en début et en fin de période, tous les mois de l'année sont désormais affichés 🐞
+  *Auparavant, seuls les mois présents aux bornes de vos données apparaissaient (ex. mois 2 à 5 manquants). Désormais, « Tous les mois » couvre bien janvier à décembre de l'année choisie, comme si vous aviez sélectionné « 1 » à « 12 »*
+
+---
+
 ## 🎉 **0.0.12** *(29 novembre 2026)*
 
 ### ✨ Nouveautés
