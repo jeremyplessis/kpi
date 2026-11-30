@@ -108,22 +108,6 @@ def formater_mois_02d(_mois: int) -> str:
     return f"{_mois:02d}"
 
 
-def _periode_par_defaut(
-    _aujourdhui: date | None = None,
-) -> tuple[int, int, int, int]:
-    """Retourne (année_début, mois_début, année_fin, mois_fin) pour les
-    12 derniers mois glissants, mois en cours inclus.
-
-    :param _aujourdhui: date de référence (par défaut ``date.today()``),
-        injectable pour les tests.
-    """
-    _ref = _aujourdhui or date.today()
-    _total_mois = _ref.year * 12 + (_ref.month - 1)
-    _debut_total = _total_mois - 11
-    _a_debut, _m_debut = divmod(_debut_total, 12)
-    return _a_debut, _m_debut + 1, _ref.year, _ref.month
-
-
 def _bornes_annees_mois(
     _evenements: list[EvenementSuivi],
 ) -> tuple[tuple[int, int], tuple[int, int]] | None:
@@ -513,19 +497,6 @@ class ApplicationWeb:
             _mois_debut = _requete.query_params.get("mois_debut", "")
             _annee_fin = _requete.query_params.get("annee_fin", "")
             _mois_fin = _requete.query_params.get("mois_fin", "")
-            
-            # Période par défaut (12 mois glissants) UNIQUEMENT si aucun
-            # des 4 paramètres de période n'est présent dans l'URL.
-            # Des paramètres présents mais vides signifient un choix
-            # explicite « Toutes les années » / « Tous les mois ».
-            if not any(_cle in _requete.query_params for _cle in CLES_PERIODE):
-                _a, _m, _af, _mf = _periode_par_defaut()
-                _annee_debut = str(_a)
-                _mois_debut = str(_m)
-                _annee_fin = str(_af)
-                _mois_fin = str(_mf)
-                # Ajouter les années par défaut aux disponibles
-                _annees = _annees | {_a, _af}
 
             # Bornes effectives de la période : les composantes vides sont
             # résolues sur les couples (année, mois) min/max des événements.
@@ -640,16 +611,6 @@ class ApplicationWeb:
             _mois_debut = _requete.query_params.get("mois_debut", "")
             _annee_fin = _requete.query_params.get("annee_fin", "")
             _mois_fin = _requete.query_params.get("mois_fin", "")
-            
-            # Période par défaut (12 mois glissants) UNIQUEMENT si aucun
-            # des 4 paramètres de période n'est présent dans l'URL.
-            if not any(_cle in _requete.query_params for _cle in CLES_PERIODE):
-                _a, _m, _af, _mf = _periode_par_defaut()
-                _annee_debut = str(_a)
-                _mois_debut = str(_m)
-                _annee_fin = str(_af)
-                _mois_fin = str(_mf)
-                _annees = _annees | {_a, _af}
 
             # Bornes effectives : composantes vides résolues sur min/max
             # des données (« Toutes les années » / « Tous les mois »).
@@ -695,10 +656,14 @@ class ApplicationWeb:
     ) -> tuple[tuple[int, int] | None, tuple[int, int] | None]:
         """Résout les bornes (année, mois) effectives de la période demandée.
 
-        Une composante vide (« Toutes les années » / « Tous les mois »)
-        est remplacée par le couple min/max des événements : la période
-        couvre alors l'intégralité de l'historique. Si la base est vide,
-        les bornes restent ``None`` (aucun filtrage, aucune donnée).
+        Règles de résolution :
+        - Année vide + mois vide : couple min/max des événements (toute la
+          période disponible).
+        - Année renseignée + mois vide (« Tous les mois ») : 1 pour le début,
+          12 pour la fin (toute l'année sélectionnée).
+        - Année renseignée + mois renseigné : valeurs fournies telles quelles.
+        - Si la base est vide et qu'aucune année n'est fournie, les bornes
+          restent ``None`` (aucun filtrage, aucune donnée).
 
         :returns: ``(début, fin)`` avec ``début``/``fin`` en ``(année, mois)``
             ou ``None`` quand la borne n'est pas contrainte.
@@ -708,13 +673,13 @@ class ApplicationWeb:
             _bornes[0][0] if _bornes else None
         )
         _m_d = int(_mois_debut) if _mois_debut else (
-            _bornes[0][1] if _bornes else (1 if _a_d else None)
+            1 if _annee_debut else (_bornes[0][1] if _bornes else None)
         )
         _a_f = int(_annee_fin) if _annee_fin else (
             _bornes[1][0] if _bornes else None
         )
         _m_f = int(_mois_fin) if _mois_fin else (
-            _bornes[1][1] if _bornes else (12 if _a_f else None)
+            12 if _annee_fin else (_bornes[1][1] if _bornes else None)
         )
         _debut = (_a_d, _m_d) if _a_d else None
         _fin = (_a_f, _m_f) if _a_f else None

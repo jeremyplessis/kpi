@@ -24,7 +24,6 @@ from kpi.suivi import EvenementSuivi  # noqa: E402 - chemin ajusté pour les tes
 from kpi.web.routes import (  # noqa: E402 - chemin ajusté pour les tests
     ApplicationWeb,
     _bornes_annees_mois,
-    _periode_par_defaut,
 )
 
 #: Valeurs de référence minimales pour alimenter les listes déroulantes.
@@ -1357,30 +1356,6 @@ class TestCharteGraphique(unittest.TestCase):
         self.assertIn("rgba(135, 150, 117, .07)", _reponse.text)
 
 
-class TestPeriodeParDefaut(unittest.TestCase):
-    """Tests de la fonction _periode_par_defaut (12 mois glissants)."""
-
-    def test_milieu_annee(self) -> None:
-        """15 novembre 2026 → décembre 2025 à novembre 2026."""
-        self.assertEqual(_periode_par_defaut(date(2026, 11, 15)), (2025, 12, 2026, 11))
-
-    def test_janvier_passage_annee(self) -> None:
-        """10 janvier 2026 → février 2025 à janvier 2026."""
-        self.assertEqual(_periode_par_defaut(date(2026, 1, 10)), (2025, 2, 2026, 1))
-
-    def test_decembre(self) -> None:
-        """31 décembre 2026 → janvier 2026 à décembre 2026 (12 mois même année)."""
-        self.assertEqual(_periode_par_defaut(date(2026, 12, 31)), (2026, 1, 2026, 12))
-
-    def test_premier_du_mois(self) -> None:
-        """1er février 2026 → mars 2025 à février 2026."""
-        self.assertEqual(_periode_par_defaut(date(2026, 2, 1)), (2025, 3, 2026, 2))
-
-    def test_annee_bissextile(self) -> None:
-        """Février 2028 (bissextile) → mars 2027 à février 2028."""
-        self.assertEqual(_periode_par_defaut(date(2028, 2, 29)), (2027, 3, 2028, 2))
-
-
 class TestBornesAnneesMois(unittest.TestCase):
     """Bornes min/max pour « Toutes les années » / « Tous les mois ».
 
@@ -1478,21 +1453,19 @@ class TestBornesAnneesMois(unittest.TestCase):
         self.assertIn('"2025/12"', _reponse.text)
         self.assertIn('"2026/1"', _reponse.text)
 
-    def test_page_kpi_sans_parametre_applique_les_12_mois(self) -> None:
-        """Sans aucun paramètre de période, les 12 mois glissants s'appliquent.
+    def test_page_kpi_sans_parametre_toute_la_plage(self) -> None:
+        """Sans aucun paramètre de période, toute la plage des données s'applique.
 
-        Les sélecteurs d'année affichent la période par défaut comme
-        sélectionnée (non-régression du comportement par défaut).
+        Les sélecteurs affichent « Toutes les années » (valeur vide sélectionnée)
+        et les événements vont du couple (année, mois) min au max de la base.
         """
         _reponse = self._client.get("/kpi?indicateur=TauxGhosting")
         self.assertEqual(_reponse.status_code, 200)
-        _a, _m, _af, _mf = _periode_par_defaut()
-        self.assertIn(
-            f'<option value="{_a}" selected>{_a}</option>', _reponse.text
-        )
-        self.assertIn(
-            f'<option value="{_af}" selected>{_af}</option>', _reponse.text
-        )
+        # "Toutes les années" sélectionné (option vide avec selected).
+        self.assertIn('<option value="" selected>Toutes les années</option>', _reponse.text)
+        # Toute la plage : 2024/6 (min) et 2026/1 (max) présents.
+        self.assertIn('"2024/6"', _reponse.text)
+        self.assertIn('"2026/1"', _reponse.text)
 
     def test_page_kpi_un_seul_parametre_pas_de_defaut(self) -> None:
         """Un seul paramètre : pas de défaut, fin = max des données."""
@@ -1528,6 +1501,54 @@ class TestBornesAnneesMois(unittest.TestCase):
         finally:
             _dossier.cleanup()
 
+    def test_bornes_periode_annee_renseignee_mois_debut_vide(self) -> None:
+        """Année début renseignée + mois début vide → mois = 1 (janvier)."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenements = SuiviRepository(_base).lister()
+        finally:
+            _base.fermer()
+        _debut, _fin = self._application._bornes_periode_resolues(
+            _evenements, "2026", "", "", ""
+        )
+        self.assertEqual(_debut, (2026, 1))
+
+    def test_bornes_periode_annee_renseignee_mois_fin_vide(self) -> None:
+        """Année fin renseignée + mois fin vide → mois = 12 (décembre)."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenements = SuiviRepository(_base).lister()
+        finally:
+            _base.fermer()
+        _debut, _fin = self._application._bornes_periode_resolues(
+            _evenements, "", "", "2026", ""
+        )
+        self.assertEqual(_fin, (2026, 12))
+
+    def test_bornes_periode_annees_renseignees_mois_vides(self) -> None:
+        """2026 + Tous les mois des deux côtés → (2026, 1) → (2026, 12)."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenements = SuiviRepository(_base).lister()
+        finally:
+            _base.fermer()
+        _debut, _fin = self._application._bornes_periode_resolues(
+            _evenements, "2026", "", "2026", ""
+        )
+        self.assertEqual(_debut, (2026, 1))
+        self.assertEqual(_fin, (2026, 12))
+
+    def test_page_kpi_annee_2026_tous_les_mois_couvre_annee_complete(
+        self,
+    ) -> None:
+        """Le cas du bug : 2026 + Tous les mois couvre janvier à décembre 2026."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=TauxGhosting&annee_debut=2026&mois_debut="
+            "&annee_fin=2026&mois_fin="
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('"2026/1"', _reponse.text)
+
     def test_page_kpi_periode_sans_indicateur_tableau_de_bord(self) -> None:
         """Période seule (sans indicateur) : le tableau de bord est recalculé.
 
@@ -1552,18 +1573,12 @@ class TestBornesAnneesMois(unittest.TestCase):
         self.assertIn("annee_debut=2025", _reponse.text)
         self.assertIn("mois_fin=12", _reponse.text)
 
-    def test_page_kpi_sans_parametre_tableau_de_bord_12_mois(self) -> None:
-        """Sans aucun paramètre : 12 mois glissants + tableau de bord."""
+    def test_page_kpi_sans_parametre_tableau_de_bord_toute_la_plage(self) -> None:
+        """Sans aucun paramètre : tableau de bord sur toute la plage des données."""
         _reponse = self._client.get("/kpi")
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn("grille-cartes", _reponse.text)
-        _a, _m, _af, _mf = _periode_par_defaut()
-        self.assertIn(
-            f'<option value="{_a}" selected>{_a}</option>', _reponse.text
-        )
-        self.assertIn(
-            f'<option value="{_af}" selected>{_af}</option>', _reponse.text
-        )
+        self.assertIn('<option value="" selected>Toutes les années</option>', _reponse.text)
 
     def test_page_kpi_indicateur_selectionne_non_regression(self) -> None:
         """Indicateur + période : page détaillée filtrée (2025→2026)."""
