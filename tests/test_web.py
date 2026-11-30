@@ -1528,6 +1528,54 @@ class TestBornesAnneesMois(unittest.TestCase):
         finally:
             _dossier.cleanup()
 
+    def test_bornes_periode_annee_renseignee_mois_debut_vide(self) -> None:
+        """Année début renseignée + mois début vide → mois = 1 (janvier)."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenements = SuiviRepository(_base).lister()
+        finally:
+            _base.fermer()
+        _debut, _fin = self._application._bornes_periode_resolues(
+            _evenements, "2026", "", "", ""
+        )
+        self.assertEqual(_debut, (2026, 1))
+
+    def test_bornes_periode_annee_renseignee_mois_fin_vide(self) -> None:
+        """Année fin renseignée + mois fin vide → mois = 12 (décembre)."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenements = SuiviRepository(_base).lister()
+        finally:
+            _base.fermer()
+        _debut, _fin = self._application._bornes_periode_resolues(
+            _evenements, "", "", "2026", ""
+        )
+        self.assertEqual(_fin, (2026, 12))
+
+    def test_bornes_periode_annees_renseignees_mois_vides(self) -> None:
+        """2026 + Tous les mois des deux côtés → (2026, 1) → (2026, 12)."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenements = SuiviRepository(_base).lister()
+        finally:
+            _base.fermer()
+        _debut, _fin = self._application._bornes_periode_resolues(
+            _evenements, "2026", "", "2026", ""
+        )
+        self.assertEqual(_debut, (2026, 1))
+        self.assertEqual(_fin, (2026, 12))
+
+    def test_page_kpi_annee_2026_tous_les_mois_couvre_annee_complete(
+        self,
+    ) -> None:
+        """Le cas du bug : 2026 + Tous les mois couvre janvier à décembre 2026."""
+        _reponse = self._client.get(
+            "/kpi?indicateur=TauxGhosting&annee_debut=2026&mois_debut="
+            "&annee_fin=2026&mois_fin="
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('"2026/1"', _reponse.text)
+
     def test_page_kpi_periode_sans_indicateur_tableau_de_bord(self) -> None:
         """Période seule (sans indicateur) : le tableau de bord est recalculé.
 

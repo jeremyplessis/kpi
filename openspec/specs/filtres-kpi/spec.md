@@ -75,3 +75,27 @@ Sur l'écran `/kpi` (et `/kpi/TauxGhosting`), quand aucun paramètre de période
 
 - **WHEN** la base ne contient aucun événement (ou aucune année de la période par défaut)
 - **THEN** les années de la période par défaut apparaissent quand même dans les sélecteurs d'année
+
+### Requirement: « Tous les mois » avec une année sélectionnée
+
+- **WHEN** l'année de début est renseignée et le mois de début est vide (« Tous les mois »)
+- **THEN** le mois de début effectif est 1 (janvier de l'année sélectionnée)
+- **AND** tous les événements de janvier de cette année sont inclus
+
+- **WHEN** l'année de fin est renseignée et le mois de fin est vide (« Tous les mois »)
+- **THEN** le mois de fin effectif est 12 (décembre de l'année sélectionnée)
+- **AND** tous les événements de décembre de cette année sont inclus
+
+- **WHEN** les années de début et de fin sont renseignées avec « Tous les mois » des deux côtés (ex: 2026 → 2026)
+- **THEN** la période résolue couvre toute l'année : (année, 1) → (année, 12)
+- **AND** aucun mois de l'année n'est exclu
+
+#### Scenario: Non-régression — les 4 paramètres vides
+
+- **WHEN** l'URL contient les 4 paramètres de période présents mais vides
+- **THEN** les bornes restent le min/max des données (pas de forçage à 1 ou 12)
+
+#### Scenario: Cohérence page de détail du ghosting
+
+- **WHEN** l'utilisatrice ouvre `/kpi/TauxGhosting` avec une année renseignée et « Tous les mois »
+- **THEN** la même correction s'applique : toute l'année sélectionnée est couverte

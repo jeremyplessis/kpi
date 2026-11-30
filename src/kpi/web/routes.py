@@ -695,10 +695,14 @@ class ApplicationWeb:
     ) -> tuple[tuple[int, int] | None, tuple[int, int] | None]:
         """Résout les bornes (année, mois) effectives de la période demandée.
 
-        Une composante vide (« Toutes les années » / « Tous les mois »)
-        est remplacée par le couple min/max des événements : la période
-        couvre alors l'intégralité de l'historique. Si la base est vide,
-        les bornes restent ``None`` (aucun filtrage, aucune donnée).
+        Règles de résolution :
+        - Année vide + mois vide : couple min/max des événements (toute la
+          période disponible).
+        - Année renseignée + mois vide (« Tous les mois ») : 1 pour le début,
+          12 pour la fin (toute l'année sélectionnée).
+        - Année renseignée + mois renseigné : valeurs fournies telles quelles.
+        - Si la base est vide et qu'aucune année n'est fournie, les bornes
+          restent ``None`` (aucun filtrage, aucune donnée).
 
         :returns: ``(début, fin)`` avec ``début``/``fin`` en ``(année, mois)``
             ou ``None`` quand la borne n'est pas contrainte.
@@ -708,13 +712,13 @@ class ApplicationWeb:
             _bornes[0][0] if _bornes else None
         )
         _m_d = int(_mois_debut) if _mois_debut else (
-            _bornes[0][1] if _bornes else (1 if _a_d else None)
+            1 if _annee_debut else (_bornes[0][1] if _bornes else None)
         )
         _a_f = int(_annee_fin) if _annee_fin else (
             _bornes[1][0] if _bornes else None
         )
         _m_f = int(_mois_fin) if _mois_fin else (
-            _bornes[1][1] if _bornes else (12 if _a_f else None)
+            12 if _annee_fin else (_bornes[1][1] if _bornes else None)
         )
         _debut = (_a_d, _m_d) if _a_d else None
         _fin = (_a_f, _m_f) if _a_f else None
