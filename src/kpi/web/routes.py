@@ -108,22 +108,6 @@ def formater_mois_02d(_mois: int) -> str:
     return f"{_mois:02d}"
 
 
-def _periode_par_defaut(
-    _aujourdhui: date | None = None,
-) -> tuple[int, int, int, int]:
-    """Retourne (année_début, mois_début, année_fin, mois_fin) pour les
-    12 derniers mois glissants, mois en cours inclus.
-
-    :param _aujourdhui: date de référence (par défaut ``date.today()``),
-        injectable pour les tests.
-    """
-    _ref = _aujourdhui or date.today()
-    _total_mois = _ref.year * 12 + (_ref.month - 1)
-    _debut_total = _total_mois - 11
-    _a_debut, _m_debut = divmod(_debut_total, 12)
-    return _a_debut, _m_debut + 1, _ref.year, _ref.month
-
-
 def _bornes_annees_mois(
     _evenements: list[EvenementSuivi],
 ) -> tuple[tuple[int, int], tuple[int, int]] | None:
@@ -513,19 +497,6 @@ class ApplicationWeb:
             _mois_debut = _requete.query_params.get("mois_debut", "")
             _annee_fin = _requete.query_params.get("annee_fin", "")
             _mois_fin = _requete.query_params.get("mois_fin", "")
-            
-            # Période par défaut (12 mois glissants) UNIQUEMENT si aucun
-            # des 4 paramètres de période n'est présent dans l'URL.
-            # Des paramètres présents mais vides signifient un choix
-            # explicite « Toutes les années » / « Tous les mois ».
-            if not any(_cle in _requete.query_params for _cle in CLES_PERIODE):
-                _a, _m, _af, _mf = _periode_par_defaut()
-                _annee_debut = str(_a)
-                _mois_debut = str(_m)
-                _annee_fin = str(_af)
-                _mois_fin = str(_mf)
-                # Ajouter les années par défaut aux disponibles
-                _annees = _annees | {_a, _af}
 
             # Bornes effectives de la période : les composantes vides sont
             # résolues sur les couples (année, mois) min/max des événements.
@@ -640,16 +611,6 @@ class ApplicationWeb:
             _mois_debut = _requete.query_params.get("mois_debut", "")
             _annee_fin = _requete.query_params.get("annee_fin", "")
             _mois_fin = _requete.query_params.get("mois_fin", "")
-            
-            # Période par défaut (12 mois glissants) UNIQUEMENT si aucun
-            # des 4 paramètres de période n'est présent dans l'URL.
-            if not any(_cle in _requete.query_params for _cle in CLES_PERIODE):
-                _a, _m, _af, _mf = _periode_par_defaut()
-                _annee_debut = str(_a)
-                _mois_debut = str(_m)
-                _annee_fin = str(_af)
-                _mois_fin = str(_mf)
-                _annees = _annees | {_a, _af}
 
             # Bornes effectives : composantes vides résolues sur min/max
             # des données (« Toutes les années » / « Tous les mois »).

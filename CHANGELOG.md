@@ -9,6 +9,11 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ## 🔜 **À venir** *(Next Release)*
 
+### 🛠️ Améliorations
+
+- **Filtres de période par défaut sur toute la plage des données** : Quand vous ouvrez l'écran KPI sans choisir de période, les filtres couvrent désormais toutes vos données, du premier au dernier événement enregistré 🗓️
+  *Auparavant, la période par défaut était limitée aux 12 derniers mois. Désormais, « Toutes les années » et « Tous les mois » sont sélectionnés d'office des deux côtés, et tous vos indicateurs reflètent l'intégralité de votre historique. Le lien « Effacer les filtres » retombe lui aussi sur cette vue complète*
+
 ### 🐛 Corrections de bugs
 
 - **« Tous les mois » avec une année sélectionnée enfin correct** : Quand vous choisissez une année précise (ex. 2026) avec « Tous les mois » en début et en fin de période, tous les mois de l'année sont désormais affichés 🐞
