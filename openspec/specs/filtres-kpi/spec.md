@@ -2,36 +2,34 @@
 
 ## Purpose
 
-Sur l'écran `/kpi` (et `/kpi/TauxGhosting`), quand aucun paramètre de période n'est présent dans l'URL, les filtres sont automatiquement pré-remplis sur les 12 derniers mois glissants (mois en cours inclus).
+Sur l'écran `/kpi` (et `/kpi/TauxGhosting`), quand aucun paramètre de période n'est présent dans l'URL, les filtres couvrent automatiquement toute la plage des données de la base (du couple (année, mois) le plus ancien au plus récent).
 
 ## Requirements
 
-### Requirement: Période par défaut sur 12 mois glissants
+### Requirement: Période par défaut = toute la plage des données
 
 - **WHEN** l'utilisatrice ouvre `/kpi` (ou `/kpi/TauxGhosting`) sans **aucun** des paramètres `annee_debut`, `mois_debut`, `annee_fin`, `mois_fin` présent dans l'URL
-- **THEN** les filtres sont pré-remplis sur les 12 derniers mois glissants (mois en cours inclus)
-- **AND** les sélecteurs HTML affichent ces valeurs comme sélectionnées
-- **AND** les indicateurs sont calculés sur cette période
+- **THEN** les 4 filtres de période sont vides (« Toutes les années » / « Tous les mois »)
+- **AND** la période appliquée va du couple (année, mois) **minimum** au couple (année, mois) **maximum** des événements de la base
+- **AND** les sélecteurs HTML affichent « Toutes les années » / « Tous les mois » comme sélectionnés
+- **AND** les indicateurs sont calculés sur cette plage complète
 
-#### Scenario: Cas général (novembre 2026)
+#### Scenario: Ouverture de /kpi sans paramètre
 
-- **WHEN** la date du jour est le 15 novembre 2026 et l'URL ne contient aucun paramètre de période
-- **THEN** la période par défaut est : année_début=2025, mois_début=12, année_fin=2026, mois_fin=11
+- **WHEN** l'utilisatrice ouvre `/kpi` sans paramètre de période et la base contient des événements de juin 2024 à janvier 2026
+- **THEN** la période appliquée est (2024, 6) → (2026, 1)
+- **AND** tous les événements de la base sont pris en compte
 
-#### Scenario: Passage d'année (janvier)
+#### Scenario: Base vide sans paramètre
 
-- **WHEN** la date du jour est le 10 janvier 2026
-- **THEN** la période par défaut est : année_début=2025, mois_début=2, année_fin=2026, mois_fin=1
-
-#### Scenario: Décembre (12 mois dans la même année)
-
-- **WHEN** la date du jour est le 31 décembre 2026
-- **THEN** la période par défaut est : année_début=2026, mois_début=1, année_fin=2026, mois_fin=12
+- **WHEN** la base ne contient aucun événement et l'URL ne contient aucun paramètre de période
+- **THEN** les filtres sont vides et les indicateurs affichent « Aucune donnée disponible pour cette période »
+- **AND** aucune erreur n'est levée
 
 #### Scenario: Lien « Effacer les filtres »
 
 - **WHEN** l'utilisatrice clique sur « Effacer les filtres » (lien vers `/kpi` sans paramètre)
-- **THEN** la page retombe sur les 12 derniers mois glissants
+- **THEN** la page affiche toute la plage des données (bornes min/max des événements)
 
 ### Requirement: Paramètre de période fourni = pas de défaut
 
@@ -71,10 +69,10 @@ Sur l'écran `/kpi` (et `/kpi/TauxGhosting`), quand aucun paramètre de période
 - **WHEN** l'utilisatrice ouvre `/kpi/TauxGhosting` avec les 4 paramètres de période présents mais vides
 - **THEN** le même comportement s'applique : bornes min/max des données, pas de retour aux 12 mois glissants
 
-### Requirement: Années par défaut dans les sélecteurs
+### Requirement: Années disponibles dans les sélecteurs
 
-- **WHEN** la base ne contient aucun événement (ou aucune année de la période par défaut)
-- **THEN** les années de la période par défaut apparaissent quand même dans les sélecteurs d'année
+- **WHEN** la base ne contient aucun événement
+- **THEN** les sélecteurs d'année affichent uniquement l'option « Toutes les années »
 
 ### Requirement: « Tous les mois » avec une année sélectionnée
 
