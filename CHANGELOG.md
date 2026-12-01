@@ -17,6 +17,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
   - **Fin des doublons de personnes** : « justine têtu » et « Justine Têtu » sont reconnus comme la même personne (casse, accents et espaces ignorés) ; aucun doublon n'est créé et un message vous informe de la réutilisation 👥
   - **Calculs KPI accélérés** : Des index sur les colonnes de filtre de la table de suivi rendent les indicateurs plus rapides 🚀
 
+- **Retrait des valeurs de listes protégé** : Une valeur de liste déroulante utilisée par au moins un événement ne peut plus être retirée 🛡️
+  *Sur l'écran « Listes », le bouton « Retirer » est désactivé pour ces valeurs, avec une infobulle explicative. Si le retrait est tenté malgré tout, un bandeau rouge indique combien d'événements utilisent encore la valeur. Les valeurs non utilisées restent retirables normalement*
+
 ---
 
 ## 🎉 **0.0.13** *(30 novembre 2026)*
