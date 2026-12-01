@@ -7,6 +7,18 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
+## 🔜 **À venir** *(Next Release)*
+
+### ✨ Nouveautés
+
+- **Hygiène de la saisie du suivi** : Quatre améliorations pour des données plus fiables et des KPI plus justes 🌐
+  - **Liste fermée des actions** : Les actions du contact et de la photographe se choisissent uniquement dans la liste déroulante ; une valeur inconnue est refusée avec un message clair (l'import Excel conserve la création automatique des valeurs historiques) 🚫
+  - **Pré-remplissage intelligent** : Quand vous enchaînez une nouvelle ligne pour la même personne, le statut, la prestation, le détail, le canal et la provenance de son dernier événement sont pré-remplis automatiquement 📋
+  - **Fin des doublons de personnes** : « justine têtu » et « Justine Têtu » sont reconnus comme la même personne (casse, accents et espaces ignorés) ; aucun doublon n'est créé et un message vous informe de la réutilisation 👥
+  - **Calculs KPI accélérés** : Des index sur les colonnes de filtre de la table de suivi rendent les indicateurs plus rapides 🚀
+
+---
+
 ## 🎉 **0.0.13** *(30 novembre 2026)*
 
 ### 🛠️ Améliorations

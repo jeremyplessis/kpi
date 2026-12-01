@@ -108,6 +108,48 @@ class TestBaseDonnees(unittest.TestCase):
             # La migration est idempotente : réouverture sans changement.
             self.assertEqual(_lire_ordres(), [1, 2, 3])
 
+    def test_index_colonnes_filtre_crees_et_idempotents(self) -> None:
+        """Les 8 index de filtre sur suivi_activite sont présents et idempotents.
+
+        Valeurs témoins : à l'ouverture d'une base neuve, PRAGMA index_list
+        contient les 8 index ; une réouverture ne change rien.
+        """
+        with tempfile.TemporaryDirectory() as _dossier:
+            _chemin = Path(_dossier) / "test.sqlite3"
+            _base = BaseDonnees(_chemin)
+            try:
+                _noms = {
+                    _ligne["name"]
+                    for _ligne in _base.connexion.execute(
+                        "PRAGMA index_list(suivi_activite)"
+                    ).fetchall()
+                }
+            finally:
+                _base.fermer()
+            _attendus = {
+                "idx_suivi_statut",
+                "idx_suivi_prestation",
+                "idx_suivi_detail",
+                "idx_suivi_canal",
+                "idx_suivi_canal2",
+                "idx_suivi_provenance",
+                "idx_suivi_action_public",
+                "idx_suivi_action_photo",
+            }
+            self.assertTrue(_attendus.issubset(_noms))
+            # Réouverture : idempotent, mêmes index.
+            _base = BaseDonnees(_chemin)
+            try:
+                _noms2 = {
+                    _ligne["name"]
+                    for _ligne in _base.connexion.execute(
+                        "PRAGMA index_list(suivi_activite)"
+                    ).fetchall()
+                }
+            finally:
+                _base.fermer()
+            self.assertEqual(_noms, _noms2)
+
 
 class TestReferentiels(unittest.TestCase):
     """Tests du dépôt des tables de référence."""
@@ -241,6 +283,80 @@ class TestSuiviRepository(unittest.TestCase):
         _lu = self._suivi.obtenir(_id)
         self.assertEqual(_lu.ordre_saisie, 1)
         self.assertEqual(_lu.commentaire, "après")
+
+
+class TestPersonneNormalisation(unittest.TestCase):
+    """Tests de la normalisation des noms et de la détection de doublons."""
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire pour chaque test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier.name) / "test.sqlite3")
+        self._personnes = PersonneRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier.cleanup()
+
+    def test_normaliser_nom_casse_accents_espaces(self) -> None:
+        """La normalisation ignore casse, accents et espaces.
+
+        Valeurs témoins : « Justine Têtu », « justine têtu » et
+        «JUSTINE  TETU» produisent tous « justinetetu ».
+        """
+        self.assertEqual(
+            PersonneRepository.normaliser_nom("Justine Têtu"), "justinetetu"
+        )
+        self.assertEqual(
+            PersonneRepository.normaliser_nom("justine têtu"), "justinetetu"
+        )
+        self.assertEqual(
+            PersonneRepository.normaliser_nom("JUSTINE  TETU"), "justinetetu"
+        )
+
+    def test_trouver_par_nom_normalise(self) -> None:
+        """Un nom saisi avec casse/accents différents retrouve la personne."""
+        _id = self._personnes.obtenir_ou_creer("Justine Têtu")
+        self._base.valider()
+        self.assertEqual(
+            self._personnes.trouver_par_nom_normalise("justine têtu"), _id
+        )
+        self.assertEqual(
+            self._personnes.trouver_par_nom_normalise("JUSTINE TETU"), _id
+        )
+        self.assertIsNone(self._personnes.trouver_par_nom_normalise("inconnu"))
+
+    def test_dernier_evenement_personne(self) -> None:
+        """Le dernier événement d'une personne est le plus récent (date, ordre)."""
+        _suivi = SuiviRepository(self._base)
+        _pid = self._personnes.obtenir_ou_creer("Alice Martin")
+        _suivi.ajouter(EvenementSuivi(
+            date=date(2025, 1, 10), personne="Alice Martin",
+            canal="mail", prestation="Mariage",
+        ))
+        _suivi.ajouter(EvenementSuivi(
+            date=date(2025, 2, 5), personne="Alice Martin",
+            canal="instagram", prestation="Séances",
+        ))
+        _suivi.ajouter(EvenementSuivi(
+            date=date(2025, 1, 20), personne="Alice Martin",
+            canal="téléphone",
+        ))
+        self._base.valider()
+        _dernier = _suivi.dernier_evenement_personne(_pid)
+        self.assertIsNotNone(_dernier)
+        assert _dernier is not None
+        self.assertEqual(_dernier.date, date(2025, 2, 5))
+        self.assertEqual(_dernier.canal, "instagram")
+        self.assertEqual(_dernier.prestation, "Séances")
+
+    def test_dernier_evenement_personne_sans_evenement(self) -> None:
+        """Une personne sans événement retourne None."""
+        _suivi = SuiviRepository(self._base)
+        _pid = self._personnes.obtenir_ou_creer("Nouvelle Personne")
+        self._base.valider()
+        self.assertIsNone(_suivi.dernier_evenement_personne(_pid))
 
 
 class TestGoogleAnalyticsRepository(unittest.TestCase):
