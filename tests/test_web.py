@@ -874,29 +874,51 @@ class TestGestionListes(unittest.TestCase):
         # L'ancienne valeur est toujours là.
         self.assertIn("mail", self._client.get("/listes").text)
 
-    def test_retrait_de_valeur_utilisee(self) -> None:
-        """Retirer une valeur utilisée prévient sans toucher aux événements."""
+    def test_retrait_de_valeur_utilisee_refuse(self) -> None:
+        """Retirer une valeur utilisée est refusé (D75), base inchangée."""
         _reponse = self._client.post(
             "/listes/retirer", data={"table": "canal", "ancienne": "mail"}
         )
-        self.assertIn("retiré de la liste", _reponse.text)
+        self.assertIn("Impossible de retirer", _reponse.text)
         self.assertIn("1 événement", _reponse.text)
-        # La valeur disparaît de la page des listes…
+        # La valeur est toujours dans la liste…
         _reponse = self._client.get("/listes")
-        self.assertNotIn(">mail<", _reponse.text)
-        # …mais l'événement la conserve.
+        self.assertIn(">mail<", _reponse.text)
+        # …et l'événement la conserve.
         _reponse = self._client.get("/")
         self.assertIn("Alice Martin", _reponse.text)
         self.assertIn("mail", _reponse.text)
 
+    def test_retrait_de_valeur_non_utilisee(self) -> None:
+        """Retirer une valeur sans événement la retire de la liste."""
+        self._client.post(
+            "/listes/ajouter", data={"table": "canal", "valeur": "tiktok"}
+        )
+        _reponse = self._client.post(
+            "/listes/retirer", data={"table": "canal", "ancienne": "tiktok"}
+        )
+        self.assertIn("retiré de la liste", _reponse.text)
+        self.assertNotIn(">tiktok<", self._client.get("/listes").text)
+
+    def test_bouton_retirer_desactive_si_utilisee(self) -> None:
+        """Le bouton Retirer d'une valeur utilisée est désactivé (D75)."""
+        _reponse = self._client.get("/listes")
+        self.assertIn("disabled", _reponse.text)
+        self.assertIn("retrait impossible", _reponse.text)
+
     def test_rajout_reactive_une_valeur_retiree(self) -> None:
         """Ré-ajouter une valeur retirée la remet dans la liste."""
-        self._client.post("/listes/retirer", data={"table": "canal", "ancienne": "mail"})
+        self._client.post(
+            "/listes/ajouter", data={"table": "canal", "valeur": "tiktok"}
+        )
+        self._client.post(
+            "/listes/retirer", data={"table": "canal", "ancienne": "tiktok"}
+        )
         _reponse = self._client.post(
-            "/listes/ajouter", data={"table": "canal", "valeur": "mail"}
+            "/listes/ajouter", data={"table": "canal", "valeur": "tiktok"}
         )
         self.assertIn("ajouté à la liste", _reponse.text)
-        self.assertIn("mail", self._client.get("/listes").text)
+        self.assertIn("tiktok", self._client.get("/listes").text)
 
     def test_liste_inconnue_refusee(self) -> None:
         """Une table hors référentiels est refusée avec un message clair."""

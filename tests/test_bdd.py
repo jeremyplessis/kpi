@@ -19,6 +19,7 @@ from kpi.bdd.modeles import (  # noqa: E402 - chemin ajusté pour les tests
     PersonneRepository,
     ReferentielRepository,
     SuiviRepository,
+    ValeurUtiliseeError,
 )
 from kpi.suivi import EvenementSuivi  # noqa: E402 - chemin ajusté pour les tests
 
@@ -183,6 +184,67 @@ class TestReferentiels(unittest.TestCase):
         """Ajouter une valeur déjà présente ne fait rien."""
         self.assertTrue(self._referentiels.ajouter("action", "Demande"))
         self.assertFalse(self._referentiels.ajouter("action", "Demande"))
+
+
+class TestRetraitValeurUtilisee(unittest.TestCase):
+    """Tests du retrait d'une valeur de liste (demande D75).
+
+    Une valeur utilisée par au moins un événement ne peut pas être
+    retirée : ``retirer`` lève ``ValeurUtiliseeError`` et la base reste
+    inchangée.
+    """
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire avec un événement canal « mail »."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier.name) / "test.sqlite3")
+        self._referentiels = ReferentielRepository(self._base)
+        self._suivi = SuiviRepository(self._base)
+        self._suivi.ajouter(
+            EvenementSuivi(
+                date=date(2025, 1, 14),
+                personne="Alice Martin",
+                canal="mail",
+                canal2="mail",
+            )
+        )
+        self._base.valider()
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier.cleanup()
+
+    def test_compter_utilisation_sans_evenement(self) -> None:
+        """Une valeur sans événement retourne 0."""
+        self._referentiels.obtenir_ou_creer("canal", "instagram")
+        self.assertEqual(
+            self._referentiels.compter_utilisation("canal", "instagram"), 0
+        )
+
+    def test_compter_utilisation_deux_colonnes(self) -> None:
+        """Les deux colonnes canal (canal_id et canal2_id) sont comptées."""
+        self.assertEqual(
+            self._referentiels.compter_utilisation("canal", "mail"), 2
+        )
+
+    def test_retrait_valeur_utilisee_leve_exception(self) -> None:
+        """Retirer « mail » (utilisée) lève ValeurUtiliseeError."""
+        with self.assertRaises(ValeurUtiliseeError) as _contexte:
+            self._referentiels.retirer("canal", "mail")
+        self.assertEqual(_contexte.exception.utilisations, 2)
+        # La valeur est toujours active.
+        self.assertIn("mail", self._referentiels.lister("canal"))
+
+    def test_retrait_valeur_non_utilisee(self) -> None:
+        """Retirer une valeur sans événement la désactive (actif = 0)."""
+        self._referentiels.obtenir_ou_creer("canal", "tiktok")
+        self.assertTrue(self._referentiels.retirer("canal", "tiktok"))
+        self.assertNotIn("tiktok", self._referentiels.lister("canal"))
+
+    def test_retrait_valeur_inconnue_retourne_faux(self) -> None:
+        """Retirer une valeur absente retourne False sans exception."""
+        self.assertFalse(self._referentiels.retirer("canal", "inconnu"))
 
 
 class TestSuiviRepository(unittest.TestCase):
