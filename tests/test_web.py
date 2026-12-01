@@ -366,6 +366,202 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertIn("max-width: 22rem", _reponse.text)
         self.assertIn("overflow-wrap: break-word", _reponse.text)
 
+    def test_action_inconnue_refusee(self) -> None:
+        """Une action absente du référentiel est refusée, rien n'est enregistré."""
+        _reponse = self._client.post(
+            "/evenements",
+            data={
+                "date": "2025-01-14",
+                "personne": "Alice Martin",
+                "action_public": "rdv programmé 20/02",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertIn("ne figure pas dans la liste des actions", _reponse.text)
+        self.assertEqual(self._compter(), 0)
+        # Aucune valeur n'a été créée dans le référentiel.
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            self.assertNotIn(
+                "rdv programmé 20/02",
+                ReferentielRepository(_base).lister("action"),
+            )
+        finally:
+            _base.fermer()
+
+    def test_action_connue_acceptee(self) -> None:
+        """Une action active du référentiel est acceptée normalement."""
+        _reponse = self._client.post(
+            "/evenements",
+            data={
+                "date": "2025-01-14",
+                "personne": "Alice Martin",
+                "action_public": "Demande",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(self._compter(), 1)
+
+    def test_action_retiree_refusee(self) -> None:
+        """Une action retirée (actif=0) est refusée comme inconnue."""
+        # Retirer « Paiement » via l'écran Listes.
+        self._client.post(
+            "/listes/retirer", data={"table": "action", "ancienne": "Paiement"}
+        )
+        _reponse = self._client.post(
+            "/evenements",
+            data={
+                "date": "2025-01-14",
+                "personne": "Alice Martin",
+                "action_photographe": "Paiement",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertIn("ne figure pas dans la liste des actions", _reponse.text)
+        self.assertEqual(self._compter(), 0)
+
+    def test_modification_action_inconnue_refusee(self) -> None:
+        """La modification avec une action inconnue est refusée (400)."""
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "personne": "Alice Martin", "action_public": "Demande"},
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _identifiant = SuiviRepository(_base).lister()[0].id
+        finally:
+            _base.fermer()
+        _reponse = self._client.post(
+            f"/evenements/{_identifiant}/modifier",
+            data={
+                "date": "2025-01-14",
+                "personne": "Alice Martin",
+                "action_public": "Ghost",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertIn("ne figure pas dans la liste des actions", _reponse.text)
+
+    def test_pre_remplissage_depuis_dernier_evenement(self) -> None:
+        """?personne= pré-remplit statut/prestation/canal/provenance du dernier événement."""
+        self._client.post(
+            "/evenements",
+            data={
+                "date": "2025-01-14",
+                "personne": "Alice Martin",
+                "statut_contact": "prospect",
+                "prestation": "Mariage",
+                "detail_prestation": "Famille",
+                "canal": "mail",
+                "provenance": "Google",
+                "action_public": "Demande",
+            },
+        )
+        _reponse = self._client.get("/?personne=Alice%20Martin&afficher_formulaire=1")
+        self.assertEqual(_reponse.status_code, 200)
+        # Les valeurs du dernier événement sont sélectionnées dans les listes.
+        self.assertRegex(
+            _reponse.text,
+            r'<option value="prospect" selected>prospect</option>',
+        )
+        self.assertRegex(
+            _reponse.text,
+            r'<option value="Mariage" selected>Mariage</option>',
+        )
+        self.assertRegex(
+            _reponse.text,
+            r'<option value="Famille" selected>Famille</option>',
+        )
+        self.assertRegex(
+            _reponse.text,
+            r'<option value="mail" selected>mail</option>',
+        )
+        self.assertRegex(
+            _reponse.text,
+            r'<option value="Google" selected>Google</option>',
+        )
+        # La personne et la date du jour sont pré-remplies.
+        self.assertIn('value="Alice Martin"', _reponse.text)
+
+    def test_pre_remplissage_personne_sans_evenement(self) -> None:
+        """?personne= avec un nom inconnu ne pré-remplit que la personne."""
+        _reponse = self._client.get("/?personne=Inconnu&afficher_formulaire=1")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('value="Inconnu"', _reponse.text)
+        # Aucun statut sélectionné.
+        self.assertNotRegex(
+            _reponse.text,
+            r'<option value="prospect" selected>',
+        )
+
+    def test_saisie_sans_personne_pas_de_pre_remplissage(self) -> None:
+        """Sans ?personne=, aucun champ contextuel n'est pré-rempli."""
+        self._client.post(
+            "/evenements",
+            data={
+                "date": "2025-01-14",
+                "personne": "Alice Martin",
+                "statut_contact": "prospect",
+                "canal": "mail",
+            },
+        )
+        _reponse = self._client.get("/?afficher_formulaire=1")
+        self.assertEqual(_reponse.status_code, 200)
+        # Aucun statut sélectionné (sauf l'option vide « — »).
+        self.assertNotRegex(
+            _reponse.text,
+            r'<option value="prospect" selected>',
+        )
+
+    def test_doublon_personne_reutilisee(self) -> None:
+        """« justine têtu » est rattaché à « Justine Têtu » existante.
+
+        Aucune nouvelle personne n'est créée, et un message informatif
+        accompagne la redirection.
+        """
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "personne": "Justine Têtu"},
+        )
+        _reponse = self._client.post(
+            "/evenements",
+            data={"date": "2025-01-15", "personne": "justine têtu"},
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("Personne existante réutilisée", _reponse.text)
+        self.assertIn("Justine Têtu", _reponse.text)
+        # Une seule personne en base.
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            from kpi.bdd.modeles import PersonneRepository
+            self.assertEqual(
+                PersonneRepository(_base).lister(), ["Justine Têtu"]
+            )
+            # Deux événements, rattachés à la même personne.
+            self.assertEqual(SuiviRepository(_base).compter(), 2)
+        finally:
+            _base.fermer()
+
+    def test_nouveau_nom_cree_personne(self) -> None:
+        """Un nom sans équivalent normalisé crée bien une nouvelle personne."""
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "personne": "Alice Martin"},
+        )
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-15", "personne": "Bob Dupont"},
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            from kpi.bdd.modeles import PersonneRepository
+            self.assertEqual(
+                sorted(PersonneRepository(_base).lister()),
+                ["Alice Martin", "Bob Dupont"],
+            )
+        finally:
+            _base.fermer()
+
 
 class TestTriEtFiltres(unittest.TestCase):
     """Tests du tri et des filtres de la liste des événements."""

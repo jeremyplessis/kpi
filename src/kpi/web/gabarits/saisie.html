@@ -13,6 +13,9 @@
     <option value="{{ _valeur }}" selected>{{ _valeur }}</option>
     {% endif %}
   </select>
+  {% if erreurs is defined and erreurs.get(_nom) %}
+  <p class="message-erreur">{{ erreurs[_nom] }}</p>
+  {% endif %}
 </div>
 {% endmacro %}
 
@@ -39,6 +42,12 @@
   Événement enregistré. Le formulaire est prêt pour un nouvel événement concernant
   <strong>{{ valeurs.personne }}</strong> —
   <a href="/">nouvelle personne</a>
+</div>
+{% endif %}
+
+{% if message_info is defined and message_info %}
+<div class="bandeau bandeau-info">
+  {{ message_info }}
 </div>
 {% endif %}
 
