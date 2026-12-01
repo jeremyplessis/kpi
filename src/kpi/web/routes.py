@@ -402,11 +402,12 @@ class ApplicationWeb:
     def page_listes(self, _requete: Request):
         """Affiche les valeurs de chaque liste, avec leur gestion.
 
-        Chaque valeur indique combien d'événements l'utilisent : retirer
-        une valeur utilisée est possible (les événements conservent leur
-        contenu), l'utilisatrice est simplement informée.
+        Chaque valeur indique combien d'événements l'utilisent. Une valeur
+        utilisée par au moins un événement ne peut pas être retirée
+        (demande D75) : son bouton « Retirer » est désactivé.
         """
         _message = _requete.query_params.get("message", "")
+        _message_erreur = _requete.query_params.get("erreur", "")
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
@@ -433,7 +434,12 @@ class ApplicationWeb:
         return self.modeles.TemplateResponse(
             _requete,
             "listes.html",
-            {"requete": _requete, "listes": _listes, "message": _message},
+            {
+                "requete": _requete,
+                "listes": _listes,
+                "message": _message,
+                "message_erreur": _message_erreur,
+            },
         )
 
     async def ajouter_valeur_liste(self, _requete: Request):
@@ -499,17 +505,22 @@ class ApplicationWeb:
         )
 
     async def retirer_valeur_liste(self, _requete: Request):
-        """Retire une valeur des listes, sans modifier les événements."""
+        """Retire une valeur des listes, si aucun événement ne l'utilise.
+
+        Une valeur utilisée par au moins un événement ne peut pas être
+        retirée (demande D75) : la demande est refusée avec un message
+        d'erreur et la base n'est pas modifiée.
+        """
         self._verifier_origine(_requete)
         _formulaire = await _requete.form()
         _table, _valeur, _message = self._lire_demande_liste(
             _formulaire, champ_valeur="ancienne"
         )
         if _message:
-            return self._rediriger_vers_listes(_message)
+            return self._rediriger_vers_listes(_message, erreur=True)
         if not _valeur.strip():
             return self._rediriger_vers_listes(
-                "La valeur à retirer ne peut pas être vide."
+                "La valeur à retirer ne peut pas être vide.", erreur=True
             )
         _base = self._ouvrir_base()
         try:
@@ -517,6 +528,12 @@ class ApplicationWeb:
             _utilisations = _referentiels.compter_utilisation(
                 _table, _valeur.strip()
             )
+            if _utilisations:
+                return self._rediriger_vers_listes(
+                    f"Impossible de retirer « {_valeur.strip()} » : "
+                    f"{_utilisations} événement(s) l'utilisent encore.",
+                    erreur=True,
+                )
             _retire = _referentiels.retirer(_table, _valeur.strip())
             _base.valider()
         except Exception:
@@ -526,15 +543,12 @@ class ApplicationWeb:
             _base.fermer()
         if not _retire:
             return self._rediriger_vers_listes(
-                f"« {_valeur.strip()} » n'est pas dans la liste {_table}."
+                f"« {_valeur.strip()} » n'est pas dans la liste {_table}.",
+                erreur=True,
             )
-        _message = f"« {_valeur.strip()} » retiré de la liste {_table}."
-        if _utilisations:
-            _message += (
-                f" {_utilisations} événement(s) l'utilisent encore "
-                "et conservent cette valeur."
-            )
-        return self._rediriger_vers_listes(_message)
+        return self._rediriger_vers_listes(
+            f"« {_valeur.strip()} » retiré de la liste {_table}."
+        )
 
     # ------------------------------------------------------------------
     # Pages KPI
@@ -931,10 +945,17 @@ class ApplicationWeb:
             return "", "", f"Liste inconnue : {_table or '(vide)'}."
         return _table, str(_formulaire.get(champ_valeur) or ""), ""
 
-    def _rediriger_vers_listes(self, _message: str) -> RedirectResponse:
-        """Redirige vers la page des listes, avec un message affiché."""
+    def _rediriger_vers_listes(
+        self, _message: str, erreur: bool = False
+    ) -> RedirectResponse:
+        """Redirige vers la page des listes, avec un message affiché.
+
+        :param erreur: True pour un message d'erreur (bandeau rouge),
+            False pour un message de succès (bandeau vert).
+        """
+        _parametre = "erreur" if erreur else "message"
         return RedirectResponse(
-            f"/listes?message={quote(_message)}", status_code=303
+            f"/listes?{_parametre}={quote(_message)}", status_code=303
         )
 
     # ------------------------------------------------------------------

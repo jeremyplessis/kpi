@@ -34,6 +34,24 @@ COLONNES_UTILISATION = {
 }
 
 
+class ValeurUtiliseeError(Exception):
+    """Levée quand on tente de retirer une valeur encore utilisée.
+
+    Une valeur de référentiel référencée par au moins un événement du
+    suivi ne peut pas être retirée de sa liste (demande D75).
+    """
+
+    def __init__(self, _table: str, _valeur: str, _utilisations: int) -> None:
+        """Mémorise la valeur concernée et son nombre d'utilisations."""
+        self.table = _table
+        self.valeur = _valeur
+        self.utilisations = _utilisations
+        super().__init__(
+            f"« {_valeur} » ({_table}) est utilisée par "
+            f"{_utilisations} événement(s)."
+        )
+
+
 class ReferentielRepository:
     """Accès en lecture et écriture aux tables de référence.
 
@@ -142,14 +160,19 @@ class ReferentielRepository:
     def retirer(self, _table: str, _valeur: str) -> bool:
         """Retire une valeur des listes (sans toucher aux événements).
 
-        La valeur est désactivée plutôt que détruite : les événements qui
-        l'utilisent continuent de l'afficher, et le ré-ajout du même nom
-        la réactive.
+        La valeur est désactivée plutôt que détruite, et le ré-ajout du
+        même nom la réactive. Une valeur encore utilisée par au moins un
+        événement ne peut pas être retirée (demande D75).
 
         :returns: True si la valeur a été retirée, False si introuvable.
+        :raises ValeurUtiliseeError: si la valeur est utilisée par au
+            moins un événement du suivi.
         """
         if _table not in TABLES_REFERENTIELLES:
             raise ValueError(f"Table de référence inconnue : {_table}")
+        _utilisations = self.compter_utilisation(_table, _valeur)
+        if _utilisations:
+            raise ValeurUtiliseeError(_table, _valeur, _utilisations)
         _curseur = self._base.connexion.execute(
             f"UPDATE {_table} SET actif = 0 WHERE nom = ? AND actif = 1",  # noqa: S608 - table listée blanche
             (_valeur,),
