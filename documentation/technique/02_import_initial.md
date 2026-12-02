@@ -1,10 +1,10 @@
-# Guide : import initial du classeur KPI.xlsx
+# 📥 Guide : import initial du classeur KPI.xlsx
 
 Ce document décrit l'outil qui reprend les données déjà saisies dans le
 classeur Excel d'origine, afin que la base de données de l'application ne
 soit pas vide lors des tests utilisateurs.
 
-## Ce que fait l'import
+## 🔍 Ce que fait l'import
 
 L'outil lit le classeur `KPI.xlsx` et alimente la base SQLite :
 
@@ -16,7 +16,18 @@ L'outil lit le classeur `KPI.xlsx` et alimente la base SQLite :
 
 Les onglets `Feuil1` et `Données` sont ignorés. L'onglet `Données KPI`
 n'est pas importé : ses règles de calcul sont désormais portées par le code
-de l'application (voir `01_proposition_architecture.md`).
+de l'application (voir [`01_proposition_architecture.md`](01_proposition_architecture.md)).
+
+**Flux de l'import** :
+
+```mermaid
+flowchart LR
+    A["📊 KPI.xlsx"] --> B["🔍 Lecture des onglets<br/>Listes · Suivi · Google Analytics"]
+    B --> C{"La base contient<br/>déjà un suivi ?"}
+    C -- "oui, sans --force" --> E["⛔ Refus<br/>(protection anti-doublon)"]
+    C -- "non, ou --force" --> D["💾 Écriture dans SQLite<br/>référentiels · personnes ·<br/>suivi_activite · ga_*"]
+    D --> F["📋 Bilan affiché<br/>créés, importés, avertissements"]
+```
 
 Points importants :
 
@@ -32,7 +43,7 @@ Points importants :
 - les relevés GA d'un mois déjà en base sont remplacés, jamais cumulés :
   relancer l'import ne crée pas de doublons.
 
-## Utilisation
+## 🚀 Utilisation
 
 Après avoir préparé l'environnement (voir le `README.md` : création d'un
 environnement virtuel puis `pip install -e .`), depuis la racine du
@@ -48,7 +59,7 @@ créé (ou complété) dans le dossier courant.
 L'import affiche un bilan : nombre de référentiels et de personnes créés,
 nombre d'événements importés, relevés GA et avertissements éventuels.
 
-### Relancer l'import
+### 🔄 Relancer l'import
 
 Par prudence, l'outil refuse d'importer deux fois dans une base qui
 contient déjà un suivi. Pour vider puis réimporter :
@@ -61,7 +72,7 @@ Attention : `--force` supprime les événements de suivi présents dans la
 base avant de réimporter le classeur. À n'utiliser que pour repartir du
 classeur d'origine.
 
-## Tests automatisés
+## 🧪 Tests automatisés
 
 Les tests de cette étape se lancent avec la bibliothèque standard :
 

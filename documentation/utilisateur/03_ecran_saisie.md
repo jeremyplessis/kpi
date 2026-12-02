@@ -1,12 +1,12 @@
-# Guide : l'écran de saisie du suivi
+# ✍️ Guide : l'écran de saisie du suivi
 
 Ce document décrit l'écran web local qui remplace la saisie manuelle de
 l'onglet `Suivi` du classeur d'origine. Il s'adresse à l'utilisatrice
 quotidienne (Cécile) et ne suppose aucune connaissance technique.
 
-## Installer l'application
+## 💻 Installer l'application
 
-### Création de l'environnement virtuel
+### 🐍 Création de l'environnement virtuel
 
 Depuis le dossier du projet, exécutez les commandes suivantes dans un terminal :
 
@@ -18,7 +18,7 @@ python3 -m venv .venv
 
 L'environnement virtuel `.venv` est créé localement dans le projet. Le flag `-e .` installe le package en mode éditable, permettant de modifier le code source sans réinstaller.
 
-### Installation dans l'environnement virtuel
+### 📦 Installation dans l'environnement virtuel
 
 Les dépendances suivantes sont automatiquement installées :
 - `openpyxl` pour la lecture des fichiers Excel (import initial)
@@ -32,9 +32,9 @@ Pour installer les dépendances de développement (nécessaires aux tests) :
 .venv/bin/pip install -e ".[dev]"
 ```
 
-## Démarrer l'application
+## ▶️ Démarrer l'application
 
-### Créer un script de lancement pour macOS
+### 🍎 Créer un script de lancement pour macOS
 
 Pour lancer l'application directement depuis le Finder sans passer par un terminal manuellement, créez un fichier AppleScript :
 
@@ -206,7 +206,32 @@ Si le port est déjà occupé (par exemple par une autre instance déjà
 ouverte), l'application le signale au lieu de démarrer deux fois. Pour
 arrêter l'application : `Ctrl+C` dans le terminal.
 
-## L'écran de saisie
+## ✍️ L'écran de saisie
+
+**Parcours de saisie, étape par étape** :
+
+```mermaid
+flowchart TD
+    A["🏠 Ouvrir l'application<br/>(double-clic sur KPI.command)"] --> B["👀 Voir les derniers événements"]
+    B --> C["➕ Cliquer sur « Ajouter un événement »"]
+    C --> D["📝 Remplir le formulaire<br/>(3 groupes : qui et quand,<br/>la demande, la réponse)"]
+    D --> E{"Tout est correct ?"}
+    E -- "non" --> F["⚠️ Message d'erreur<br/>la saisie est conservée"]
+    F --> D
+    E -- "oui" --> G["💾 Enregistrer"]
+    G --> H["✅ Événement ajouté en haut de la liste<br/>le nom de la personne est conservé"]
+    H --> I{"Autre événement pour<br/>la même personne ?"}
+    I -- "oui" --> C
+    I -- "non" --> J["👤 « nouvelle personne »<br/>ou « Fermer » le formulaire"]
+```
+
+> **Exemple concret** : Léa, contactée via Instagram, demande un devis pour un
+> mariage en juin. Cliquez sur « Ajouter un événement », saisissez la date du jour,
+> tapez « Léa » dans le champ personne (elle est créée automatiquement), choisissez
+> « prospect », puis dans « La demande » : prestation « Mariage », action du contact
+> « Demande », canal « instagram », provenance « Instagram ». Enregistrez : la ligne
+> apparaît en haut des derniers événements. Le champ personne reste pré-rempli sur
+> « Léa » : quand elle vous répond, ajoutez directement un deuxième événement.
 
 L'écran se présente autour de la liste des **Derniers événements**,
 qui occupe toute la largeur par défaut. Le formulaire de saisie est
@@ -242,7 +267,7 @@ Points importants :
   **la saisie est intégralement conservée** : rien n'est perdu, on
   corrige et on enregistre à nouveau.
 
-## Les derniers événements
+## 📋 Les derniers événements
 
 Le tableau « Derniers événements » occupe toute la largeur de l'écran
 tant que le formulaire est masqué. Il affiche les interactions les plus
@@ -265,7 +290,7 @@ long y revient à la ligne automatiquement, même les mots très longs
 (URL) sont cassés pour tenir dans la cellule ; de plus, un survol de la
 souris affiche le commentaire intégral dans une infobulle.
 
-### Filtrer et trier
+### 🔎 Filtrer et trier
 
 - une barre de filtres au-dessus du tableau permet de ne garder que les
   lignes correspondant à un texte : personne, statut, action du
@@ -278,7 +303,7 @@ souris affiche le commentaire intégral dans une infobulle.
   ▲ ou ▼ indique le tri actif). Les filtres restent actifs quand on
   change de tri, et inversement.
 
-## Paramétrer les listes
+## 🎛️ Paramétrer les listes
 
 La page « Listes » (lien « Listes » dans la barre de navigation en
 haut de page) permet de maintenir les valeurs des listes déroulantes : statuts, prestations, détails, actions, canaux,
@@ -297,7 +322,7 @@ provenances.
 Chaque valeur affiche le nombre d'événements qui l'utilisent, pour
 décider en connaissance de cause.
 
-## Garanties et sécurité
+## 🔒 Garanties et sécurité
 
 - les données sont enregistrées dans le fichier `kpi.sqlite3` (à la
   racine du projet) au moment même de l'enregistrement : une coupure de
@@ -310,7 +335,7 @@ décider en connaissance de cause.
 - une adresse d'événement inexistante (lien périmé) affiche une page
   « non trouvé » plutôt qu'une erreur brute.
 
-## Tests associés
+## 🧪 Tests associés
 
 Les tests automatisés (`tests/test_web.py`, 43 tests) couvrent :
 l'affichage de l'écran, l'enregistrement d'un événement complet, la

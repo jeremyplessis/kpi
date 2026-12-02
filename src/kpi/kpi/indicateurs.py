@@ -2,7 +2,7 @@
 
 Les règles ci-dessous sont la traduction en code des tableaux croisés
 dynamiques du classeur d'origine, telles qu'analysées dans
-``documentation/00_analyse_kpi_xlsx.md``. Elles ont été validées avec
+``documentation/technique/00_analyse_kpi_xlsx.md``. Elles ont été validées avec
 l'utilisatrice le 28 octobre 2026 :
 
 - une « demande » est une action du public ``Demande`` ou ``Réservation``

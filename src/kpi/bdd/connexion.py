@@ -2,8 +2,8 @@
 
 La base est un simple fichier unique (par défaut ``kpi.sqlite3``) situé à côté
 de l'application : la sauvegarde de l'outil se réduit donc à la copie de ce
-fichier. Voir ``documentation/01_proposition_architecture.md`` pour le modèle
-de données complet.
+fichier. Voir ``documentation/technique/01_proposition_architecture.md`` pour
+le modèle de données complet.
 """
 
 import sqlite3

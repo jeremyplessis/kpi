@@ -2,7 +2,8 @@
 
 Jeu de données synthétique et anonyme, avec des valeurs attendues calculées
 à la main. Les règles testées sont celles documentées dans
-``documentation/01_proposition_architecture.md`` (validées le 28/10/2026).
+``documentation/technique/01_proposition_architecture.md``
+(validées le 28/10/2026).
 """
 
 import sys

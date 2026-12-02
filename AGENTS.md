@@ -65,10 +65,13 @@ kpi/
 │   ├── test_import_excel.py     # Tests de l'import initial
 │   └── test_web.py              # Tests de l'application web
 ├── documentation/
-│   ├── 00_analyse_kpi_xlsx.md   # Analyse du classeur Excel
-│   ├── 01_proposition_architecture.md  # Architecture validée
-│   ├── 02_import_initial.md     # Guide de l'import
-│   └── 03_ecran_saisie.md        # Guide de l'écran de saisie
+│   ├── technique/               # Documentation technique (développeur·euse)
+│   │   ├── 00_analyse_kpi_xlsx.md   # Analyse du classeur Excel
+│   │   ├── 01_proposition_architecture.md  # Architecture validée
+│   │   └── 02_import_initial.md     # Guide de l'import
+│   └── utilisateur/             # Documentation utilisateur (utilisatrice)
+│       ├── 03_ecran_saisie.md        # Guide de l'écran de saisie
+│       └── 04_ecran_consultation.md  # Guide de l'écran de consultation KPI
 ├── pyproject.toml               # Dépendances et configuration
 ├── README.md                    # Documentation utilisateur
 └── kpi.sqlite3                  # Base de données (fichier unique)
@@ -336,3 +339,16 @@ Utiliser la skill publier-version.
 - [PEP 8](https://peps.python.org/pep-0008/)
 - [FastAPI Documentation](https://fastapi.tiangolo.com/)
 - [SQLite Documentation](https://www.sqlite.org/docs.html)
+
+## Documentation
+
+### Technique
+
+Maintiens à jour au fil des changements la documentation technique du projet dans le dossier documentation/technique/ du projet.
+Le choix de la forme te revient mais toutes les fonctionnalités doivent être illustrées par des explications techniques claires et des schémas mermaid partout où cela sera pertinent. Les émoticônes peuvent aider à rendre la documentation plus attirante.
+
+### Utilisateur
+
+Maintiens à jour au fil des changements la documentation utilisateur du projet dans le dossier documentation/utilisateur/ du projet.
+Le choix de la forme te revient mais toutes les fonctionnalités doivent être documentées avec des exemples compréhensibles par un·e utilisateur·ice du projet.
+Utilise des schémas mermaid si nécessaire et pertinent. Les émoticônes peuvent aider à rendre la documentation plus attirante.

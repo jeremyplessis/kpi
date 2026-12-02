@@ -1,10 +1,10 @@
-# Proposition d'architecture de l'application KPI
+# 🏗️ Proposition d'architecture de l'application KPI
 
 Proposition soumise à validation avant tout développement. L'objectif : une application
 autonome, simple, qui remplace le classeur `KPI.xlsx` pour l'activité
 Cécile Plessis Photographe.
 
-## Décisions actées (28 octobre 2026)
+## ✅ Décisions actées (28 octobre 2026)
 
 - **Interface** : application web locale (FastAPI + Jinja2 + HTMX) ;
 - **Déploiement** : un seul ordinateur, lancement par icône de bureau ;
@@ -14,7 +14,7 @@ Cécile Plessis Photographe.
   conversions ») : reportés à plus tard, le mode de calcul n'est pas encore défini.
   L'architecture prévoit leur ajout ultérieur sans refonte.
 
-## Choix techniques proposés
+## 🧰 Choix techniques proposés
 
 | Composant | Choix proposé | Pourquoi |
 |---|---|---|
@@ -44,14 +44,36 @@ Pour l'utilisatrice, le résultat concret : une icône « KPI » sur le bureau q
 navigateur sur l'application. Un script de lancement (et éventuellement un service
 système) masque totalement le serveur.
 
-## Arborescence du projet
+**Vue d'ensemble des composants** :
+
+```mermaid
+flowchart TB
+    subgraph poste["💻 Poste de l'utilisatrice (écoute sur 127.0.0.1 uniquement)"]
+        NAV["🌐 Navigateur<br/>HTMX + Chart.js"]
+        SERVEUR["🐍 FastAPI + Jinja2<br/>src/kpi/web/routes.py"]
+        MOTEUR["🧮 Moteur de calcul des KPI<br/>src/kpi/kpi/indicateurs.py"]
+        BDD["🗄️ SQLite<br/>kpi.sqlite3"]
+        PDF["📄 WeasyPrint<br/>export PDF"]
+    end
+    GA4["☁️ API Google Analytics 4<br/>(étape 5 : compte de service)"]
+    NAV <--> SERVEUR
+    SERVEUR --> MOTEUR
+    MOTEUR <--> BDD
+    SERVEUR --> PDF
+    GA4 -. "relevés mensuels (futur connecteur)" .-> BDD
+```
+
+## 🌳 Arborescence du projet
 
 ```
 kpi/
-├── documentation/               # Documentation utilisateur (au fil du développement)
-│   ├── 00_analyse_kpi_xlsx.md
-│   ├── 01_proposition_architecture.md   # ce document
-│   └── …
+├── documentation/
+│   ├── technique/               # Documentation technique (ce volet)
+│   │   ├── 00_analyse_kpi_xlsx.md
+│   │   ├── 01_proposition_architecture.md   # ce document
+│   │   └── …
+│   └── utilisateur/             # Guides utilisateur (au fil du développement)
+│       └── …
 ├── src/
 │   └── kpi/
 │       ├── __init__.py
@@ -85,7 +107,60 @@ kpi/
 └── pyproject.toml
 ```
 
-## Modèle de données SQLite
+## 🗄️ Modèle de données SQLite
+
+Schéma relationnel complet (défini dans `src/kpi/bdd/connexion.py`, variable `SCHEMA`) :
+
+```mermaid
+erDiagram
+    personne ||--o{ suivi_activite : "subit"
+    statut_contact ||--o{ suivi_activite : "a pour statut"
+    canal ||--o{ suivi_activite : "canal entrant"
+    canal ||--o{ suivi_activite : "canal de réponse"
+    provenance ||--o{ suivi_activite : "vient de"
+    prestation ||--o{ suivi_activite : "porte sur"
+    detail_prestation ||--o{ suivi_activite : "détaille"
+    action ||--o{ suivi_activite : "action public"
+    action ||--o{ suivi_activite : "action photographe"
+    suivi_activite {
+        int id PK
+        text date
+        int ordre_saisie
+        int personne_id FK
+        int statut_contact_id FK
+        int action_public_id FK
+        int canal_id FK
+        int provenance_id FK
+        int prestation_id FK
+        int detail_prestation_id FK
+        int action_photographe_id FK
+        int canal2_id FK
+        text commentaire
+    }
+    ga_visiteurs {
+        int annee PK
+        int mois PK
+        int visiteurs
+        text origine
+        text date_maj
+    }
+    ga_canaux {
+        int annee PK
+        int mois PK
+        text canal PK
+        int visiteurs
+        text origine
+        text date_maj
+    }
+    ga_requetes {
+        int annee PK
+        int mois PK
+        text requete PK
+        int occurrences
+        text origine
+        text date_maj
+    }
+```
 
 ### Tables de référence (issues de l'onglet `Listes`)
 
@@ -125,7 +200,7 @@ colonne `actif` pour désactiver une valeur sans perdre l'historique.
 calculs. Le suivi d'une entreprise est stocké tel quel ; l'ajout d'une colonne
 `entreprise_id` plus tard est envisageable si l'outil doit suivre plusieurs activités.
 
-### Tables Google Analytics
+### 📥 Tables Google Analytics
 
 | Table | Clé | Contenu |
 |---|---|---|
@@ -136,13 +211,13 @@ calculs. Le suivi d'une entreprise est stocké tel quel ; l'ajout d'une colonne
 Chaque relevé porte une date de mise à jour et une origine (`manuel` ou `api`), pour
 recharger un mois sans créer de doublons.
 
-### Ce qui n'est PAS en base
+### 🚫 Ce qui n'est PAS en base
 
 Les structures de l'onglet `Données KPI` (comptages, taux de ghosting…) ne sont pas des
 données : ce sont des règles de calcul, donc du code Python. Elles seront recalculées
 à la demande.
 
-## Les indicateurs (KPI)
+## 📈 Les indicateurs (KPI)
 
 Chaque indicateur est une classe Python dérivant d'une classe de base commune :
 
@@ -169,7 +244,7 @@ Les indicateurs existants (fidèles au classeur) :
 | Nombre de visiteurs GA | reporté à plus tard (mode de calcul à définir) |
 | Nombre de conversions | reporté à plus tard (mode de calcul à définir) |
 
-### Règle « réponse d'un contact » (validée le 28 octobre 2026)
+### 💬 Règle « réponse d'un contact » (validée le 28 octobre 2026)
 
 L'analyse du classeur montre que la table Excel « Contacts ayant répondus »
 ne suit aucun filtre simple identifiable : une règle explicite a donc été
@@ -191,7 +266,7 @@ modification du reste de l'application. Les tests vérifieront les règles docum
 et les valeurs témoins du classeur (voir le document d'analyse), en gardant à l'esprit
 que les tables Excel intermédiaires sont légèrement en retard sur les saisies.
 
-## Parcours de saisie proposé
+## ✍️ Parcours de saisie proposé
 
 L'ordre actuel des colonnes Excel est perfectible. Proposition d'un formulaire
 organisé en trois groupes logiques, pré-rempli et avec valeurs mémorisées :
@@ -206,7 +281,7 @@ Confort prévu : les listes déroulantes proposent les valeurs actives en premie
 recherche incrémentale sur les personnes, bouton « nouvelle ligne pour la même
 personne » après enregistrement, correction immédiate d'une ligne récente.
 
-## Écrans de restitution et export PDF
+## 📄 Écrans de restitution et export PDF
 
 - Un écran « Tableau de bord » : sélecteur de période (année, mois, personnalisé),
   cartes de synthèse, tableaux et graphiques, un bloc par indicateur ;
@@ -215,7 +290,7 @@ personne » après enregistrement, correction immédiate d'une ligne récente.
 - Le PDF est produit à partir des mêmes données que l'écran : aucune divergence
   possible entre ce qui est affiché et ce qui est exporté.
 
-## Récupération automatique Google Analytics
+## 🌐 Récupération automatique Google Analytics
 
 Prévu dans un second temps, l'architecture le rend simple : les tables GA étant déjà en
 base, un connecteur GA4 (compte de service Google, fichier de clé local) viendra
@@ -227,7 +302,7 @@ lancer une récupération manuelle et de voir la date du dernier relevé ; une e
 mensuelle automatique pourra être ajoutée ensuite. La première année, l'import manuel
 du classeur servira de relais.
 
-## Feuille de route de développement
+## 🗺️ Feuille de route de développement
 
 | Étape | Contenu | Tests associés |
 |---|---|---|
@@ -238,7 +313,7 @@ du classeur servira de relais.
 | 5 | Connecteur GA4 | mois de test, idempotence des rechargements |
 | 6 | Indicateurs reportés (visiteurs GA, conversions) et documentation complète | selon les règles définies alors |
 
-## Points à valider avant de démarrer
+## ✅ Points à valider avant de démarrer
 
 Tous les points de cadrage ont été actés le 28 octobre 2026 (interface,
 environnement, accès GA4, indicateurs reportés, règle « réponse »). Le
