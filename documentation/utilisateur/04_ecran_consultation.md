@@ -19,7 +19,7 @@ flowchart TD
 
 ## 📊 Le tableau de bord
 
-Quand aucun indicateur n'est sélectionné, la page `/kpi` affiche un
+Quand aucun indicateur n'est sélectionné, la page **KPI** affiche un
 **tableau de bord** synthétique : une carte par indicateur, avec :
 
 - le **libellé** de l'indicateur ;
@@ -65,7 +65,7 @@ tableau de bord). La page affiche alors :
 ### 👻 Taux de ghosting
 
 L'indicateur « Taux de ghosting » dispose d'une page dédiée
-(`/kpi/TauxGhosting`) avec le détail mensuel : nombre de demandes,
+avec le détail mensuel : nombre de demandes,
 nombre de réponses et taux pour chaque mois, plus un graphique combiné
 (barres demandes/réponses + courbe du taux).
 
@@ -75,11 +75,11 @@ Les trois écrans de l'application et leurs liens :
 
 ```mermaid
 flowchart LR
-    SAISIE["✍️ Saisie<br/>/"]
-    KPI["📊 KPI<br/>/kpi"]
-    LISTES["🎛️ Listes<br/>/listes"]
-    DETAIL["🔍 Détail d'un indicateur<br/>/kpi/NomIndicateur"]
-    GHOST["👻 Taux de ghosting<br/>/kpi/TauxGhosting"]
+    SAISIE["✍️ Saisie"]
+    KPI["📊 KPI"]
+    LISTES["🎛️ Listes"]
+    DETAIL["🔍 Détail d'un indicateur"]
+    GHOST["👻 Taux de ghosting"]
     SAISIE <--> KPI
     SAISIE <--> LISTES
     KPI <--> LISTES
@@ -89,13 +89,6 @@ flowchart LR
 
 | Lien | Page |
 |---|---|
-| Saisie | `/` — formulaire de saisie du suivi |
-| KPI | `/kpi` — tableau de bord et consultation |
-| Listes | `/listes` — gestion des valeurs des listes déroulantes |
-
-## 🧪 Tests associés
-
-Les tests automatisés (`tests/test_kpi_web.py`) couvrent l'affichage du
-tableau de bord (cartes, totaux, filtres de période), la navigation
-entre cartes et détail, et la cohérence entre les totaux du tableau de
-bord et les tableaux détaillés.
+| Saisie | formulaire de saisie du suivi |
+| KPI | tableau de bord et consultation des indicateurs |
+| Listes | gestion des valeurs des listes déroulantes |
