@@ -36,7 +36,7 @@
 
 ## 5. Documentation
 
-- [ ] 5.1 Créer `documentation/05_connecteur_ga4.md` avec la procédure complète compte de service — verify: doc claire, étapes numérotées
+- [ ] 5.1 Créer `documentation/technique/connecteur-ga4.md` avec la procédure complète compte de service — verify: doc claire, étapes numérotées
 - [ ] 5.2 Mettre à jour README.md (état étape 5) — verify: tableau à jour
 - [ ] 5.3 Mettre à jour CHANGELOG.md — verify: entrée pour le connecteur GA4
 

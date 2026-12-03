@@ -30,5 +30,5 @@ Les relevés Google Analytics sont aujourd'hui saisis manuellement dans le class
 - `src/kpi/web/gabarits/ga4.html` : nouveau template
 - `src/kpi/web/gabarits/base.html` : ajouter le lien "GA4" dans la navigation
 - `tests/test_ga4.py` : tests du client (mock de l'API) et de la route web
-- `documentation/05_connecteur_ga4.md` : procédure compte de service + guide d'utilisation
+- `documentation/technique/connecteur-ga4.md` : procédure compte de service + guide d'utilisation
 - `.gitignore` : ajouter le fichier de clé JSON (`*.json` de compte de service, ou nom explicite)

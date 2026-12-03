@@ -20,6 +20,11 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 - **Retrait des valeurs de listes protégé** : Une valeur de liste déroulante utilisée par au moins un événement ne peut plus être retirée 🛡️
   *Sur l'écran « Listes », le bouton « Retirer » est désactivé pour ces valeurs, avec une infobulle explicative. Si le retrait est tenté malgré tout, un bandeau rouge indique combien d'événements utilisent encore la valeur. Les valeurs non utilisées restent retirables normalement*
 
+### 📚 Documentation
+
+- **Documentation réorganisée en deux volets** : Le dossier `documentation/` est désormais structuré en `technique/` (pour les personnes qui développent ou maintiennent l'application) et `utilisateur/` (pour vous, au quotidien), chacun avec son propre sommaire 📂
+  *Chaque guide porte un nom explicite (`saisie-suivi.md`, `consultation-kpi.md`…), les documents sont illustrés de schémas et le guide de saisie a été simplifié : plus besoin de copier de script, un double-clic sur `KPI.command` suffit. Le guide de consultation détaille désormais les 6 indicateurs, avec ce que chacun mesure concrètement*
+
 ---
 
 ## 🎉 **0.0.13** *(30 novembre 2026)*

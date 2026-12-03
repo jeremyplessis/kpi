@@ -2,7 +2,7 @@
 
 Outil de saisie d'activité et de restitution des KPI, destiné aux
 entrepreneurs individuels (en cours de développement : voir
-`documentation/01_proposition_architecture.md`).
+`documentation/technique/architecture.md`).
 
 ## État du projet
 
@@ -39,16 +39,18 @@ directement au lieu de `.venv/bin/python`.
 
 ## Documentation
 
-La documentation utilisateur est rédigée au fil du développement, dans le
-dossier `documentation/` :
+La documentation est rédigée au fil du développement, dans le dossier
+`documentation/`, répartie en deux volets :
 
-- `00_analyse_kpi_xlsx.md` : analyse du classeur d'origine et valeurs
-  témoins ;
-- `01_proposition_architecture.md` : architecture de l'application et
-  décisions actées ;
-- `02_import_initial.md` : guide de l'import du classeur et des tests ;
-- `03_ecran_saisie.md` : guide de l'écran de saisie du suivi ;
-- `04_ecran_consultation.md` : guide de l'écran de consultation des KPI (tableau de bord).
+- `documentation/technique/` : pour les personnes qui développent ou
+  maintiennent l'application (voir sa [table des matières](documentation/technique/README.md)) —
+  - `analyse-classeur-excel.md` : analyse du classeur d'origine et valeurs témoins ;
+  - `architecture.md` : architecture de l'application et décisions actées ;
+  - `import-initial.md` : guide de l'import du classeur et des tests ;
+- `documentation/utilisateur/` : pour l'utilisatrice au quotidien (voir sa
+  [table des matières](documentation/utilisateur/README.md)) —
+  - `saisie-suivi.md` : guide de l'écran de saisie du suivi ;
+  - `consultation-kpi.md` : guide de l'écran de consultation des KPI (tableau de bord).
 
 ## Conventions de code
 

@@ -1,0 +1,18 @@
+# 📸 Documentation utilisateur
+
+Ce volet s'adresse à l'utilisatrice au quotidien (Cécile). Aucun prérequis
+technique. Retour à l'[index général](../README.md).
+
+## 📑 Table des matières
+
+| Document | Contenu |
+|---|---|
+| [`saisie-suivi.md`](saisie-suivi.md) | ✍️ Saisir le suivi d'activité : lancer l'application, ajouter/modifier/supprimer un événement, filtrer et trier, paramétrer les listes |
+| [`consultation-kpi.md`](consultation-kpi.md) | 📊 Consulter les indicateurs (KPI) : tableau de bord, filtres par période, détail de chaque indicateur |
+
+## 🔗 Lectures croisées
+
+- Après avoir [saisi vos événements](saisie-suivi.md), consultez leurs effets dans
+  le [tableau de bord KPI](consultation-kpi.md).
+- Les valeurs des listes déroulantes se règlent depuis la page « Listes », décrite
+  dans le guide de [saisie](saisie-suivi.md).

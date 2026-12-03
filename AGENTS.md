@@ -13,7 +13,7 @@ Ce fichier décrit les conventions, l'architecture et les règles spécifiques �
 | 1 | Base SQLite, référentiels, import du classeur | ✅ Terminé |
 | 2 | Moteur de calcul des indicateurs existants | ✅ Terminé |
 | 3 | Écran de saisie du suivi | ✅ Terminé |
-| 4 | Écrans de consultation KPI + export PDF | ⏳ À venir |
+| 4 | Écrans de consultation KPI + export PDF | 🟡 Tableau de bord fait, PDF à venir |
 | 5 | Connecteur Google Analytics 4 | ⏳ À venir |
 
 ### Feuille de route
@@ -63,12 +63,19 @@ kpi/
 │   ├── test_bdd.py              # Tests de la base de données
 │   ├── test_calculs_kpi.py      # Tests des indicateurs
 │   ├── test_import_excel.py     # Tests de l'import initial
-│   └── test_web.py              # Tests de l'application web
+│   ├── test_web.py              # Tests de l'écran de saisie et des listes
+│   ├── test_kpi_web.py          # Tests de l'écran de consultation des KPI
+│   └── test_lanceur.py          # Tests du script de lancement KPI.command
 ├── documentation/
-│   ├── 00_analyse_kpi_xlsx.md   # Analyse du classeur Excel
-│   ├── 01_proposition_architecture.md  # Architecture validée
-│   ├── 02_import_initial.md     # Guide de l'import
-│   └── 03_ecran_saisie.md        # Guide de l'écran de saisie
+│   ├── technique/               # Documentation technique (développeur·euse)
+│   │   ├── analyse-classeur-excel.md  # Analyse du classeur Excel
+│   │   ├── architecture.md            # Architecture validée
+│   │   ├── import-initial.md          # Guide de l'import
+│   │   └── README.md                  # Table des matières du volet
+│   └── utilisateur/             # Documentation utilisateur (utilisatrice)
+│       ├── saisie-suivi.md            # Guide de l'écran de saisie
+│       ├── consultation-kpi.md        # Guide de l'écran de consultation KPI
+│       └── README.md                  # Table des matières du volet
 ├── pyproject.toml               # Dépendances et configuration
 ├── README.md                    # Documentation utilisateur
 └── kpi.sqlite3                  # Base de données (fichier unique)
@@ -336,3 +343,16 @@ Utiliser la skill publier-version.
 - [PEP 8](https://peps.python.org/pep-0008/)
 - [FastAPI Documentation](https://fastapi.tiangolo.com/)
 - [SQLite Documentation](https://www.sqlite.org/docs.html)
+
+## Documentation
+
+### Technique
+
+Maintiens à jour au fil des changements la documentation technique du projet dans le dossier documentation/technique/ du projet.
+Le choix de la forme te revient mais toutes les fonctionnalités doivent être illustrées par des explications techniques claires et des schémas mermaid partout où cela sera pertinent. Les émoticônes peuvent aider à rendre la documentation plus attirante.
+
+### Utilisateur
+
+Maintiens à jour au fil des changements la documentation utilisateur du projet dans le dossier documentation/utilisateur/ du projet.
+Le choix de la forme te revient mais toutes les fonctionnalités doivent être documentées avec des exemples compréhensibles par un·e utilisateur·ice du projet.
+Utilise des schémas mermaid si nécessaire et pertinent. Les émoticônes peuvent aider à rendre la documentation plus attirante.
