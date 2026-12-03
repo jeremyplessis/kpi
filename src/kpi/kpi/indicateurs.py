@@ -2,8 +2,8 @@
 
 Les règles ci-dessous sont la traduction en code des tableaux croisés
 dynamiques du classeur d'origine, telles qu'analysées dans
-``documentation/technique/00_analyse_kpi_xlsx.md``. Elles ont été validées avec
-l'utilisatrice le 28 octobre 2026 :
+``documentation/technique/analyse-classeur-excel.md``. Elles ont été
+validées avec l'utilisatrice le 28 octobre 2026 :
 
 - une « demande » est une action du public ``Demande`` ou ``Réservation``
   (une réservation en ligne est une demande directe) ;

@@ -24,19 +24,32 @@ Quand aucun indicateur n'est sélectionné, la page **KPI** affiche un
 
 - le **libellé** de l'indicateur ;
 - la **valeur agrégée** sur la période filtrée (total pour les
-  comptages, moyenne pour le taux de ghosting affiché en pourcentage) ;
+  comptages, taux en pourcentage pour les deux indicateurs de taux) ;
 - un **sparkline** (mini-graphique de tendance mensuelle) quand la
   période couvre au moins deux mois.
 
 Chaque carte est **cliquable** : elle renvoie vers le détail de
 l'indicateur concerné, en conservant les filtres de période actifs.
 
-| Carte | Valeur affichée |
+| Carte | Valeur affichée sur la carte |
 |---|---|
 | Nombre de prospects | Total de prospects sur la période |
 | Nombre de demandes | Total de demandes (dédoublonnées) sur la période |
 | Taux de ghosting | Moyenne des taux mensuels, en % |
 | RDV par canal | Total de RDV sur la période |
+| Nombre de conversions | Total de confirmations sur la période |
+| Taux de conversion | Taux global sur la période, en % |
+
+## 📖 Les indicateurs, un par un
+
+| Indicateur | Ce que ça mesure | Détail affiché par… |
+|---|---|---|
+| **Nombre de prospects** | Les événements où le contact est encore « prospect » | année, mois, canal |
+| **Nombre de demandes** | Les demandes reçues (action « Demande » ou « Réservation ») — une même personne ne compte qu'une fois par mois | année, mois, canal |
+| **Taux de ghosting** | La part des demandes d'un mois restées sans réponse du contact (jamais négative) | année, mois — page dédiée avec demandes/réponses |
+| **RDV par canal** | Les rendez-vous obtenus (action photographe « RDV ») | année, canal de réponse |
+| **Nombre de conversions** | Les « Confirmation » envoyées par la photographe | année, statut, canal |
+| **Taux de conversion** | Le pourcentage de demandes non ghostées (le contact a répondu) qui se sont conclues par une « Confirmation » dans la période | année, statut, canal — avec demandes et confirmations |
 
 ## 📅 Filtrer par période
 
@@ -58,9 +71,10 @@ Sélectionnez un indicateur dans la liste déroulante puis cliquez sur
 **Appliquer les filtres** (ou cliquez directement sur une carte du
 tableau de bord). La page affiche alors :
 
+- la **description** de l'indicateur (ce qu'il mesure exactement) ;
 - le **tableau des données** (regroupées selon les dimensions de
   l'indicateur, avec dépliage pour les tableaux multi-niveaux) ;
-- un **graphique** Chart.js adapté au nombre de dimensions.
+- un **graphique** adapté au nombre de dimensions.
 
 ### 👻 Taux de ghosting
 
@@ -68,6 +82,14 @@ L'indicateur « Taux de ghosting » dispose d'une page dédiée
 avec le détail mensuel : nombre de demandes,
 nombre de réponses et taux pour chaque mois, plus un graphique combiné
 (barres demandes/réponses + courbe du taux).
+
+### 💼 Taux de conversion
+
+La page du « Taux de conversion » détaille, par année, statut et canal :
+le nombre de **demandes non ghostées** (le contact a répondu) et le nombre
+de **confirmations** conclues dans la période, d'où est recalculé le taux.
+La carte du tableau de bord affiche le taux global de la période, calculé
+à partir de ces mêmes compteurs (jamais en faisant la moyenne des taux).
 
 ## 🧭 Navigation
 

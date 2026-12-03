@@ -201,10 +201,14 @@ pour les tests automatisés) :
 - Taux de ghosting global : 98 demandes, 62 réponses, taux 36,7 % (table figée) ;
 - RDV par canal : 28 au total (table figée ; 30 lignes réelles dans le suivi).
 
-Ces valeurs seront figées dans des jeux de tests, en anonymisant les noms de personnes.
+Ces valeurs servent de **référence de fidélité** : elles ont été relevées dans le
+classeur à l'analyse. Les tests automatisés (`tests/`), eux, portent sur un jeu de
+données **synthétique et anonymisé** (aucune donnée réelle de clientèle n'est
+versionnée dans le dépôt) ; les règles qu'ils vérifient sont celles documentées
+ci-dessus.
 
-## 📌 TODO : points restants
+## 📌 Historique des points résolus
 
-### À corriger
-
-- dans la liste des événements, le commentaire est tronqué
+- ~~dans la liste des événements, le commentaire était tronqué~~ → corrigé :
+  retour à la ligne automatique dans la cellule (22 rem) et infobulle au survol
+  avec le texte intégral.

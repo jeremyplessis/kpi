@@ -110,9 +110,10 @@ détails, actions, canaux, provenances.
 - **Ajouter** : la valeur apparaît immédiatement dans les listes du formulaire ;
 - **Renommer** : la nouvelle valeur remplace l'ancienne partout, y compris dans les
   événements déjà enregistrés (pratique pour corriger une faute de frappe) ;
-- **Retirer** : la valeur disparaît des listes, mais **les événements qui
-  l'utilisent conservent leur contenu** — la page indique combien d'événements sont
-  concernés. Ré-ajouter plus tard le même nom remet la valeur dans la liste.
+- **Retirer** : la valeur disparaît des listes — **sauf si des événements l'utilisent
+  encore** : dans ce cas le retrait est refusé et un message indique combien
+  d'événements sont concernés. Renommez-la d'abord si besoin, ou laissez-la en
+  place. Ré-ajouter plus tard le même nom remet la valeur dans la liste.
 
 Chaque valeur affiche le nombre d'événements qui l'utilisent, pour décider en
 connaissance de cause.

@@ -33,7 +33,7 @@
 
 ## 5. Documentation
 
-- [ ] 5.1 Créer `documentation/technique/06_indicateurs_ga.md` avec les règles de calcul validées — verify: doc claire
+- [ ] 5.1 Créer `documentation/technique/indicateurs-ga.md` avec les règles de calcul validées — verify: doc claire
 - [ ] 5.2 Mettre à jour README.md (étape 6 terminée) — verify: tableau à jour
 - [ ] 5.3 Mettre à jour CHANGELOG.md — verify: entrée pour les indicateurs GA
 

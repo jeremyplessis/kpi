@@ -16,7 +16,7 @@ L'outil lit le classeur `KPI.xlsx` et alimente la base SQLite :
 
 Les onglets `Feuil1` et `Données` sont ignorés. L'onglet `Données KPI`
 n'est pas importé : ses règles de calcul sont désormais portées par le code
-de l'application (voir [`01_proposition_architecture.md`](01_proposition_architecture.md)).
+de l'application (voir [`architecture.md`](architecture.md)).
 
 **Flux de l'import** :
 
@@ -80,13 +80,16 @@ Les tests de cette étape se lancent avec la bibliothèque standard :
 python3 -m unittest discover -s tests
 ```
 
-Trois familles de tests sont couvertes :
+Six fichiers de tests couvrent l'application :
 
 - `test_bdd.py` : création de la base, référentiels, suivi, relevés GA ;
 - `test_calculs_kpi.py` : règles de calcul des indicateurs sur un jeu de
   données anonyme ;
 - `test_import_excel.py` : import complet d'un classeur synthétique,
-  protection contre les doublons.
+  protection contre les doublons ;
+- `test_web.py` : écran de saisie et gestion des listes ;
+- `test_kpi_web.py` : écran de consultation des KPI ;
+- `test_lanceur.py` : script de lancement `KPI.command`.
 
 Les tests n'utilisent que des données anonymes : aucune donnée réelle de
 clientèle n'est versionnée dans le dépôt.
