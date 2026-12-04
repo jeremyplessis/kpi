@@ -2,8 +2,8 @@
 
 La base est un simple fichier unique (par défaut ``kpi.sqlite3``) situé à côté
 de l'application : la sauvegarde de l'outil se réduit donc à la copie de ce
-fichier. Voir ``documentation/01_proposition_architecture.md`` pour le modèle
-de données complet.
+fichier. Voir ``documentation/technique/architecture.md`` pour
+le modèle de données complet.
 """
 
 import sqlite3
@@ -70,6 +70,14 @@ CREATE TABLE IF NOT EXISTS suivi_activite (
 );
 CREATE INDEX IF NOT EXISTS idx_suivi_date ON suivi_activite(date);
 CREATE INDEX IF NOT EXISTS idx_suivi_personne ON suivi_activite(personne_id);
+CREATE INDEX IF NOT EXISTS idx_suivi_statut ON suivi_activite(statut_contact_id);
+CREATE INDEX IF NOT EXISTS idx_suivi_prestation ON suivi_activite(prestation_id);
+CREATE INDEX IF NOT EXISTS idx_suivi_detail ON suivi_activite(detail_prestation_id);
+CREATE INDEX IF NOT EXISTS idx_suivi_canal ON suivi_activite(canal_id);
+CREATE INDEX IF NOT EXISTS idx_suivi_canal2 ON suivi_activite(canal2_id);
+CREATE INDEX IF NOT EXISTS idx_suivi_provenance ON suivi_activite(provenance_id);
+CREATE INDEX IF NOT EXISTS idx_suivi_action_public ON suivi_activite(action_public_id);
+CREATE INDEX IF NOT EXISTS idx_suivi_action_photo ON suivi_activite(action_photographe_id);
 
 CREATE TABLE IF NOT EXISTS ga_visiteurs (
     annee INTEGER NOT NULL,

@@ -3,7 +3,9 @@
 
 {% block contenu %}
 
-{% if message %}
+{% if message_erreur %}
+<div class="bandeau bandeau-erreur">{{ message_erreur }}</div>
+{% elif message %}
 <div class="bandeau bandeau-succes">{{ message }}</div>
 {% endif %}
 
@@ -11,9 +13,9 @@
   <h2 class="section">Valeurs des listes déroulantes</h2>
   <p class="aide">
     Ces valeurs alimentent les listes du formulaire de saisie. Retirer une
-    valeur utilisée par des événements ne les modifie pas : ils conservent
-    leur contenu, et la valeur peut être remise dans la liste à tout moment
-    en la réajoutant.
+    valeur la retire des listes proposées à la saisie. <strong>Une valeur
+    utilisée par au moins un événement ne peut pas être retirée.</strong>
+    Elle peut être remise dans la liste à tout moment en la réajoutant.
   </p>
 
   {% for _liste in listes %}
@@ -51,7 +53,11 @@
               <form class="en-ligne" method="post" action="/listes/retirer">
                 <input type="hidden" name="table" value="{{ _liste.cle }}">
                 <input type="hidden" name="ancienne" value="{{ _valeur.nom }}">
-                <button type="submit" class="secondaire discret-bouton">Retirer</button>
+                <button type="submit" class="secondaire discret-bouton"
+                        {% if _valeur.utilisation %}disabled
+                        title="Valeur utilisée par {{ _valeur.utilisation }} événement(s) : retrait impossible"{% endif %}>
+                  Retirer
+                </button>
               </form>
             </td>
           </tr>

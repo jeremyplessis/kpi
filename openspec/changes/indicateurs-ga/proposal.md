@@ -32,7 +32,7 @@ Les deux indicateurs "Nombre de visiteurs GA" et "Nombre de conversions" étaien
 - `src/kpi/web/gabarits/kpi.html` : affichage des nouveaux indicateurs (graphiques adaptés)
 - `tests/test_calculs_kpi.py` : tests des nouveaux indicateurs
 - `tests/test_kpi_web.py` : tests d'affichage des indicateurs GA
-- `documentation/06_indicateurs_ga.md` : définition des règles + guide
+- `documentation/technique/indicateurs-ga.md` : définition des règles + guide
 
 ## Questions à valider avec l'utilisatrice avant implémentation
 

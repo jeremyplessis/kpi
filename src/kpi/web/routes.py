@@ -202,19 +202,50 @@ class ApplicationWeb:
 
         Après un enregistrement, la personne reste préremplie pour enchaîner
         la saisie du même dossier, et un message le rappelle clairement.
+        Quand ``?personne=`` est présent, les champs contextuels (statut,
+        prestation, détail, canal, provenance) sont pré-remplis depuis le
+        dernier événement de cette personne.
         """
         # Les paramètres d'URL sont lus depuis la requête : la convention du
         # projet (variables locales préfixées par « _ ») ne se marie pas avec
         # les noms de paramètres FastAPI.
         _personne = _requete.query_params.get("personne", "")
         _enregistre = _requete.query_params.get("enregistre", "") == "1"
+        _message_info = _requete.query_params.get("message_info", "")
         _base = self._ouvrir_base()
         try:
             _contexte = self._contexte_page(_requete)
-            _contexte["valeurs"] = {
+            _contexte["message_info"] = _message_info
+            _valeurs = {
                 "date": date.today().isoformat(),
                 "personne": _personne,
+                "statut_contact": "",
+                "action_public": "",
+                "canal": "",
+                "provenance": "",
+                "prestation": "",
+                "detail_prestation": "",
+                "action_photographe": "",
+                "canal2": "",
+                "commentaire": "",
             }
+            # Pré-remplissage depuis le dernier événement de la personne.
+            if _personne:
+                _personnes = PersonneRepository(_base)
+                _suivi = SuiviRepository(_base)
+                _pid = _personnes.trouver_par_nom(_personne)
+                if _pid is not None:
+                    _dernier = _suivi.dernier_evenement_personne(_pid)
+                    if _dernier is not None:
+                        _valeurs.update({
+                            "statut_contact": _dernier.statut_contact or "",
+                            "canal": _dernier.canal or "",
+                            "provenance": _dernier.provenance or "",
+                            "prestation": _dernier.prestation or "",
+                            "detail_prestation": _dernier.detail_prestation or "",
+                            "canal2": _dernier.canal2 or "",
+                        })
+            _contexte["valeurs"] = _valeurs
             _contexte["message_enregistrement"] = _enregistre
         finally:
             _base.fermer()
@@ -223,19 +254,39 @@ class ApplicationWeb:
     async def enregistrer_evenement(self, _requete: Request):
         """Enregistre un nouvel événement saisi dans le formulaire.
 
-        En cas d'erreur (date invalide, personne vide), le formulaire est
-        réaffiché avec toutes les valeurs saisies et un message à côté du
-        champ concerné : rien n'est perdu.
+        En cas d'erreur (date invalide, personne vide, action inconnue), le
+        formulaire est réaffiché avec toutes les valeurs saisies et un
+        message à côté du champ concerné : rien n'est perdu.
         """
         self._verifier_origine(_requete)
         _valeurs = self._lire_formulaire(await _requete.form())
         _erreurs = self._verifier_saisie(_valeurs)
+        _base = self._ouvrir_base()
+        try:
+            _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
+        finally:
+            _base.fermer()
         if _erreurs:
             return self._reafficher_formulaire(_requete, _valeurs, _erreurs)
 
         _evenement = self._construire_evenement(_valeurs)
         _base = self._ouvrir_base()
+        _message_doublon = ""
         try:
+            # Détection de doublon : si le nom normalisé correspond à une
+            # personne existante, c'est elle qui est réutilisée.
+            _personnes = PersonneRepository(_base)
+            _pid = _personnes.trouver_par_nom_normalise(_evenement.personne)
+            if _pid is not None:
+                _curseur = _base.connexion.execute(
+                    "SELECT nom FROM personne WHERE id = ?", (_pid,)
+                )
+                _ligne = _curseur.fetchone()
+                if _ligne and _ligne["nom"] != _evenement.personne:
+                    _message_doublon = (
+                        f"Personne existante réutilisée : « {_ligne['nom']} »."
+                    )
+                    _evenement.personne = _ligne["nom"]
             SuiviRepository(_base).ajouter(_evenement)
             # L'événement est durablement enregistré avant la redirection :
             # un simple rafraîchissement de la page ne peut pas le dupliquer.
@@ -245,7 +296,7 @@ class ApplicationWeb:
             raise
         finally:
             _base.fermer()
-        return self._rediriger_vers_saisie(_evenement.personne)
+        return self._rediriger_vers_saisie(_evenement.personne, _message_doublon)
 
     # ------------------------------------------------------------------
     # Modification
@@ -278,6 +329,11 @@ class ApplicationWeb:
         self._verifier_origine(_requete)
         _valeurs = self._lire_formulaire(await _requete.form())
         _erreurs = self._verifier_saisie(_valeurs)
+        _base = self._ouvrir_base()
+        try:
+            _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
+        finally:
+            _base.fermer()
         if _erreurs:
             return self._reafficher_formulaire(
                 _requete, _valeurs, _erreurs, _identifiant=_identifiant
@@ -346,11 +402,12 @@ class ApplicationWeb:
     def page_listes(self, _requete: Request):
         """Affiche les valeurs de chaque liste, avec leur gestion.
 
-        Chaque valeur indique combien d'événements l'utilisent : retirer
-        une valeur utilisée est possible (les événements conservent leur
-        contenu), l'utilisatrice est simplement informée.
+        Chaque valeur indique combien d'événements l'utilisent. Une valeur
+        utilisée par au moins un événement ne peut pas être retirée
+        (demande D75) : son bouton « Retirer » est désactivé.
         """
         _message = _requete.query_params.get("message", "")
+        _message_erreur = _requete.query_params.get("erreur", "")
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
@@ -377,7 +434,12 @@ class ApplicationWeb:
         return self.modeles.TemplateResponse(
             _requete,
             "listes.html",
-            {"requete": _requete, "listes": _listes, "message": _message},
+            {
+                "requete": _requete,
+                "listes": _listes,
+                "message": _message,
+                "message_erreur": _message_erreur,
+            },
         )
 
     async def ajouter_valeur_liste(self, _requete: Request):
@@ -443,17 +505,22 @@ class ApplicationWeb:
         )
 
     async def retirer_valeur_liste(self, _requete: Request):
-        """Retire une valeur des listes, sans modifier les événements."""
+        """Retire une valeur des listes, si aucun événement ne l'utilise.
+
+        Une valeur utilisée par au moins un événement ne peut pas être
+        retirée (demande D75) : la demande est refusée avec un message
+        d'erreur et la base n'est pas modifiée.
+        """
         self._verifier_origine(_requete)
         _formulaire = await _requete.form()
         _table, _valeur, _message = self._lire_demande_liste(
             _formulaire, champ_valeur="ancienne"
         )
         if _message:
-            return self._rediriger_vers_listes(_message)
+            return self._rediriger_vers_listes(_message, erreur=True)
         if not _valeur.strip():
             return self._rediriger_vers_listes(
-                "La valeur à retirer ne peut pas être vide."
+                "La valeur à retirer ne peut pas être vide.", erreur=True
             )
         _base = self._ouvrir_base()
         try:
@@ -461,6 +528,12 @@ class ApplicationWeb:
             _utilisations = _referentiels.compter_utilisation(
                 _table, _valeur.strip()
             )
+            if _utilisations:
+                return self._rediriger_vers_listes(
+                    f"Impossible de retirer « {_valeur.strip()} » : "
+                    f"{_utilisations} événement(s) l'utilisent encore.",
+                    erreur=True,
+                )
             _retire = _referentiels.retirer(_table, _valeur.strip())
             _base.valider()
         except Exception:
@@ -470,15 +543,12 @@ class ApplicationWeb:
             _base.fermer()
         if not _retire:
             return self._rediriger_vers_listes(
-                f"« {_valeur.strip()} » n'est pas dans la liste {_table}."
+                f"« {_valeur.strip()} » n'est pas dans la liste {_table}.",
+                erreur=True,
             )
-        _message = f"« {_valeur.strip()} » retiré de la liste {_table}."
-        if _utilisations:
-            _message += (
-                f" {_utilisations} événement(s) l'utilisent encore "
-                "et conservent cette valeur."
-            )
-        return self._rediriger_vers_listes(_message)
+        return self._rediriger_vers_listes(
+            f"« {_valeur.strip()} » retiré de la liste {_table}."
+        )
 
     # ------------------------------------------------------------------
     # Pages KPI
@@ -875,10 +945,17 @@ class ApplicationWeb:
             return "", "", f"Liste inconnue : {_table or '(vide)'}."
         return _table, str(_formulaire.get(champ_valeur) or ""), ""
 
-    def _rediriger_vers_listes(self, _message: str) -> RedirectResponse:
-        """Redirige vers la page des listes, avec un message affiché."""
+    def _rediriger_vers_listes(
+        self, _message: str, erreur: bool = False
+    ) -> RedirectResponse:
+        """Redirige vers la page des listes, avec un message affiché.
+
+        :param erreur: True pour un message d'erreur (bandeau rouge),
+            False pour un message de succès (bandeau vert).
+        """
+        _parametre = "erreur" if erreur else "message"
         return RedirectResponse(
-            f"/listes?message={quote(_message)}", status_code=303
+            f"/listes?{_parametre}={quote(_message)}", status_code=303
         )
 
     # ------------------------------------------------------------------
@@ -1082,6 +1159,28 @@ class ApplicationWeb:
             _erreurs["date"] = "La date saisie n'est pas valide (jj/mm/aaaa)."
         return _erreurs
 
+    def _verifier_actions_actives(
+        self, _base: BaseDonnees, _valeurs: dict
+    ) -> dict[str, str]:
+        """Vérifie que les actions saisies sont des valeurs actives du référentiel.
+
+        Liste fermée côté saisie web : une action inconnue ou retirée
+        (``actif = 0``) est refusée, le formulaire est réaffiché avec un
+        message. L'import Excel conserve la création automatique.
+
+        :returns: dictionnaire champ -> message d'erreur (vide si OK).
+        """
+        _erreurs: dict[str, str] = {}
+        _referentiels = ReferentielRepository(_base)
+        for _champ in ("action_public", "action_photographe"):
+            _valeur = _valeurs[_champ].strip()
+            if _valeur and not _referentiels.est_active("action", _valeur):
+                _erreurs[_champ] = (
+                    f"« {_valeur} » ne figure pas dans la liste des actions. "
+                    "Choisissez une valeur dans la liste déroulante."
+                )
+        return _erreurs
+
     def _construire_evenement(self, _valeurs: dict) -> EvenementSuivi:
         """Construit l'événement à enregistrer depuis le formulaire.
 
@@ -1102,16 +1201,23 @@ class ApplicationWeb:
             commentaire=_optionnel(_valeurs["commentaire"]),
         )
 
-    def _rediriger_vers_saisie(self, _personne: str) -> RedirectResponse:
+    def _rediriger_vers_saisie(
+        self, _personne: str, _message: str = ""
+    ) -> RedirectResponse:
         """Redirige vers la saisie, la personne restant préremplie.
 
         Le formulaire reste visible après un enregistrement pour
-        enchaîner la saisie du même dossier.
+        enchaîner la saisie du même dossier. Un message informatif
+        optionnel (ex. personne existante réutilisée) est transmis.
         """
-        return RedirectResponse(
-            f"/?personne={quote(_personne)}&enregistre=1&afficher_formulaire=1",
-            status_code=303,
-        )
+        _params = {
+            "personne": _personne,
+            "enregistre": "1",
+            "afficher_formulaire": "1",
+        }
+        if _message:
+            _params["message_info"] = _message
+        return RedirectResponse("/?" + urlencode(_params), status_code=303)
 
     def _reafficher_formulaire(
         self,

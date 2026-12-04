@@ -5,6 +5,7 @@ Chaque classe de ce module encapsule les requêtes SQL d'un périmètre
 l'application ne construit jamais de SQL lui-même.
 """
 
+import unicodedata
 from datetime import date
 
 from kpi.bdd.connexion import BaseDonnees
@@ -31,6 +32,24 @@ COLONNES_UTILISATION = {
     "detail_prestation": ("detail_prestation_id",),
     "action": ("action_public_id", "action_photographe_id"),
 }
+
+
+class ValeurUtiliseeError(Exception):
+    """Levée quand on tente de retirer une valeur encore utilisée.
+
+    Une valeur de référentiel référencée par au moins un événement du
+    suivi ne peut pas être retirée de sa liste (demande D75).
+    """
+
+    def __init__(self, _table: str, _valeur: str, _utilisations: int) -> None:
+        """Mémorise la valeur concernée et son nombre d'utilisations."""
+        self.table = _table
+        self.valeur = _valeur
+        self.utilisations = _utilisations
+        super().__init__(
+            f"« {_valeur} » ({_table}) est utilisée par "
+            f"{_utilisations} événement(s)."
+        )
 
 
 class ReferentielRepository:
@@ -67,6 +86,20 @@ class ReferentielRepository:
         )
         _ligne = _curseur.fetchone()
         return _ligne["id"] if _ligne else None
+
+    def est_active(self, _table: str, _valeur: str) -> bool:
+        """Retourne True si la valeur est une valeur active du référentiel.
+
+        Utilisé par la saisie web pour la liste fermée des actions : une
+        valeur retirée (``actif = 0``) n'est plus acceptée à la saisie.
+        """
+        if _table not in TABLES_REFERENTIELLES:
+            raise ValueError(f"Table de référence inconnue : {_table}")
+        _curseur = self._base.connexion.execute(
+            f"SELECT 1 FROM {_table} WHERE nom = ? AND actif = 1",  # noqa: S608 - table listée blanche
+            (_valeur,),
+        )
+        return _curseur.fetchone() is not None
 
     def obtenir_ou_creer(self, _table: str, _valeur: str) -> int:
         """Retourne l'identifiant d'une valeur, en la créant si nécessaire.
@@ -127,14 +160,19 @@ class ReferentielRepository:
     def retirer(self, _table: str, _valeur: str) -> bool:
         """Retire une valeur des listes (sans toucher aux événements).
 
-        La valeur est désactivée plutôt que détruite : les événements qui
-        l'utilisent continuent de l'afficher, et le ré-ajout du même nom
-        la réactive.
+        La valeur est désactivée plutôt que détruite, et le ré-ajout du
+        même nom la réactive. Une valeur encore utilisée par au moins un
+        événement ne peut pas être retirée (demande D75).
 
         :returns: True si la valeur a été retirée, False si introuvable.
+        :raises ValeurUtiliseeError: si la valeur est utilisée par au
+            moins un événement du suivi.
         """
         if _table not in TABLES_REFERENTIELLES:
             raise ValueError(f"Table de référence inconnue : {_table}")
+        _utilisations = self.compter_utilisation(_table, _valeur)
+        if _utilisations:
+            raise ValeurUtiliseeError(_table, _valeur, _utilisations)
         _curseur = self._base.connexion.execute(
             f"UPDATE {_table} SET actif = 0 WHERE nom = ? AND actif = 1",  # noqa: S608 - table listée blanche
             (_valeur,),
@@ -188,6 +226,42 @@ class PersonneRepository:
             "SELECT nom FROM personne WHERE actif = 1 ORDER BY nom"
         )
         return [_ligne["nom"] for _ligne in _curseur.fetchall()]
+
+    def trouver_par_nom(self, _nom: str) -> int | None:
+        """Retourne l'identifiant d'une personne active par son nom exact."""
+        _curseur = self._base.connexion.execute(
+            "SELECT id FROM personne WHERE nom = ? AND actif = 1", (_nom,)
+        )
+        _ligne = _curseur.fetchone()
+        return _ligne["id"] if _ligne else None
+
+    @staticmethod
+    def normaliser_nom(_nom: str) -> str:
+        """Normalise un nom pour la comparaison anti-doublon.
+
+        Minuscules, suppression des accents (NFKD), espaces retirés :
+        « Justine Têtu » et « justine tetu » produisent la même clé.
+        """
+        _sans_accents = "".join(
+            _c for _c in unicodedata.normalize("NFKD", _nom)
+            if not unicodedata.combining(_c)
+        )
+        return _sans_accents.lower().replace(" ", "")
+
+    def trouver_par_nom_normalise(self, _nom: str) -> int | None:
+        """Retourne l'identifiant d'une personne active dont le nom normalisé correspond.
+
+        La comparaison se fait en Python (SQLite ne normalise pas Unicode) :
+        la table personne étant petite, un scan est acceptable.
+        """
+        _cle = self.normaliser_nom(_nom)
+        _curseur = self._base.connexion.execute(
+            "SELECT id, nom FROM personne WHERE actif = 1"
+        )
+        for _ligne in _curseur.fetchall():
+            if self.normaliser_nom(_ligne["nom"]) == _cle:
+                return _ligne["id"]
+        return None
 
 
 class SuiviRepository:
@@ -292,6 +366,23 @@ class SuiviRepository:
         _curseur = self._base.connexion.execute(
             self.REQUETE_LECTURE + " WHERE s.id = ?",
             (_identifiant,),
+        )
+        _ligne = _curseur.fetchone()
+        return self._vers_evenement(_ligne) if _ligne else None
+
+    def dernier_evenement_personne(
+        self, _personne_id: int
+    ) -> EvenementSuivi | None:
+        """Retourne le dernier événement d'une personne (date puis ordre de saisie).
+
+        :param _personne_id: identifiant de la personne.
+        :returns: le dernier événement, ou None si la personne n'en a aucun.
+        """
+        _curseur = self._base.connexion.execute(
+            self.REQUETE_LECTURE
+            + " WHERE s.personne_id = ? "
+            " ORDER BY s.date DESC, s.ordre_saisie DESC LIMIT 1",
+            (_personne_id,),
         )
         _ligne = _curseur.fetchone()
         return self._vers_evenement(_ligne) if _ligne else None

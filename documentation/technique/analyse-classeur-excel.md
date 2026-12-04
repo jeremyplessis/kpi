@@ -1,10 +1,10 @@
-# Analyse du classeur KPI.xlsx
+# 📊 Analyse du classeur KPI.xlsx
 
 Ce document synthétise l'analyse du classeur `KPI.xlsx`, point de départ de l'application.
 Il sert de référence pour garantir que l'application restitue fidèlement les indicateurs
 actuellement calculés dans Excel.
 
-## Vue d'ensemble des onglets
+## 🗺️ Vue d'ensemble des onglets
 
 | Onglet | Rôle | Statut dans l'application |
 |---|---|---|
@@ -16,7 +16,36 @@ actuellement calculés dans Excel.
 | `Données KPI` | Structures intermédiaires alimentant les TCD | Devient du code Python (pas des tables) |
 | `Suivi` | Saisie du suivi d'activité | À reprendre en table principale |
 
-## Onglet `Listes` : les référentiels
+**Du classeur à l'application** : chaque onglet du classeur trouve sa place soit dans une
+table SQLite, soit dans du code Python :
+
+```mermaid
+flowchart LR
+    subgraph classeur["📊 Classeur KPI.xlsx"]
+        LISTES["Onglet Listes"]
+        SUIVI["Onglet Suivi"]
+        GA["Onglet Google Analytics"]
+        KPI["Onglet KPI (TCD)"]
+        DONNEES["Onglet Données KPI"]
+    end
+    subgraph app["🐍 Application"]
+        REF["Tables de référence<br/>(canal, action, prestation…)"]
+        SUIVI_BDD["Table suivi_activite"]
+        GA_BDD["Tables ga_visiteurs<br/>ga_canaux, ga_requetes"]
+        MOTEUR["Moteur de calcul Python<br/>(src/kpi/kpi/indicateurs.py)"]
+        ECRANS["Écrans web + export PDF"]
+    end
+    LISTES --> REF
+    SUIVI --> SUIVI_BDD
+    GA --> GA_BDD
+    SUIVI_BDD --> MOTEUR
+    GA_BDD --> MOTEUR
+    MOTEUR --> ECRANS
+    DONNEES -. "règles de calcul<br/>(pas de table)" .-> MOTEUR
+    KPI -. "valeurs à reproduire<br/>(valeurs témoins)" .-> MOTEUR
+```
+
+## 📋 Onglet `Listes` : les référentiels
 
 L'onglet contient les listes de valeurs autorisées pour les listes déroulantes de `Suivi` :
 
@@ -39,7 +68,7 @@ Remarques :
 - La liste `Personne` est un simple miroir des noms déjà saisis : ce n'est pas un
   référentiel à saisir manuellement.
 
-## Onglet `Suivi` : la saisie d'activité
+## ✍️ Onglet `Suivi` : la saisie d'activité
 
 14 colonnes, 249 lignes saisies avec un nom, de janvier 2025 à octobre 2026 :
 
@@ -68,7 +97,7 @@ Anomalies relevées à traiter lors de l'import :
 - des incohérences de casse (`cecile plessis` / `cécile plessis` dans GA) ;
 - la colonne `Année`/`Mois` redondante avec `Date` : l'application les déduira de la date.
 
-## Onglet `Google Analytics`
+## 🌐 Onglet `Google Analytics`
 
 Relevé manuel, par année (2025, 2026), avec trois blocs en colonnes mensuelles (janvier à
 décembre) :
@@ -81,7 +110,7 @@ décembre) :
 L'actualisation est aujourd'hui manuelle : la structure est simple (année, mois, valeur)
 et donc directement transposable en tables, puis alimentable par l'API GA4.
 
-## Onglet `KPI` : les indicateurs existants
+## 📈 Onglet `KPI` : les indicateurs existants
 
 Six tableaux croisés dynamiques, dont deux en cours de construction :
 
@@ -94,7 +123,7 @@ Six tableaux croisés dynamiques, dont deux en cours de construction :
 | RDV par canal | lignes `Action photographe = RDV` | Année > Canal2 | nombre de lignes | Complet |
 | Nombre de conversions | (à venir) | | | En construction |
 
-## Onglet `Données KPI` : les règles de calcul
+## 🧮 Onglet `Données KPI` : les règles de calcul
 
 L'onglet contient les structures intermédiaires alimentant les TCD. Ce sont elles qui
 portent les règles métier, à réimplémenter en Python :
@@ -118,6 +147,20 @@ portent les règles métier, à réimplémenter en Python :
 Principe structurant : ces structures intermédiaires ne deviennent **pas** des tables
 en base. Elles correspondent à des règles de calcul, donc à du code Python, éventuellement
 mises en cache. Seules les données saisies et les relevés GA sont stockées.
+
+**Exemple de règle de calcul** — le taux de ghosting mensuel :
+
+```mermaid
+flowchart TD
+    A["📥 Lignes du suivi du mois"] --> B{"Action public =<br/>Demande ou Réservation ?"}
+    B -- "oui, dédoublonnée par personne" --> D["🧮 Demandes du mois"]
+    B -- non --> C{"Action public =<br/>Réponse, Paiement, RDV, Refus…<br/>(ni tiret, ni Demande,<br/>ni Réservation, ni Relance) ?"}
+    C -- oui --> R["💬 Réponses du mois"]
+    C -- non --> X["ignorée"]
+    D --> T["Taux brut = (Demandes − Réponses) / Demandes"]
+    R --> T
+    T --> F["✅ Taux de ghosting = max(0, taux brut)"]
+```
 
 ### Règles réellement observées (vérification ligne à ligne)
 
@@ -146,7 +189,7 @@ valeurs légèrement différentes des TCD actuels sur le taux de ghosting :
 les écarts proviennent du caractère manuel des tables Excel, pas d'une
 erreur de calcul.
 
-## Valeurs témoins pour les tests
+## 🧪 Valeurs témoins pour les tests
 
 L'application devra reproduire les valeurs actuellement calculées (points de contrôle
 pour les tests automatisés) :
@@ -158,10 +201,14 @@ pour les tests automatisés) :
 - Taux de ghosting global : 98 demandes, 62 réponses, taux 36,7 % (table figée) ;
 - RDV par canal : 28 au total (table figée ; 30 lignes réelles dans le suivi).
 
-Ces valeurs seront figées dans des jeux de tests, en anonymisant les noms de personnes.
+Ces valeurs servent de **référence de fidélité** : elles ont été relevées dans le
+classeur à l'analyse. Les tests automatisés (`tests/`), eux, portent sur un jeu de
+données **synthétique et anonymisé** (aucune donnée réelle de clientèle n'est
+versionnée dans le dépôt) ; les règles qu'ils vérifient sont celles documentées
+ci-dessus.
 
-## TODO : points restants
+## 📌 Historique des points résolus
 
-### À corriger
-
-- dans la liste des événements, le commentaire est tronqué
+- ~~dans la liste des événements, le commentaire était tronqué~~ → corrigé :
+  retour à la ligne automatique dans la cellule (22 rem) et infobulle au survol
+  avec le texte intégral.

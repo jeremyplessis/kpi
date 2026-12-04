@@ -1,12 +1,13 @@
-"""Tests du lanceur macOS KPI.command (mise à jour automatique).
+"""Tests du lanceur macOS KPI.command (uv + mise à jour automatique).
 
 Chaque test exécute le vrai script ``KPI.command`` via subprocess dans un
-clone git temporaire ayant un remote local (dépôt bare), avec de faux
-binaires ``.venv/bin/pip`` et ``.venv/bin/kpi`` qui journalisent leurs
-appels. Le vrai dépôt du projet et le vrai venv ne sont jamais touchés.
+clone git temporaire ayant un remote local (dépôt bare), avec un faux
+binaire ``uv`` (journalisant ses appels, mode échec activable) et un faux
+``curl`` simulant l'installateur officiel. Le vrai dépôt du projet, le vrai
+``.venv`` et le vrai ``$HOME`` ne sont jamais touchés : chaque test reçoit
+un ``$HOME`` isolé et un PATH contrôlé.
 """
 
-import hashlib
 import os
 import shutil
 import subprocess
@@ -17,11 +18,41 @@ from pathlib import Path
 #: Racine du projet (là où se trouve le vrai KPI.command).
 RACINE_PROJET = Path(__file__).resolve().parents[1]
 
-#: Contenu du faux pip : journalise ses arguments dans $KPI_TEST_LOG.
-FAUX_PIP = '#!/bin/bash\necho "pip $*" >> "$KPI_TEST_LOG"\n'
+#: Contenu du faux uv : journalise ses arguments dans $KPI_TEST_LOG,
+#: échoue si $KPI_TEST_UV_ECHEC est positionné, et simule « uv sync » en
+#: recréant un .venv/bin/kpi fonctionnel (copie du faux kpi).
+FAUX_UV = (
+    '#!/bin/bash\n'
+    'echo "uv $*" >> "$KPI_TEST_LOG"\n'
+    'if [ -n "$KPI_TEST_UV_ECHEC" ]; then\n'
+    '    exit 1\n'
+    'fi\n'
+    'if [ "$1" = "sync" ]; then\n'
+    '    mkdir -p .venv/bin\n'
+    '    cp "$KPI_TEST_FAUX_KPI" .venv/bin/kpi\n'
+    '    chmod +x .venv/bin/kpi\n'
+    'fi\n'
+    'exit 0\n'
+)
 
-#: Contenu du faux kpi : journalise son lancement dans $KPI_TEST_LOG.
-FAUX_KPI = '#!/bin/bash\necho "kpi $*" >> "$KPI_TEST_LOG"\n'
+#: Contenu du faux curl : journalise ses arguments, échoue si
+#: $KPI_TEST_CURL_ECHEC est positionné, sinon simule l'installateur
+#: officiel en plaçant le faux uv dans $HOME/.local/bin.
+FAUX_CURL = (
+    '#!/bin/bash\n'
+    'echo "curl $*" >> "$KPI_TEST_LOG"\n'
+    'if [ -n "$KPI_TEST_CURL_ECHEC" ]; then\n'
+    '    exit 1\n'
+    'fi\n'
+    'mkdir -p "$HOME/.local/bin"\n'
+    'cp "$KPI_TEST_FAUX_UV" "$HOME/.local/bin/uv"\n'
+    'chmod +x "$HOME/.local/bin/uv"\n'
+    'exit 0\n'
+)
+
+#: Contenu du faux kpi : journalise son dossier de travail et ses arguments
+#: dans $KPI_TEST_LOG (le dossier prouve le lancement depuis le bon chemin).
+FAUX_KPI = '#!/bin/bash\necho "kpi $(pwd) $*" >> "$KPI_TEST_LOG"\n'
 
 
 class TestLanceurCommand(unittest.TestCase):
@@ -34,7 +65,17 @@ class TestLanceurCommand(unittest.TestCase):
         self._tmp = _racine
         self._remote = _racine / "remote.git"
         self._clone = _racine / "clone"
+        self._maison = _racine / "maison"  # $HOME isolé de chaque test
+        self._bin = _racine / "bin"  # PATH contrôlé de chaque test
         self._chemin_log = _racine / "appels.log"
+        self._maison.mkdir()
+        self._bin.mkdir()
+        # Sources des faux binaires (le faux curl « installe » le faux uv
+        # en copiant $KPI_TEST_FAUX_UV).
+        self._faux_uv = _racine / "faux-uv"
+        self._faux_kpi = _racine / "faux-kpi"
+        self._faux_uv.write_text(FAUX_UV)
+        self._faux_kpi.write_text(FAUX_KPI)
         self._git(["init", "--bare", str(self._remote)])
         self._git(["clone", str(self._remote), str(self._clone)])
         self._branche = self._git(
@@ -49,7 +90,6 @@ class TestLanceurCommand(unittest.TestCase):
         self._git(["add", "."], cwd=self._clone)
         self._git(["commit", "-m", "initial"], cwd=self._clone)
         self._git(["push", "-u", "origin", self._branche], cwd=self._clone)
-        self._installer_faux_binaires()
 
     def tearDown(self) -> None:
         """Supprime le dossier temporaire."""
@@ -74,14 +114,55 @@ class TestLanceurCommand(unittest.TestCase):
             check=True,
         )
 
-    def _installer_faux_binaires(self) -> None:
-        """Crée .venv/bin/pip et .venv/bin/kpi factices et journalisants."""
-        _bin = self._clone / ".venv" / "bin"
-        _bin.mkdir(parents=True)
-        for _nom, _contenu in (("pip", FAUX_PIP), ("kpi", FAUX_KPI)):
-            _fichier = _bin / _nom
-            _fichier.write_text(_contenu)
-            _fichier.chmod(0o755)
+    def _lancer(
+        self,
+        env_supp: dict[str, str] | None = None,
+        avec_uv: bool = True,
+        avec_curl: bool = True,
+        dossier: Path | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        """Exécute KPI.command dans le clone, comme un double-clic Finder.
+
+        :param env_supp: variables d'environnement additionnelles.
+        :param avec_uv: place le faux uv sur le PATH du script.
+        :param avec_curl: place le faux curl sur le PATH du script.
+        :param dossier: dossier de lancement (défaut : le clone).
+        :returns: le résultat du subprocess.
+        """
+        # PATH contrôlé : seuls les faux binaires et les outils système
+        # sont accessibles — le vrai uv n'est jamais détecté.
+        if avec_uv:
+            self._ecrire_executable(self._bin / "uv", FAUX_UV)
+        elif (self._bin / "uv").exists():
+            (self._bin / "uv").unlink()
+        if avec_curl:
+            self._ecrire_executable(self._bin / "curl", FAUX_CURL)
+        elif (self._bin / "curl").exists():
+            (self._bin / "curl").unlink()
+        _env = dict(os.environ)
+        _env.pop("KPI_SANS_MISE_A_JOUR", None)
+        _env.pop("_KPI_MAJ_REEXEC", None)
+        _env["KPI_TEST_LOG"] = str(self._chemin_log)
+        _env["KPI_TEST_FAUX_UV"] = str(self._faux_uv)
+        _env["KPI_TEST_FAUX_KPI"] = str(self._faux_kpi)
+        _env["HOME"] = str(self._maison)
+        _env["PATH"] = f"{self._bin}:/usr/bin:/bin"
+        if env_supp:
+            _env.update(env_supp)
+        return subprocess.run(
+            ["bash", "KPI.command"],
+            cwd=dossier or self._clone,
+            env=_env,
+            input="\n",  # simule la touche Entrée du read final
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+    def _ecrire_executable(self, _chemin: Path, _contenu: str) -> None:
+        """Écrit un script exécutable au chemin donné."""
+        _chemin.write_text(_contenu)
+        _chemin.chmod(0o755)
 
     def _avancer_remote(self) -> str:
         """Pousse un nouveau commit sur le remote depuis un second clone.
@@ -95,26 +176,6 @@ class TestLanceurCommand(unittest.TestCase):
         self._git(["commit", "-m", "commit distant"], cwd=_autre)
         self._git(["push", "origin", self._branche], cwd=_autre)
         return "commit distant"
-
-    def _lancer(
-        self, env_supp: dict[str, str] | None = None
-    ) -> subprocess.CompletedProcess[str]:
-        """Exécute KPI.command dans le clone, comme un double-clic Finder."""
-        _env = dict(os.environ)
-        _env.pop("KPI_SANS_MISE_A_JOUR", None)
-        _env.pop("_KPI_MAJ_REEXEC", None)
-        _env["KPI_TEST_LOG"] = str(self._chemin_log)
-        if env_supp:
-            _env.update(env_supp)
-        return subprocess.run(
-            ["bash", "KPI.command"],
-            cwd=self._clone,
-            env=_env,
-            input="\n",  # simule la touche Entrée du read final
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
 
     def _log(self) -> list[str]:
         """Retourne les lignes du journal des faux binaires."""
@@ -132,10 +193,96 @@ class TestLanceurCommand(unittest.TestCase):
             ["log", "-1", "--format=%s"], cwd=self._clone
         ).stdout.strip()
 
-    def _hash_pyproject(self) -> str:
-        """SHA-256 hexadécimal de pyproject.toml (identique au stamp)."""
-        _contenu = (self._clone / "pyproject.toml").read_bytes()
-        return hashlib.sha256(_contenu).hexdigest()
+    def test_premier_lancement_cree_lenvironnement(self) -> None:
+        """Sans .venv, uv sync est exécuté et l'application démarre."""
+        _resultat = self._lancer()
+        self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
+        # Le faux uv sync a bien recréé .venv/bin/kpi fonctionnel
+        self.assertTrue(
+            (self._clone / ".venv" / "bin" / "kpi").exists()
+        )
+        self.assertTrue(
+            any(_l.startswith("uv sync") for _l in self._log())
+        )
+        self.assertEqual(self._nb_kpi(), 1)
+
+    def test_lancements_repetes_un_seul_kpi(self) -> None:
+        """Lancements successifs : uv sync rejoué, un seul kpi à la fois."""
+        self._lancer()
+        self._chemin_log.unlink()
+        _resultat = self._lancer()
+        self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
+        self.assertNotIn("Mise à jour du code", _resultat.stdout)
+        self.assertTrue(any(_l.startswith("uv sync") for _l in self._log()))
+        self.assertEqual(self._nb_kpi(), 1)
+
+    def test_uv_absent_installation_automatique(self) -> None:
+        """uv absent : curl installe uv, sync puis lancement."""
+        _resultat = self._lancer(avec_uv=False)
+        self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
+        self.assertIn("installation automatique", _resultat.stdout)
+        self.assertTrue(any(_l.startswith("curl") for _l in self._log()))
+        # uv a bien été localisé dans $HOME/.local/bin après installation
+        self.assertTrue((self._maison / ".local" / "bin" / "uv").exists())
+        self.assertTrue(any(_l.startswith("uv sync") for _l in self._log()))
+        self.assertEqual(self._nb_kpi(), 1)
+
+    def test_uv_absent_installation_impossible(self) -> None:
+        """uv absent et curl en échec : message manuel, aucun lancement."""
+        _env = {"KPI_TEST_CURL_ECHEC": "1"}
+        _resultat = self._lancer(env_supp=_env, avec_uv=False)
+        self.assertEqual(_resultat.returncode, 1, _resultat.stderr)
+        self.assertIn("Installation de uv impossible", _resultat.stdout)
+        self.assertIn("relancement de KPI.command", _resultat.stdout)
+        self.assertEqual(self._nb_kpi(), 0)
+
+    def test_uv_installe_hors_du_path(self) -> None:
+        """uv dans ~/.local/bin, hors PATH : utilisé sans réinstallation."""
+        _bin_uv = self._maison / ".local" / "bin"
+        _bin_uv.mkdir(parents=True)
+        self._ecrire_executable(_bin_uv / "uv", FAUX_UV)
+        _resultat = self._lancer(avec_uv=False, avec_curl=False)
+        self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
+        self.assertNotIn("installation automatique", _resultat.stdout)
+        self.assertFalse(any(_l.startswith("curl") for _l in self._log()))
+        self.assertTrue(any(_l.startswith("uv sync") for _l in self._log()))
+        self.assertEqual(self._nb_kpi(), 1)
+
+    def test_sync_echoue_venv_existant(self) -> None:
+        """uv sync en échec : avertissement, lancement avec l'existant."""
+        self._lancer()  # premier lancement : le faux uv sync crée .venv
+        self._chemin_log.unlink()
+        _resultat = self._lancer(env_supp={"KPI_TEST_UV_ECHEC": "1"})
+        self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
+        self.assertIn(
+            "synchronisation de l'environnement impossible", _resultat.stdout
+        )
+        self.assertEqual(self._nb_kpi(), 1)
+
+    def test_sync_echoue_sans_venv(self) -> None:
+        """uv sync en échec sans .venv : message d'erreur, arrêt propre."""
+        _resultat = self._lancer(env_supp={"KPI_TEST_UV_ECHEC": "1"})
+        self.assertEqual(_resultat.returncode, 1, _resultat.stderr)
+        self.assertIn(
+            "l'environnement n'a pas pu être préparé", _resultat.stdout
+        )
+        self.assertEqual(self._nb_kpi(), 0)
+
+    def test_deplacement_du_dossier(self) -> None:
+        """Dossier déplacé : uv sync recrée l'environnement, kpi démarre."""
+        self._lancer()  # premier lancement depuis l'emplacement initial
+        _nouveau = self._clone.parent / "projet-deplace"
+        self._clone.rename(_nouveau)
+        # Simuler un venv cassé par le déplacement : .venv/bin/kpi invalide
+        (_nouveau / ".venv" / "bin" / "kpi").unlink()
+        self._chemin_log.unlink()
+        _resultat = self._lancer(dossier=_nouveau)
+        self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
+        self.assertTrue(any(_l.startswith("uv sync") for _l in self._log()))
+        self.assertEqual(self._nb_kpi(), 1)
+        # kpi a été lancé depuis le nouvel emplacement (journal : pwd)
+        _ligne_kpi = next(_l for _l in self._log() if _l.startswith("kpi"))
+        self.assertTrue(str(_nouveau) in _ligne_kpi)
 
     def test_pull_quand_en_retard(self) -> None:
         """Un commit en retard sur origin déclenche pull + ré-exécution."""
@@ -155,50 +302,16 @@ class TestLanceurCommand(unittest.TestCase):
         self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
         self.assertEqual(self._head(), _message)
 
-    def test_rien_quand_a_jour(self) -> None:
-        """Code et dépendances à jour : aucun pull, aucun pip, kpi lancé."""
-        self._lancer()  # premier lancement : écrit le stamp
-        self._chemin_log.unlink()
-        _resultat = self._lancer()
-        self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
-        self.assertNotIn("Mise à jour du code", _resultat.stdout)
-        self.assertNotIn("Mise à jour des dépendances", _resultat.stdout)
-        self.assertFalse(any(_l.startswith("pip") for _l in self._log()))
-        self.assertEqual(self._nb_kpi(), 1)
-
-    def test_pip_quand_pyproject_change(self) -> None:
-        """pyproject.toml modifié : pip install -e . relancé, stamp à jour."""
-        self._lancer()
-        _stamp = self._clone / ".venv" / "kpi-pyproject.sha256"
-        self.assertEqual(_stamp.read_text().strip(), self._hash_pyproject())
-        (self._clone / "pyproject.toml").write_text(
-            "[project]\nname = 'kpi'\nversion = '1'\n"
-        )
-        self._chemin_log.unlink()
-        _resultat = self._lancer()
-        self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
-        self.assertIn("Mise à jour des dépendances...", _resultat.stdout)
-        self.assertTrue(any("install -e ." in _l for _l in self._log()))
-        self.assertEqual(_stamp.read_text().strip(), self._hash_pyproject())
-        # Lancement suivant : plus de réinstallation
-        self._chemin_log.unlink()
-        self._lancer()
-        self.assertFalse(any(_l.startswith("pip") for _l in self._log()))
-
     def test_env_desactive_mise_a_jour(self) -> None:
-        """KPI_SANS_MISE_A_JOUR=1 : ni pull ni pip, mais kpi est lancé."""
-        self._lancer()  # écrit le stamp
+        """KPI_SANS_MISE_A_JOUR=1 : ni pull, mais uv sync et kpi lancés."""
         self._avancer_remote()
-        (self._clone / "pyproject.toml").write_text(
-            "[project]\nname = 'kpi'\nversion = '2'\n"
-        )
         _avant = self._head()
-        self._chemin_log.unlink()
         _resultat = self._lancer({"KPI_SANS_MISE_A_JOUR": "1"})
         self.assertEqual(_resultat.returncode, 0, _resultat.stderr)
         self.assertEqual(self._head(), _avant)
         self.assertNotIn("Mise à jour", _resultat.stdout)
-        self.assertFalse(any(_l.startswith("pip") for _l in self._log()))
+        # La synchronisation uv reste active (seul le code est figé)
+        self.assertTrue(any(_l.startswith("uv sync") for _l in self._log()))
         self.assertEqual(self._nb_kpi(), 1)
 
     def test_remote_injoignable(self) -> None:
@@ -230,15 +343,18 @@ class TestLanceurCommand(unittest.TestCase):
         self.addCleanup(_dossier.cleanup)
         _racine = Path(_dossier.name)
         shutil.copy(RACINE_PROJET / "KPI.command", _racine / "KPI.command")
-        (_racine / "pyproject.toml").write_text("[project]\nname = 'kpi'\n")
-        _bin = _racine / ".venv" / "bin"
-        _bin.mkdir(parents=True)
-        for _nom, _contenu in (("pip", FAUX_PIP), ("kpi", FAUX_KPI)):
-            _fichier = _bin / _nom
-            _fichier.write_text(_contenu)
-            _fichier.chmod(0o755)
+        (_racine / "pyproject.toml").write_text(
+            "[project]\nname = 'kpi'\n"
+        )
+        _bin = _racine / "bin"
+        _bin.mkdir()
+        self._ecrire_executable(_bin / "uv", FAUX_UV)
         _env = dict(os.environ)
         _env["KPI_TEST_LOG"] = str(self._chemin_log)
+        _env["KPI_TEST_FAUX_UV"] = str(self._faux_uv)
+        _env["KPI_TEST_FAUX_KPI"] = str(self._faux_kpi)
+        _env["HOME"] = str(self._maison)
+        _env["PATH"] = f"{_bin}:/usr/bin:/bin"
         _resultat = subprocess.run(
             ["bash", "KPI.command"],
             cwd=_racine,

@@ -1,27 +1,56 @@
 #!/bin/bash
 
 # KPI - Script de lancement pour macOS
-# Double-cliquez sur ce fichier depuis le Finder pour lancer l'application
-# L'environnement virtuel sera créé automatiquement s'il n'existe pas
-# Le code (git pull) et les dépendances (pip install) sont mis à jour
-# automatiquement si nécessaire — désactivable avec KPI_SANS_MISE_A_JOUR=1
+# Double-cliquez sur ce fichier depuis le Finder pour lancer l'application.
+# uv (https://docs.astral.sh/uv/) est requis : il est installé
+# automatiquement s'il est absent de la machine.
+# L'environnement virtuel (.venv) est créé, mis à jour ou réparé par
+# « uv sync », y compris après un déplacement ou un renommage du dossier.
+# Le code (git pull) est mis à jour automatiquement si nécessaire —
+# désactivable avec KPI_SANS_MISE_A_JOUR=1
 
 # Obtenir le dossier où se trouve ce script
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
-# Hash de pyproject.toml, utilisé pour détecter un changement de dépendances
-HASH=""
-if [ -f pyproject.toml ]; then
-    HASH=$(shasum -a 256 pyproject.toml 2>/dev/null | awk '{print $1}')
-    if [ -z "$HASH" ]; then
-        HASH=$(sha256sum pyproject.toml 2>/dev/null | awk '{print $1}')
+# --- Localiser uv : PATH, ~/.local/bin, ~/.cargo/bin ---
+uv_chemin() {
+    if command -v uv >/dev/null 2>&1; then
+        command -v uv
+    elif [ -x "$HOME/.local/bin/uv" ]; then
+        echo "$HOME/.local/bin/uv"
+    elif [ -x "$HOME/.cargo/bin/uv" ]; then
+        echo "$HOME/.cargo/bin/uv"
+    fi
+}
+
+UV="$(uv_chemin)"
+
+# --- Installation automatique d'uv s'il est absent ---
+if [ -z "$UV" ]; then
+    echo "uv est requis : installation automatique..."
+    if curl -LsSf https://astral.sh/uv/install.sh | sh; then
+        # L'installateur place uv dans ~/.local/bin (ou ~/.cargo/bin),
+        # absent du PATH de ce script : on l'augmente puis on re-cherche.
+        export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+        UV="$(uv_chemin)"
     fi
 fi
 
-# --- Mise à jour automatique (désactivable avec KPI_SANS_MISE_A_JOUR=1) ---
+if [ -z "$UV" ]; then
+    echo "Installation de uv impossible (connexion ?). Installez-le manuellement :"
+    echo "  curl -LsSf https://astral.sh/uv/install.sh | sh"
+    echo "Une fois la connexion rétablie, un simple relancement de KPI.command"
+    echo "réussira l'installation sans manipulation supplémentaire."
+    echo ""
+    echo "Appuyez sur Entrée pour fermer cette fenêtre..."
+    read
+    exit 1
+fi
+
+# --- Mise à jour automatique du code (désactivable avec KPI_SANS_MISE_A_JOUR=1) ---
 if [ -z "$KPI_SANS_MISE_A_JOUR" ]; then
 
-    # 1. Mettre à jour le code si le dépôt distant a bougé
+    # Mettre à jour le code si le dépôt distant a bougé
     if [ -d .git ]; then
         # lowSpeed* borne un éventuel transfert bloqué (~30 s, car macOS
         # n'a pas la commande timeout)
@@ -49,34 +78,27 @@ if [ -z "$KPI_SANS_MISE_A_JOUR" ]; then
             echo "Attention : remote origin injoignable, lancement avec le code actuel"
         fi
     fi
-
-    # 2. Mettre à jour les dépendances si pyproject.toml a changé
-    if [ -n "$HASH" ] && [ -x .venv/bin/pip ]; then
-        if [ ! -f .venv/kpi-pyproject.sha256 ] || [ "$(cat .venv/kpi-pyproject.sha256 2>/dev/null)" != "$HASH" ]; then
-            echo "Mise à jour des dépendances..."
-            if .venv/bin/pip install -e . --quiet; then
-                echo "$HASH" > .venv/kpi-pyproject.sha256
-            else
-                echo "Attention : installation des dépendances échouée, lancement avec l'environnement actuel"
-            fi
-        fi
-    fi
 fi
 
-# Créer l'environnement virtuel s'il n'existe pas
-if [ ! -d .venv ]; then
-    echo "Création de l'environnement virtuel..."
-    python3 -m venv .venv
-    .venv/bin/pip install --upgrade pip
-    .venv/bin/pip install -e .
-    # Stamp initial pour éviter une réinstallation au prochain lancement
-    if [ -n "$HASH" ]; then
-        echo "$HASH" > .venv/kpi-pyproject.sha256
-    fi
+# --- Environnement virtuel : création, mise à jour ou réparation ---
+# uv sync est inopérant quand tout est à jour ; il reconstruit .venv en
+# quelques secondes si le dossier du projet a été déplacé. Il s'exécute
+# toujours, même avec KPI_SANS_MISE_A_JOUR=1 : c'est le seul moyen
+# d'obtenir un environnement utilisable au premier lancement.
+if ! "$UV" sync; then
+    echo "Attention : synchronisation de l'environnement impossible (connexion ?)"
 fi
 
 # Lancer l'application KPI
-.venv/bin/kpi
+if [ -x .venv/bin/kpi ]; then
+    .venv/bin/kpi
+else
+    echo "Erreur : l'environnement n'a pas pu être préparé (.venv/bin/kpi absent)."
+    echo ""
+    echo "Appuyez sur Entrée pour fermer cette fenêtre..."
+    read
+    exit 1
+fi
 
 # Garder le terminal ouvert après la fermeture de l'application
 echo ""
