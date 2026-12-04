@@ -7,7 +7,11 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
-## 🔜 **À venir** *(Next Release)*
+## 🎉 **1.0.0** *(05 décembre 2026)*
+
+### 🎊 Première version majeure !
+
+Après de nombreuses versions d'affinage, **KPI** atteint la version **1.0.0** : l'application est désormais considérée comme stable et complète pour le suivi de votre activité au quotidien. Cette version consolide la saisie, les indicateurs, le lancement et la documentation.
 
 ### ✨ Nouveautés
 
@@ -304,8 +308,8 @@ En mode développement, vous verrez des versions comme :
 | 3 | Écran de saisie | ✅ Terminé | 0.0.1 |
 | 4 | Lanceur macOS + gestion des versions | ✅ Terminé | 0.0.2 |
 | 5 | Écrans de consultation + Export PDF | 🚧 Consultation livrée en 0.0.3, PDF à venir | 0.0.3 |
-| 6 | Connecteur Google Analytics 4 | ⏳ À venir | 0.1.0 |
-| 7 | Indicateurs reportés (visiteurs GA, conversions) | ⏳ À venir | 0.1.0 |
+| 6 | Connecteur Google Analytics 4 | ⏳ À venir | À définir |
+| 7 | Indicateurs reportés (visiteurs GA, conversions) | ⏳ À venir | À définir |
 
 ---
 
