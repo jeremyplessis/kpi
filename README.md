@@ -16,26 +16,29 @@ entrepreneurs individuels (en cours de développement : voir
 
 ## Mise en route
 
-Python 3.13 ou plus récent est requis.
+Le lancement se fait par le script `KPI.command` (double-clic), qui utilise
+[uv](https://docs.astral.sh/uv/) : uv est installé automatiquement s'il est
+absent de la machine, et l'environnement virtuel `.venv` est créé, mis à jour
+ou réparé à chaque lancement (le dossier du projet peut être déplacé sans
+casser le lancement).
 
 ```bash
-# 1. préparer l'environnement (une seule fois)
-python3 -m venv .venv
-.venv/bin/pip install -e .
+# 1. lancer l'application (uv et .venv sont préparés automatiquement)
+./KPI.command
 
 # 2. importer les données du classeur d'origine
 .venv/bin/python -m outils.import_initial chemin/vers/KPI.xlsx [chemin/base.sqlite3]
 
-# 3. lancer les tests automatisés
-.venv/bin/pip install -e ".[dev]"   # une seule fois : ajoute httpx, requis par les tests web
+# 3. lancer les tests automatisés (dépendances de dev : une seule fois)
+uv sync --extra dev
 .venv/bin/python -m unittest discover -s tests
-
-# 4. lancer l'application (le navigateur s'ouvre sur l'écran de saisie)
-.venv/bin/kpi
 ```
 
 Sous Linux, `source .venv/bin/activate` permet ensuite d'utiliser `python`
 directement au lieu de `.venv/bin/python`.
+
+Le code est mis à jour automatiquement au lancement (`git pull`) ; passer la
+variable `KPI_SANS_MISE_A_JOUR=1` pour lancer sans mise à jour du code.
 
 ## Documentation
 

@@ -10,6 +10,7 @@ Retour à l'[index général](../README.md).
 | [`analyse-classeur-excel.md`](analyse-classeur-excel.md) | 📊 Analyse du classeur `KPI.xlsx` d'origine : onglets, règles de calcul observées, valeurs témoins pour les tests |
 | [`architecture.md`](architecture.md) | 🏗️ Architecture de l'application : décisions actées, stack technique, modèle de données SQLite, indicateurs, feuille de route |
 | [`import-initial.md`](import-initial.md) | 📥 Guide de l'import initial du classeur vers SQLite et tests associés |
+| [`lancement-application.md`](lancement-application.md) | 🚀 Fonctionnement du lanceur `KPI.command` : uv, installation automatique, synchronisation de l'environnement, garde-fous |
 
 ## 🔗 Lectures croisées
 
