@@ -20,10 +20,24 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 - **Retrait des valeurs de listes protégé** : Une valeur de liste déroulante utilisée par au moins un événement ne peut plus être retirée 🛡️
   *Sur l'écran « Listes », le bouton « Retirer » est désactivé pour ces valeurs, avec une infobulle explicative. Si le retrait est tenté malgré tout, un bandeau rouge indique combien d'événements utilisent encore la valeur. Les valeurs non utilisées restent retirables normalement*
 
+### 🛠️ Améliorations
+
+- **Installation automatique de uv** : Le lanceur installe tout seul l'outil uv s'il manque sur votre Mac, sans aucune manipulation 🔧
+  *La première fois, `KPI.command` télécharge et installe uv (quelques secondes), puis prépare l'application. Si la connexion est coupée, un message vous indique qu'un simple relancement une fois en ligne suffira*
+- **Environnement préparé plus vite** : L'installation initiale de l'application est nettement plus rapide grâce à uv 🚀
+
+### 🐛 Corrections de bugs
+
+- **Déplacer le dossier ne casse plus le lancement** : Vous pouvez désormais déplacer ou renommer le dossier du projet, `KPI.command` continue de fonctionner 🍎
+  *Auparavant, le déplacement cassait le lancement (l'environnement interne pointait vers l'ancien emplacement) et il fallait reconstruire celui-ci à la main. Désormais, l'environnement est vérifié et réparé automatiquement à chaque lancement, en quelques secondes*
+
 ### 📚 Documentation
 
 - **Documentation réorganisée en deux volets** : Le dossier `documentation/` est désormais structuré en `technique/` (pour les personnes qui développent ou maintiennent l'application) et `utilisateur/` (pour vous, au quotidien), chacun avec son propre sommaire 📂
   *Chaque guide porte un nom explicite (`saisie-suivi.md`, `consultation-kpi.md`…), les documents sont illustrés de schémas et le guide de saisie a été simplifié : plus besoin de copier de script, un double-clic sur `KPI.command` suffit. Le guide de consultation détaille désormais les 6 indicateurs, avec ce que chacun mesure concrètement*
+
+- **Guide du lancement** : Nouvelle fiche technique « Lancement de l'application » expliquant le rôle de `KPI.command`, l'installation automatique de uv et les garde-fous (fonctionnement hors ligne, dossier déplacé) 📖
+  *Le README décrit également la nouvelle mise en route simplifiée*
 
 ---
 
