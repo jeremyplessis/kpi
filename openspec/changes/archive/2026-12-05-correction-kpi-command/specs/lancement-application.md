@@ -19,6 +19,11 @@ synchronisation.
 - **WHEN** `KPI.command` est lancé et `.venv` n'existe pas
 - **THEN** `uv sync` est exécuté, l'environnement est créé, l'application démarre
 
+#### Scenario: Lancement avec tout à jour
+
+- **WHEN** le code est à jour et l'environnement est synchronisé
+- **THEN** aucun `git pull` n'a lieu, l'application est lancée une seule fois
+
 ### Requirement: uv est installé automatiquement s'il est absent
 
 Si uv n'est pas présent sur la machine (PATH, `~/.local/bin`, `~/.cargo/bin`),
@@ -47,11 +52,6 @@ automatiquement.
 
 - **WHEN** uv est présent dans `~/.local/bin` mais pas sur le PATH du script
 - **THEN** le script l'utilise sans relancer l'installation
-
-#### Scenario: Lancement avec tout à jour
-
-- **WHEN** le code est à jour et l'environnement est synchronisé
-- **THEN** aucun `git pull` n'a lieu, l'application est lancée une seule fois
 
 ### Requirement: Le lanceur survit au déplacement du dossier
 

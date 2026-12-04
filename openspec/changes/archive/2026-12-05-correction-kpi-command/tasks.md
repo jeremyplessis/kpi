@@ -49,6 +49,6 @@
 - [x] 4.2 `.venv/bin/python -m unittest discover -s tests` — tous les tests
   passent, y compris `test_lanceur.py` complet
 - [x] 4.3 `.venv/bin/pycodestyle src/ tests/` — PEP 8 respecté
-- [ ] 4.4 Test manuel réel : déplacer une copie du dossier du projet et
+- [x] 4.4 Test manuel réel : déplacer une copie du dossier du projet et
   lancer `KPI.command` depuis le nouvel emplacement — verify: l'application
   démarre sans reconstruction manuelle
