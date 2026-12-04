@@ -125,6 +125,9 @@ Schéma relationnel complet (défini dans `src/kpi/bdd/connexion.py`, variable `
 ```mermaid
 erDiagram
     personne ||--o{ suivi_activite : "subit"
+    personne ||--o{ dossier : "ouvre"
+    prestation ||--o{ dossier : "concerne"
+    dossier ||--o{ suivi_activite : "regroupe"
     statut_contact ||--o{ suivi_activite : "a pour statut"
     canal ||--o{ suivi_activite : "canal entrant"
     canal ||--o{ suivi_activite : "canal de réponse"
@@ -133,6 +136,21 @@ erDiagram
     detail_prestation ||--o{ suivi_activite : "détaille"
     action ||--o{ suivi_activite : "action public"
     action ||--o{ suivi_activite : "action photographe"
+    personne {
+        int id PK
+        text nom
+        text telephone
+        text email
+        text date_passage_client
+        int actif
+    }
+    dossier {
+        int id PK
+        int personne_id FK
+        int prestation_id FK
+        text date_ouverture
+        text libelle
+    }
     suivi_activite {
         int id PK
         text date
@@ -146,6 +164,7 @@ erDiagram
         int detail_prestation_id FK
         int action_photographe_id FK
         int canal2_id FK
+        int dossier_id FK
         text commentaire
     }
     ga_visiteurs {
@@ -186,7 +205,7 @@ colonne `actif` pour désactiver une valeur sans perdre l'historique.
 | `prestation` | Mariage, Séances, Carte cadeau, Identité, Fêtes, EVJF, autre |
 | `detail_prestation` | Famille, Grossesse, Nouveau-né, Portrait, EVJF, Couple, Baptême, Duo, Mariage, autre |
 | `action` | Liste unique des actions (Demande, Paiement, RDV, Relance, Refus, Réservation, Réponse, Devis, Confirmation…), utilisée à la fois pour l'action du public et celle du photographe |
-| `personne` | Personnes créées automatiquement à la saisie (nom, téléphone éventuel, note) |
+| `personne` | Personnes créées automatiquement à la saisie (nom, téléphone et email facultatifs, date de passage client datée automatiquement — D2) |
 
 ### Table principale
 
@@ -206,11 +225,51 @@ colonne `actif` pour désactiver une valeur sans perdre l'historique.
 | detail_prestation_id | FK | |
 | action_photographe_id | FK | |
 | canal2_id | FK vers canal | |
+| dossier_id | FK vers dossier, nullable | dossier regroupant la demande (D2) |
 | commentaire | TEXT | |
 
 `Année` et `Mois` ne sont pas stockés : déduits de `date` par des vues ou lors des
 calculs. Le suivi d'une entreprise est stocké tel quel ; l'ajout d'une colonne
 `entreprise_id` plus tard est envisageable si l'outil doit suivre plusieurs activités.
+
+### 📂 Dossiers : contacts et parcours (D2)
+
+Un **dossier** représente une demande et les événements qui en découlent. Il
+est porté par la table `dossier` (`personne_id`, `prestation_id` nullable,
+`date_ouverture`, `libelle` nullable) et référencé par
+`suivi_activite.dossier_id`. Les règles vivent dans
+`SuiviRepository._resoudre_dossier()` :
+
+```mermaid
+flowchart TD
+    E["Événement enregistré"] --> D{"dossier précisé<br/>dans le formulaire ?"}
+    D -- oui --> A["rattaché à ce dossier"]
+    D -- non --> B{"action ∈ Demande,<br/>Réservation ?"}
+    B -- oui --> C["nouveau dossier créé<br/>(date = événement, prestation reprise)"]
+    B -- non --> F{"dossier ouvert<br/>pour la personne ?"}
+    F -- oui --> G["rattaché au dossier ouvert<br/>le plus récent"]
+    F -- non --> H["dossier_id = NULL"]
+```
+
+Un dossier est **ouvert** tant qu'aucun de ses événements n'a
+`action_public = « Refus »` ni `action_photographe = « Confirmation »`
+(clôture) — voir `DossierRepository.ouvert_pour()`.
+
+À la saisie :
+
+- les champs **Téléphone** et **Email** du formulaire ne sont enregistrés que
+  si la personne est nouvelle (jamais écrasés ensuite) ; un téléphone déjà
+  porté par une autre personne est refusé (`TelephoneUtiliseeError`, index
+  unique partiel `idx_personne_telephone`) ;
+- la liste **Dossier** propose les dossiers de la personne, le dossier ouvert
+  présélectionné ; « — Automatique — » laisse jouer les règles ci-dessus ;
+- le premier événement au statut « client » date
+  `personne.date_passage_client` (jamais écrasé).
+
+Les colonnes D2 sont ajoutées par migration idempotente dans
+`_migrer_schema()` (pattern `PRAGMA table_info` déjà utilisé pour
+`ordre_saisie`) : les bases existantes gardent `dossier_id` NULL partout et
+aucun événement n'est modifié.
 
 ### 📥 Tables Google Analytics
 

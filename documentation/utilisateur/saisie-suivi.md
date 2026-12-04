@@ -53,8 +53,8 @@ Il est organisé en trois groupes :
 
 | Groupe | Champs |
 |---|---|
-| Qui et quand | date (pré-remplie avec le jour même), personne, statut |
-| La demande | prestation, détail, action du contact, canal, provenance |
+| Qui et quand | date (pré-remplie avec le jour même), personne, téléphone, email, statut |
+| La demande | prestation, détail, dossier, action du contact, canal, provenance |
 | La réponse de la photographe | action, canal de réponse, commentaire |
 
 Points importants :
@@ -62,12 +62,28 @@ Points importants :
 - **Personne** : le champ propose les noms déjà connus pendant la frappe ; un nom
   absent de la liste est créé automatiquement, aucune manipulation séparée n'est
   nécessaire ;
+- **Téléphone et email** : ces deux champs ne sont enregistrés que si la personne
+  est **nouvelle**. Pour une personne déjà connue, ils sont sans effet (ses
+  coordonnées ne sont jamais écrasées par la saisie). Un téléphone déjà porté par
+  un autre contact est refusé avec un message ;
+- **Dossier** : un dossier représente une demande suivie de bout en bout. Sur
+  « — Automatique — » (valeur par défaut), tout se fait tout seul :
+  - une action **Demande** ou **Réservation** ouvre un nouveau dossier ;
+  - n'importe quel autre événement rejoint le dossier en cours du contact ;
+  - le dossier se clôture tout seul dès qu'un événement porte un **Refus** du
+    contact ou une **Confirmation** de la photographe : la demande suivante
+    ouvrira alors un nouveau dossier.
+  La liste propose aussi de choisir explicitement un dossier existant du contact
+  (le dossier en cours est présélectionné quand le nom est pré-rempli) ;
 - **Listes déroulantes** : elles sont modifiables à tout moment via le lien
   « Listes » dans la barre de navigation (voir ci-dessous) ;
 - **Enregistrement** : après un enregistrement, le formulaire se réinitialise mais
   **garde le nom de la personne** : pour saisir plusieurs événements concernant le
   même contact, on enchaîne sans retaper le nom. Un lien « nouvelle personne »
   réinitialise ce nom ;
+- **Statut « client »** : la première fois qu'un événement d'un contact porte le
+  statut « client », la date est mémorisée une bonne fois pour toutes (elle
+  n'est jamais modifiée ensuite) ;
 - **Validation** : si un champ obligatoire manque ou si la date est incorrecte,
   l'enregistrement est refusé avec un message explicatif et **la saisie est
   intégralement conservée** : rien n'est perdu, on corrige et on enregistre à

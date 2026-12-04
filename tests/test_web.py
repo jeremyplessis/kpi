@@ -19,7 +19,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from fastapi.testclient import TestClient  # noqa: E402 - chemin ajusté pour les tests
 
 from kpi.bdd.connexion import BaseDonnees  # noqa: E402 - chemin ajusté pour les tests
-from kpi.bdd.modeles import ReferentielRepository, SuiviRepository  # noqa: E402 - chemin ajusté pour les tests
+from kpi.bdd.modeles import (  # noqa: E402 - chemin ajusté pour les tests
+    DossierRepository,
+    PersonneRepository,
+    ReferentielRepository,
+    SuiviRepository,
+)
 from kpi.suivi import EvenementSuivi  # noqa: E402 - chemin ajusté pour les tests
 from kpi.web.routes import (  # noqa: E402 - chemin ajusté pour les tests
     ApplicationWeb,
@@ -31,7 +36,17 @@ REFERENTIELS_TEST = {
     "statut_contact": ["prospect", "client"],
     "prestation": ["Mariage", "Séances"],
     "detail_prestation": ["Famille", "Portrait"],
-    "action": ["Demande", "Paiement", "Réponse", "RDV"],
+    "action": [
+        "Demande",
+        "Paiement",
+        "Réponse",
+        "RDV",
+        "Réservation",
+        "Relance",
+        "Refus",
+        "Devis",
+        "Confirmation",
+    ],
     "canal": ["mail", "téléphone", "instagram"],
     "provenance": ["Google", "Instagram"],
 }
@@ -1877,6 +1892,241 @@ class TestLienChangelog(unittest.TestCase):
         """Pas de page interne /changelog : le lien est externe."""
         _reponse = self._client.get("/changelog")
         self.assertEqual(_reponse.status_code, 404)
+
+
+class TestContactsDossiersWeb(unittest.TestCase):
+    """Tests web des coordonnées et des dossiers (D2)."""
+
+    def setUp(self) -> None:
+        """Prépare une base temporaire et le client de test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire (le client est déjà refermé)."""
+        self._dossier.cleanup()
+
+    def _lire_personne(self, _nom: str):
+        """Retourne la personne lue avec une connexion indépendante."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _personnes = PersonneRepository(_base)
+            _pid = _personnes.trouver_par_nom(_nom)
+            return _personnes.obtenir(_pid) if _pid else None
+        finally:
+            _base.fermer()
+
+    def test_formulaire_contient_coordonnees_et_dossier(self) -> None:
+        """Le formulaire propose téléphone, email et dossier (automatique)."""
+        _reponse = self._client.get("/?afficher_formulaire=1")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('id="telephone"', _reponse.text)
+        self.assertIn('id="email"', _reponse.text)
+        self.assertIn('id="dossier"', _reponse.text)
+        self.assertIn("— Automatique —", _reponse.text)
+        self.assertIn(
+            "Enregistré uniquement si la personne est nouvelle", _reponse.text
+        )
+
+    def test_personne_nouvelle_avec_coordonnees(self) -> None:
+        """Une personne nouvelle enregistre le téléphone et l'email saisis."""
+        self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-06-28",
+                "personne": "Alice Martin",
+                "telephone": "06 12 34 56 78",
+                "email": "alice@exemple.fr",
+            },
+        )
+        _personne = self._lire_personne("Alice Martin")
+        assert _personne is not None
+        self.assertEqual(_personne.telephone, "06 12 34 56 78")
+        self.assertEqual(_personne.email, "alice@exemple.fr")
+
+    def test_personne_existante_coordonnees_ignorees(self) -> None:
+        """Une personne existante garde ses coordonnées d'origine."""
+        self._client.post(
+            "/evenements",
+            data={"date": "2026-06-28", "personne": "Alice Martin"},
+        )
+        self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-07-01",
+                "personne": "Alice Martin",
+                "telephone": "06 12 34 56 78",
+            },
+        )
+        _personne = self._lire_personne("Alice Martin")
+        assert _personne is not None
+        self.assertIsNone(_personne.telephone)
+
+    def test_telephone_doublon_refuse(self) -> None:
+        """Le téléphone d'une autre personne bloque l'enregistrement."""
+        self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-06-28",
+                "personne": "Alice Martin",
+                "telephone": "06 12 34 56 78",
+            },
+        )
+        _reponse = self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-06-29",
+                "personne": "Bob Dupont",
+                "telephone": "06 12 34 56 78",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        # Le message est échappé pour l'affichage HTML (&#39; pour ').
+        self.assertIn(
+            "est déjà celui d&#39;une autre personne", _reponse.text
+        )
+        # Rien n'a été enregistré : ni événement, ni personne.
+        self.assertIsNone(self._lire_personne("Bob Dupont"))
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            self.assertEqual(SuiviRepository(_base).compter(), 1)
+        finally:
+            _base.fermer()
+
+    def test_dossier_ouvert_preselectionne(self) -> None:
+        """Après une demande, le dossier ouvert est présélectionné."""
+        self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-06-28",
+                "personne": "Alice Martin",
+                "action_public": "Demande",
+                "prestation": "Mariage",
+            },
+        )
+        _reponse = self._client.get(
+            "/?personne=Alice+Martin&afficher_formulaire=1"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Le dossier créé apparaît sélectionné dans la liste déroulante.
+        _m = re.search(
+            r'<select id="dossier"[^>]*>.*?<option value="(\d+)" selected>',
+            _reponse.text, re.DOTALL,
+        )
+        self.assertIsNotNone(_m, "Le dossier ouvert doit être présélectionné")
+        self.assertIn("Mariage (2026-06-28)", _reponse.text)
+
+    def test_sans_personne_aucun_dossier_propose(self) -> None:
+        """Sans personne préremplie, seul le choix automatique est offert."""
+        _reponse = self._client.get("/?afficher_formulaire=1")
+        _m = re.search(
+            r'<select id="dossier"[^>]*>(.*?)</select>',
+            _reponse.text, re.DOTALL,
+        )
+        assert _m is not None
+        self.assertIn("— Automatique —", _m.group(1))
+        self.assertNotIn("Mariage", _m.group(1))
+
+    def test_rattachement_automatique_suite_dossier(self) -> None:
+        """Le dossier du formulaire soumis relie les événements (D2)."""
+        _reponse = self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-06-28",
+                "personne": "Alice Martin",
+                "action_public": "Demande",
+                "prestation": "Mariage",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Le formulaire réaffiché préselectionne le dossier : l'événement
+        # suivant (un devis) est rattaché à ce dossier.
+        _reponse = self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-07-02",
+                "personne": "Alice Martin",
+                "action_photographe": "Devis",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenements = SuiviRepository(_base).lister()
+        finally:
+            _base.fermer()
+        self.assertEqual(len(_evenements), 2)
+        assert _evenements[0].dossier_id is not None
+        self.assertEqual(_evenements[1].dossier_id, _evenements[0].dossier_id)
+
+    def test_modification_affiche_et_conserve_le_dossier(self) -> None:
+        """La modification présélectionne et conserve le dossier."""
+        self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-06-28",
+                "personne": "Alice Martin",
+                "action_public": "Demande",
+                "prestation": "Mariage",
+            },
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _identifiant = SuiviRepository(_base).lister()[0].id
+            _dossier_id = SuiviRepository(_base).lister()[0].dossier_id
+        finally:
+            _base.fermer()
+        assert _dossier_id is not None
+
+        _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(
+            f'<option value="{_dossier_id}" selected>', _reponse.text
+        )
+
+        # La correction sans changement de dossier le conserve.
+        self._client.post(
+            f"/evenements/{_identifiant}/modifier",
+            data={
+                "date": "2026-06-29",
+                "personne": "Alice Martin",
+                "action_public": "Demande",
+                "prestation": "Mariage",
+                "dossier": str(_dossier_id),
+            },
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenement = SuiviRepository(_base).obtenir(_identifiant)
+        finally:
+            _base.fermer()
+        assert _evenement is not None
+        self.assertEqual(_evenement.dossier_id, _dossier_id)
+
+    def test_passage_client_date_par_evenement(self) -> None:
+        """Le premier événement « client » date le passage client."""
+        self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-06-28",
+                "personne": "Alice Martin",
+                "statut_contact": "client",
+            },
+        )
+        _personne = self._lire_personne("Alice Martin")
+        assert _personne is not None
+        self.assertEqual(_personne.date_passage_client, "2026-06-28")
 
 
 if __name__ == "__main__":

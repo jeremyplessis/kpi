@@ -50,8 +50,20 @@ CREATE TABLE IF NOT EXISTS action (
 CREATE TABLE IF NOT EXISTS personne (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nom TEXT NOT NULL,
+    telephone TEXT,
+    email TEXT,
+    date_passage_client TEXT,
     actif INTEGER NOT NULL DEFAULT 1
 );
+
+CREATE TABLE IF NOT EXISTS dossier (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    personne_id INTEGER NOT NULL REFERENCES personne(id),
+    prestation_id INTEGER REFERENCES prestation(id),
+    date_ouverture TEXT NOT NULL,
+    libelle TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_dossier_personne ON dossier(personne_id);
 
 CREATE TABLE IF NOT EXISTS suivi_activite (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -66,6 +78,7 @@ CREATE TABLE IF NOT EXISTS suivi_activite (
     detail_prestation_id INTEGER REFERENCES detail_prestation(id),
     action_photographe_id INTEGER REFERENCES action(id),
     canal2_id INTEGER REFERENCES canal(id),
+    dossier_id INTEGER REFERENCES dossier(id),
     commentaire TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_suivi_date ON suivi_activite(date);
@@ -135,6 +148,9 @@ class BaseDonnees:
 
         Ajoute la colonne ``ordre_saisie`` si elle manque, puis la renseigne
         par ordre croissant de ``id`` (qui reflète l'ordre d'insertion).
+        Ajoute ensuite les colonnes de la demande D2 (coordonnées des
+        personnes, passage client, dossiers) si elles manquent, ainsi que
+        les index associés (la colonne doit exister avant l'index).
         """
         _colonnes = {
             _ligne["name"]
@@ -162,7 +178,45 @@ class BaseDonnees:
             "CREATE INDEX IF NOT EXISTS idx_suivi_ordre "
             "ON suivi_activite(ordre_saisie)"
         )
+        # --- D2 : contacts et dossiers (colonnes puis index) ---
+        self._ajouter_colonne_si_absente("personne", "telephone", "TEXT")
+        self._ajouter_colonne_si_absente("personne", "email", "TEXT")
+        self._ajouter_colonne_si_absente(
+            "personne", "date_passage_client", "TEXT"
+        )
+        self._ajouter_colonne_si_absente(
+            "suivi_activite", "dossier_id", "INTEGER REFERENCES dossier(id)"
+        )
+        self.connexion.execute(
+            "CREATE INDEX IF NOT EXISTS idx_suivi_dossier "
+            "ON suivi_activite(dossier_id)"
+        )
+        self.connexion.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_personne_telephone "
+            "ON personne(telephone) "
+            "WHERE telephone IS NOT NULL AND telephone != ''"
+        )
         self.connexion.commit()
+
+    def _ajouter_colonne_si_absente(
+        self, _table: str, _colonne: str, _definition: str
+    ) -> None:
+        """Ajoute une colonne à une table si elle n'existe pas encore.
+
+        :param _table: nom de la table (littéral interne, jamais saisi).
+        :param _colonne: nom de la colonne à ajouter.
+        :param _definition: type et contraintes de la colonne.
+        """
+        _colonnes = {
+            _ligne["name"]
+            for _ligne in self.connexion.execute(
+                f"PRAGMA table_info({_table})"
+            ).fetchall()
+        }
+        if _colonne not in _colonnes:
+            self.connexion.execute(
+                f"ALTER TABLE {_table} ADD COLUMN {_colonne} {_definition}"
+            )
 
     def valider(self) -> None:
         """Valide durablement les modifications en cours (COMMIT).

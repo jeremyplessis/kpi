@@ -95,6 +95,21 @@
           <p class="message-erreur">{{ erreurs.personne }}</p>
           {% endif %}
         </div>
+        <div class="{% if erreurs is defined and erreurs.get('telephone') %}champ-erreur{% endif %}">
+          <label for="telephone">Téléphone</label>
+          <input type="tel" id="telephone" name="telephone"
+                 value="{{ valeurs.telephone }}" autocomplete="off">
+          <p class="aide">Enregistré uniquement si la personne est nouvelle.</p>
+          {% if erreurs is defined and erreurs.get('telephone') %}
+          <p class="message-erreur">{{ erreurs.telephone }}</p>
+          {% endif %}
+        </div>
+        <div>
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email"
+                 value="{{ valeurs.email }}" autocomplete="off">
+          <p class="aide">Enregistré uniquement si la personne est nouvelle.</p>
+        </div>
         {{ champ_select('statut_contact', 'Statut', referentiels.statut_contact, valeurs.statut_contact) }}
       </div>
     </fieldset>
@@ -104,6 +119,23 @@
       <div class="grille">
         {{ champ_select('prestation', 'Prestation', referentiels.prestation, valeurs.prestation) }}
         {{ champ_select('detail_prestation', 'Détail', referentiels.detail_prestation, valeurs.detail_prestation) }}
+        <div>
+          <label for="dossier">Dossier</label>
+          <select id="dossier" name="dossier">
+            <option value="">— Automatique —</option>
+            {% for _dossier in (dossiers if dossiers is defined else []) %}
+            <option value="{{ _dossier.id }}"{% if valeurs.dossier|int == _dossier.id %} selected{% endif %}>
+              {{ _dossier.libelle_affichage() }}
+            </option>
+            {% endfor %}
+            {% set _ids_dossiers = (dossiers if dossiers is defined else []) | map(attribute='id') | list %}
+            {% if valeurs.dossier and valeurs.dossier|int not in _ids_dossiers %}
+            <option value="{{ valeurs.dossier }}" selected>Dossier #{{ valeurs.dossier }}</option>
+            {% endif %}
+          </select>
+          <p class="aide">Sur « Automatique », une demande ouvre un dossier ; les autres événements
+            complètent le dossier en cours.</p>
+        </div>
         {{ champ_select('action_public', 'Action du contact', referentiels.action, valeurs.action_public) }}
         {{ champ_select('canal', 'Canal du contact', referentiels.canal, valeurs.canal) }}
         {{ champ_select('provenance', 'Provenance', referentiels.provenance, valeurs.provenance) }}

@@ -23,9 +23,11 @@ from fastapi.templating import Jinja2Templates
 from kpi import __version__
 from kpi.bdd.connexion import BaseDonnees
 from kpi.bdd.modeles import (
+    DossierRepository,
     PersonneRepository,
     ReferentielRepository,
     SuiviRepository,
+    TelephoneUtiliseError,
 )
 from kpi.kpi.indicateurs import (
     REGISTRE_INDICATEURS,
@@ -47,6 +49,9 @@ TABLES_FORMULAIRE = (
 CHAMPS_FORMULAIRE = (
     "date",
     "personne",
+    "telephone",
+    "email",
+    "dossier",
     "statut_contact",
     "action_public",
     "canal",
@@ -219,6 +224,9 @@ class ApplicationWeb:
             _valeurs = {
                 "date": date.today().isoformat(),
                 "personne": _personne,
+                "telephone": "",
+                "email": "",
+                "dossier": "",
                 "statut_contact": "",
                 "action_public": "",
                 "canal": "",
@@ -245,6 +253,16 @@ class ApplicationWeb:
                             "detail_prestation": _dernier.detail_prestation or "",
                             "canal2": _dernier.canal2 or "",
                         })
+                    # Dossiers de la personne (D2) : la liste propose le
+                    # dossier ouvert en priorité, le rattachement reste
+                    # automatique si aucun n'est choisi.
+                    _depot_dossiers = DossierRepository(_base)
+                    _contexte["dossiers"] = (
+                        _depot_dossiers.lister_par_personne(_pid)
+                    )
+                    _ouvert = _depot_dossiers.ouvert_pour(_pid)
+                    if _ouvert is not None:
+                        _valeurs["dossier"] = str(_ouvert.id)
             _contexte["valeurs"] = _valeurs
             _contexte["message_enregistrement"] = _enregistre
         finally:
@@ -264,6 +282,7 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
+            _erreurs.update(self._verifier_coordonnees(_base, _valeurs))
         finally:
             _base.fermer()
         if _erreurs:
@@ -287,10 +306,23 @@ class ApplicationWeb:
                         f"Personne existante réutilisée : « {_ligne['nom']} »."
                     )
                     _evenement.personne = _ligne["nom"]
+            else:
+                # Personne nouvelle : ses coordonnées sont enregistrées
+                # à la création (D2), puis réutilisées telles quelles.
+                _personnes.obtenir_ou_creer(
+                    _evenement.personne,
+                    _optionnel(_valeurs["telephone"]),
+                    _optionnel(_valeurs["email"]),
+                )
             SuiviRepository(_base).ajouter(_evenement)
             # L'événement est durablement enregistré avant la redirection :
             # un simple rafraîchissement de la page ne peut pas le dupliquer.
             _base.valider()
+        except TelephoneUtiliseError as _erreur:
+            _base.annuler()
+            return self._reafficher_formulaire(
+                _requete, _valeurs, {"telephone": str(_erreur)}
+            )
         except Exception:
             _base.annuler()
             raise
@@ -310,7 +342,20 @@ class ApplicationWeb:
             if _evenement is None:
                 raise HTTPException(status_code=404, detail="Événement inconnu")
             _contexte = self._contexte_page(_requete)
-            _contexte["valeurs"] = self._valeurs_depuis_evenement(_evenement)
+            _valeurs = self._valeurs_depuis_evenement(_evenement)
+            # Dossiers et coordonnées de la personne (D2) : le dossier de
+            # l'événement est présélectionné et reste modifiable.
+            _personnes = PersonneRepository(_base)
+            _pid = _personnes.trouver_par_nom(_evenement.personne)
+            if _pid is not None:
+                _personne = _personnes.obtenir(_pid)
+                if _personne is not None:
+                    _valeurs["telephone"] = _personne.telephone or ""
+                    _valeurs["email"] = _personne.email or ""
+                _contexte["dossiers"] = DossierRepository(
+                    _base
+                ).lister_par_personne(_pid)
+            _contexte["valeurs"] = _valeurs
             _contexte["identifiant"] = _identifiant
             # La modification exige toujours le formulaire visible.
             _contexte["afficher_formulaire"] = True
@@ -332,6 +377,7 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
+            _erreurs.update(self._verifier_coordonnees(_base, _valeurs))
         finally:
             _base.fermer()
         if _erreurs:
@@ -343,12 +389,29 @@ class ApplicationWeb:
         try:
             if SuiviRepository(_base).obtenir(_identifiant) is None:
                 raise HTTPException(status_code=404, detail="Événement inconnu")
+            # Personne nouvelle visée par la correction : ses coordonnées
+            # sont enregistrées à la création (D2).
+            _personnes = PersonneRepository(_base)
+            if _personnes.trouver_par_nom_normalise(
+                _valeurs["personne"].strip()
+            ) is None:
+                _personnes.obtenir_ou_creer(
+                    _valeurs["personne"].strip(),
+                    _optionnel(_valeurs["telephone"]),
+                    _optionnel(_valeurs["email"]),
+                )
             SuiviRepository(_base).mettre_a_jour(
                 _identifiant, self._construire_evenement(_valeurs)
             )
             _base.valider()
         except HTTPException:
             raise
+        except TelephoneUtiliseError as _erreur:
+            _base.annuler()
+            return self._reafficher_formulaire(
+                _requete, _valeurs, {"telephone": str(_erreur)},
+                _identifiant=_identifiant,
+            )
         except Exception:
             _base.annuler()
             raise
@@ -1181,11 +1244,38 @@ class ApplicationWeb:
                 )
         return _erreurs
 
+    def _verifier_coordonnees(
+        self, _base: BaseDonnees, _valeurs: dict
+    ) -> dict[str, str]:
+        """Vérifie que le téléphone saisi ne crée pas de doublon (D2).
+
+        Une personne existante garde ses coordonnées : le contrôle ne
+        porte que sur une personne qui serait créée par cette saisie.
+
+        :returns: dictionnaire champ -> message d'erreur (vide si OK).
+        """
+        _erreurs: dict[str, str] = {}
+        _telephone = _valeurs["telephone"].strip()
+        if not _telephone:
+            return _erreurs
+        _personnes = PersonneRepository(_base)
+        if _personnes.trouver_par_nom_normalise(
+            _valeurs["personne"].strip()
+        ) is not None:
+            return _erreurs
+        if _personnes.telephone_utilise(_telephone):
+            _erreurs["telephone"] = (
+                f"Le téléphone « {_telephone} » est déjà "
+                "celui d'une autre personne."
+            )
+        return _erreurs
+
     def _construire_evenement(self, _valeurs: dict) -> EvenementSuivi:
         """Construit l'événement à enregistrer depuis le formulaire.
 
         Les champs vides deviennent None : la date et la personne sont les
-        seuls champs obligatoires.
+        seuls champs obligatoires. Le dossier vide laisse les règles
+        automatiques d'ouverture et de rattachement s'appliquer (D2).
         """
         return EvenementSuivi(
             date=date.fromisoformat(_valeurs["date"]),
@@ -1198,6 +1288,11 @@ class ApplicationWeb:
             detail_prestation=_optionnel(_valeurs["detail_prestation"]),
             action_photographe=_optionnel(_valeurs["action_photographe"]),
             canal2=_optionnel(_valeurs["canal2"]),
+            dossier_id=(
+                int(_valeurs["dossier"])
+                if _valeurs["dossier"].isdigit()
+                else None
+            ),
             commentaire=_optionnel(_valeurs["commentaire"]),
         )
 
@@ -1247,6 +1342,11 @@ class ApplicationWeb:
         return {
             "date": _evenement.date.isoformat(),
             "personne": _evenement.personne,
+            "telephone": "",
+            "email": "",
+            "dossier": (
+                str(_evenement.dossier_id) if _evenement.dossier_id else ""
+            ),
             "statut_contact": _evenement.statut_contact or "",
             "action_public": _evenement.action_public or "",
             "canal": _evenement.canal or "",

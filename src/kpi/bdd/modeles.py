@@ -6,6 +6,7 @@ l'application ne construit jamais de SQL lui-même.
 """
 
 import unicodedata
+from dataclasses import dataclass
 from datetime import date
 
 from kpi.bdd.connexion import BaseDonnees
@@ -50,6 +51,54 @@ class ValeurUtiliseeError(Exception):
             f"« {_valeur} » ({_table}) est utilisée par "
             f"{_utilisations} événement(s)."
         )
+
+
+class TelephoneUtiliseError(Exception):
+    """Levée quand un téléphone déjà porté par une personne est ressaisi.
+
+    Deux personnes ne peuvent pas partager le même téléphone non vide
+    (demande D2) : la création d'une personne avec un téléphone existant
+    est refusée avec un message clair.
+    """
+
+    def __init__(self, _telephone: str, _personne: str) -> None:
+        """Mémorise le téléphone refusé et la personne qui le porte."""
+        self.telephone = _telephone
+        self.personne = _personne
+        super().__init__(
+            f"Le téléphone « {_telephone} » est déjà celui de "
+            f"« {_personne} »."
+        )
+
+
+@dataclass
+class Personne:
+    """Une personne suivie, avec ses coordonnées structurées (D2)."""
+
+    id: int
+    nom: str
+    telephone: str | None = None
+    email: str | None = None
+    #: Date ISO du premier événement au statut « client », jamais écrasée.
+    date_passage_client: str | None = None
+
+
+@dataclass
+class Dossier:
+    """Un dossier : une demande et les événements qui en découlent (D2)."""
+
+    id: int
+    personne_id: int
+    prestation_id: int | None = None
+    #: Nom lisible de la prestation (jointure de lecture, jamais saisi).
+    prestation: str | None = None
+    date_ouverture: str = ""
+    libelle: str | None = None
+
+    def libelle_affichage(self) -> str:
+        """Libellé lisible du dossier pour les listes déroulantes."""
+        _texte = self.libelle or self.prestation or "Dossier"
+        return f"{_texte} ({self.date_ouverture})"
 
 
 class ReferentielRepository:
@@ -207,18 +256,107 @@ class PersonneRepository:
         """Mémorise la connexion à la base."""
         self._base = _base
 
-    def obtenir_ou_creer(self, _nom: str) -> int:
-        """Retourne l'identifiant d'une personne, en la créant si nécessaire."""
+    def obtenir_ou_creer(
+        self,
+        _nom: str,
+        _telephone: str | None = None,
+        _email: str | None = None,
+    ) -> int:
+        """Retourne l'identifiant d'une personne, en la créant si nécessaire.
+
+        Les coordonnées ne sont renseignées qu'à la création : une personne
+        existante n'est jamais modifiée par ce passage (demande D2).
+
+        :param _nom: nom exact de la personne.
+        :param _telephone: téléphone facultatif, enregistré si création.
+        :param _email: adresse email facultative, enregistrée si création.
+        :raises TelephoneUtiliseError: si la personne doit être créée et
+            que le téléphone est déjà porté par une autre personne.
+        """
         _curseur = self._base.connexion.execute(
             "SELECT id FROM personne WHERE nom = ?", (_nom,)
         )
         _ligne = _curseur.fetchone()
         if _ligne:
             return _ligne["id"]
+        _tel = _telephone.strip() if _telephone else ""
+        if _tel:
+            _ligne = self._base.connexion.execute(
+                "SELECT id, nom FROM personne "
+                "WHERE telephone = ? AND telephone != ''",
+                (_tel,),
+            ).fetchone()
+            if _ligne:
+                raise TelephoneUtiliseError(_tel, _ligne["nom"])
         _curseur = self._base.connexion.execute(
-            "INSERT INTO personne (nom) VALUES (?)", (_nom,)
+            "INSERT INTO personne (nom, telephone, email) VALUES (?, ?, ?)",
+            (_nom, _tel or None, _email or None),
         )
         return int(_curseur.lastrowid)
+
+    def obtenir(self, _identifiant: int) -> Personne | None:
+        """Retourne la personne avec ses coordonnées, ou None si inconnue."""
+        _ligne = self._base.connexion.execute(
+            "SELECT id, nom, telephone, email, date_passage_client "
+            "FROM personne WHERE id = ?",
+            (_identifiant,),
+        ).fetchone()
+        if not _ligne:
+            return None
+        return Personne(
+            id=_ligne["id"],
+            nom=_ligne["nom"],
+            telephone=_ligne["telephone"],
+            email=_ligne["email"],
+            date_passage_client=_ligne["date_passage_client"],
+        )
+
+    def definir_coordonnees(
+        self, _identifiant: int, _telephone: str | None, _email: str | None
+    ) -> None:
+        """Met à jour explicitement les coordonnées d'une personne.
+
+        :raises TelephoneUtiliseError: si le téléphone est déjà porté par
+            une autre personne que celle visée.
+        """
+        _tel = _telephone.strip() if _telephone else ""
+        if _tel:
+            _ligne = self._base.connexion.execute(
+                "SELECT id, nom FROM personne "
+                "WHERE telephone = ? AND telephone != '' AND id != ?",
+                (_tel, _identifiant),
+            ).fetchone()
+            if _ligne:
+                raise TelephoneUtiliseError(_tel, _ligne["nom"])
+        self._base.connexion.execute(
+            "UPDATE personne SET telephone = ?, email = ? WHERE id = ?",
+            (_tel or None, _email or None, _identifiant),
+        )
+
+    def telephone_utilise(self, _telephone: str) -> bool:
+        """Retourne True si un téléphone non vide est déjà porté."""
+        _tel = _telephone.strip()
+        if not _tel:
+            return False
+        _ligne = self._base.connexion.execute(
+            "SELECT 1 FROM personne WHERE telephone = ? AND telephone != ''",
+            (_tel,),
+        ).fetchone()
+        return _ligne is not None
+
+    def enregistrer_passage_client(
+        self, _identifiant: int, _date: str
+    ) -> None:
+        """Renseigne la date de passage client si elle ne l'est pas déjà.
+
+        La première date l'emporte : un appel ultérieur ne modifie rien
+        (demande D2, la personne ne devient cliente qu'une fois).
+        """
+        self._base.connexion.execute(
+            "UPDATE personne SET date_passage_client = ? "
+            "WHERE id = ? AND date_passage_client IS NULL",
+            (_date, _identifiant),
+        )
 
     def lister(self) -> list[str]:
         """Retourne les noms des personnes actives, triés par nom."""
@@ -264,6 +402,110 @@ class PersonneRepository:
         return None
 
 
+class DossierRepository:
+    """Accès à la table ``dossier`` (demande D2).
+
+    Un dossier regroupe les événements d'une même demande : il est ouvert
+    automatiquement à la première action « Demande » ou « Réservation »,
+    et reste ouvert tant qu'aucun de ses événements ne porte un refus du
+    contact ou une confirmation de la photographe.
+    """
+
+    def __init__(self, _base: BaseDonnees) -> None:
+        """Mémorise la connexion à la base."""
+        self._base = _base
+
+    #: Lecture d'un dossier avec le nom lisible de sa prestation.
+    REQUETE_LECTURE = """
+            SELECT d.id, d.personne_id, d.prestation_id,
+                   pe.nom AS prestation, d.date_ouverture, d.libelle
+            FROM dossier d
+            LEFT JOIN prestation pe ON pe.id = d.prestation_id
+            """
+
+    def creer(
+        self,
+        _personne_id: int,
+        _date_ouverture: str,
+        _prestation_id: int | None = None,
+        _libelle: str | None = None,
+    ) -> int:
+        """Crée un dossier et retourne son identifiant.
+
+        :param _personne_id: personne concernée par la demande.
+        :param _date_ouverture: date ISO de l'événement ouvrant le dossier.
+        :param _prestation_id: prestation demandée, si connue.
+        :param _libelle: libellé libre, facultatif.
+        """
+        _curseur = self._base.connexion.execute(
+            "INSERT INTO dossier "
+            "(personne_id, prestation_id, date_ouverture, libelle) "
+            "VALUES (?, ?, ?, ?)",
+            (_personne_id, _prestation_id, _date_ouverture, _libelle),
+        )
+        return int(_curseur.lastrowid)
+
+    def _vers_dossier(self, _ligne) -> Dossier:
+        """Construit un dossier depuis une ligne de lecture SQL."""
+        return Dossier(
+            id=_ligne["id"],
+            personne_id=_ligne["personne_id"],
+            prestation_id=_ligne["prestation_id"],
+            prestation=_ligne["prestation"],
+            date_ouverture=_ligne["date_ouverture"],
+            libelle=_ligne["libelle"],
+        )
+
+    def obtenir(self, _identifiant: int) -> Dossier | None:
+        """Retourne le dossier portant cet identifiant, ou None."""
+        _ligne = self._base.connexion.execute(
+            self.REQUETE_LECTURE + " WHERE d.id = ?",
+            (_identifiant,),
+        ).fetchone()
+        return self._vers_dossier(_ligne) if _ligne else None
+
+    def ouvert_pour(self, _personne_id: int) -> Dossier | None:
+        """Retourne le dossier ouvert le plus récent d'une personne.
+
+        Un dossier est ouvert tant qu'aucun de ses événements n'a
+        ``action_public = « Refus »`` ni ``action_photographe =
+        « Confirmation »`` (clôture).
+
+        :returns: le dossier ouvert le plus récent, ou None s'il n'y
+            en a aucun.
+        """
+        _ligne = self._base.connexion.execute(
+            self.REQUETE_LECTURE
+            + """
+            WHERE d.personne_id = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM suivi_activite s
+                  JOIN action ap ON ap.id = s.action_public_id
+                  WHERE s.dossier_id = d.id AND ap.nom = 'Refus'
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM suivi_activite s
+                  JOIN action aph ON aph.id = s.action_photographe_id
+                  WHERE s.dossier_id = d.id AND aph.nom = 'Confirmation'
+              )
+            ORDER BY d.date_ouverture DESC, d.id DESC
+            LIMIT 1
+            """,
+            (_personne_id,),
+        ).fetchone()
+        return self._vers_dossier(_ligne) if _ligne else None
+
+    def lister_par_personne(self, _personne_id: int) -> list[Dossier]:
+        """Dossiers d'une personne, du plus récent au plus ancien."""
+        _curseur = self._base.connexion.execute(
+            self.REQUETE_LECTURE
+            + " WHERE d.personne_id = ?"
+            " ORDER BY d.date_ouverture DESC, d.id DESC",
+            (_personne_id,),
+        )
+        return [self._vers_dossier(_ligne) for _ligne in _curseur.fetchall()]
+
+
 class SuiviRepository:
     """Accès à la table principale ``suivi_activite``."""
 
@@ -272,6 +514,10 @@ class SuiviRepository:
         self._base = _base
         self._referentiels = ReferentielRepository(_base)
         self._personnes = PersonneRepository(_base)
+        self._dossiers = DossierRepository(_base)
+
+    #: Actions publiques qui ouvrent automatiquement un dossier (D2).
+    ACTIONS_OUVERTURE = ("Demande", "Réservation")
 
     def ajouter(self, _evenement: EvenementSuivi) -> int:
         """Enregistre un événement de suivi et retourne son identifiant.
@@ -279,8 +525,16 @@ class SuiviRepository:
         Les valeurs de référence inconnues sont créées automatiquement : la
         saisie de l'utilisatrice ne doit jamais être bloquée par une liste
         incomplète.
+
+        Règles de dossier (D2) : une action « Demande » ou « Réservation »
+        sans dossier précisé ouvre un dossier ; tout autre événement sans
+        dossier précisé est rattaché au dossier ouvert le plus récent de
+        la personne (aucun rattachement s'il n'y en a pas). Le premier
+        événement au statut « client » date le passage client de la
+        personne (jamais écrasé ensuite).
         """
         _personne_id = self._personnes.obtenir_ou_creer(_evenement.personne)
+        _dossier_id = self._resoudre_dossier(_personne_id, _evenement)
         if _evenement.ordre_saisie is not None:
             _ordre_saisie = _evenement.ordre_saisie
         else:
@@ -293,8 +547,8 @@ class SuiviRepository:
             INSERT INTO suivi_activite (
                 date, ordre_saisie, personne_id, statut_contact_id, action_public_id,
                 canal_id, provenance_id, prestation_id, detail_prestation_id,
-                action_photographe_id, canal2_id, commentaire
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                action_photographe_id, canal2_id, dossier_id, commentaire
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 _evenement.date.isoformat(),
@@ -308,10 +562,44 @@ class SuiviRepository:
                 self._id_referentiel("detail_prestation", _evenement.detail_prestation),
                 self._id_referentiel("action", _evenement.action_photographe),
                 self._id_referentiel("canal", _evenement.canal2),
+                _dossier_id,
                 _evenement.commentaire,
             ),
         )
+        self._maj_passage_client(_personne_id, _evenement)
         return int(_curseur.lastrowid)
+
+    def _resoudre_dossier(
+        self, _personne_id: int, _evenement: EvenementSuivi
+    ) -> int | None:
+        """Applique les règles d'ouverture et de rattachement de dossier.
+
+        :returns: l'identifiant du dossier de l'événement, ou None si
+            aucun dossier ne s'applique.
+        """
+        if _evenement.dossier_id is not None:
+            return _evenement.dossier_id
+        if _evenement.action_public in self.ACTIONS_OUVERTURE:
+            return self._dossiers.creer(
+                _personne_id,
+                _evenement.date.isoformat(),
+                self._id_referentiel("prestation", _evenement.prestation),
+            )
+        _ouvert = self._dossiers.ouvert_pour(_personne_id)
+        return _ouvert.id if _ouvert else None
+
+    def _maj_passage_client(
+        self, _personne_id: int, _evenement: EvenementSuivi
+    ) -> None:
+        """Date le passage client de la personne au premier événement client.
+
+        La date du premier événement au statut « client » est conservée ;
+        les événements ultérieurs ne la modifient jamais (D2).
+        """
+        if _evenement.statut_contact == "client":
+            self._personnes.enregistrer_passage_client(
+                _personne_id, _evenement.date.isoformat()
+            )
 
     def _id_referentiel(self, _table: str, _valeur: str | None) -> int | None:
         """Retourne l'identifiant d'une valeur de référence, None si vide."""
@@ -325,7 +613,7 @@ class SuiviRepository:
                    ap.nom AS action_public, c1.nom AS canal,
                    pr.nom AS provenance, pe.nom AS prestation,
                    dp.nom AS detail_prestation, aph.nom AS action_photographe,
-                   c2.nom AS canal2, s.commentaire
+                   c2.nom AS canal2, s.dossier_id, s.commentaire
             FROM suivi_activite s
             JOIN personne p ON p.id = s.personne_id
             LEFT JOIN statut_contact sc ON sc.id = s.statut_contact_id
@@ -358,6 +646,7 @@ class SuiviRepository:
             detail_prestation=_ligne["detail_prestation"],
             action_photographe=_ligne["action_photographe"],
             canal2=_ligne["canal2"],
+            dossier_id=_ligne["dossier_id"],
             commentaire=_ligne["commentaire"],
         )
 
@@ -401,7 +690,8 @@ class SuiviRepository:
                 date = ?, personne_id = ?, statut_contact_id = ?,
                 action_public_id = ?, canal_id = ?, provenance_id = ?,
                 prestation_id = ?, detail_prestation_id = ?,
-                action_photographe_id = ?, canal2_id = ?, commentaire = ?
+                action_photographe_id = ?, canal2_id = ?,
+                dossier_id = ?, commentaire = ?
             WHERE id = ?
             """,
             (
@@ -415,10 +705,12 @@ class SuiviRepository:
                 self._id_referentiel("detail_prestation", _evenement.detail_prestation),
                 self._id_referentiel("action", _evenement.action_photographe),
                 self._id_referentiel("canal", _evenement.canal2),
+                _evenement.dossier_id,
                 _evenement.commentaire,
                 _identifiant,
             ),
         )
+        self._maj_passage_client(_personne_id, _evenement)
 
     def supprimer(self, _identifiant: int) -> None:
         """Supprime définitivement un événement.
