@@ -61,9 +61,16 @@ CREATE TABLE IF NOT EXISTS dossier (
     personne_id INTEGER NOT NULL REFERENCES personne(id),
     prestation_id INTEGER REFERENCES prestation(id),
     date_ouverture TEXT NOT NULL,
-    libelle TEXT
+    libelle TEXT,
+    fermeture_motif TEXT,
+    fermeture_date TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_dossier_personne ON dossier(personne_id);
+
+CREATE TABLE IF NOT EXISTS parametre (
+    nom TEXT PRIMARY KEY,
+    valeur TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS suivi_activite (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -150,7 +157,8 @@ class BaseDonnees:
         par ordre croissant de ``id`` (qui reflète l'ordre d'insertion).
         Ajoute ensuite les colonnes de la demande D2 (coordonnées des
         personnes, passage client, dossiers) si elles manquent, ainsi que
-        les index associés (la colonne doit exister avant l'index).
+        les index associés (la colonne doit exister avant l'index), puis
+        les colonnes de fermeture de l'amendement R1-R7.
         """
         _colonnes = {
             _ligne["name"]
@@ -195,6 +203,13 @@ class BaseDonnees:
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_personne_telephone "
             "ON personne(telephone) "
             "WHERE telephone IS NOT NULL AND telephone != ''"
+        )
+        # --- Amendement R1-R7 : fermeture explicite des dossiers ---
+        self._ajouter_colonne_si_absente(
+            "dossier", "fermeture_motif", "TEXT"
+        )
+        self._ajouter_colonne_si_absente(
+            "dossier", "fermeture_date", "TEXT"
         )
         self.connexion.commit()
 

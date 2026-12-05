@@ -219,6 +219,48 @@
       header.entete nav { margin-left: 0; }
       header.entete nav a { margin-left: 0; margin-right: 1.25rem; }
     }
+    /* --- Écran « Evénements » : liste des dossiers (R7) --- */
+    h3.date-groupe {
+      margin: 1.1rem 0 .3rem; font-size: 1rem; color: var(--encre-doux);
+    }
+    hr.separation-dates {
+      border: none; border-top: 2px solid var(--encre-doux);
+      margin: 0 0 .8rem;
+    }
+    .grille-dossiers {
+      display: grid; gap: .6rem; margin-bottom: 1rem;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    }
+    a.carte-dossier {
+      display: flex; flex-direction: column; gap: .25rem;
+      border: 1px solid var(--bord); border-radius: 8px;
+      padding: .55rem .7rem; text-decoration: none; color: inherit;
+      background: #fff;
+    }
+    a.carte-dossier:hover { border-color: var(--accent); }
+    .carte-personne { font-weight: 600; }
+    .carte-statut, .carte-prestation { font-size: .9rem; color: var(--encre-doux); }
+    .carte-etat { font-weight: 600; color: var(--accent); }
+    a.carte-dossier.sans-mouvement {
+      border-left: 4px solid #d97706; background: #fffbeb;
+    }
+    a.carte-dossier.candidat-ghost, .entete-dossier.candidat-ghost {
+      border-left: 4px solid #dc2626; background: #fef2f2;
+    }
+    .entete-dossier.sans-mouvement { border-left: 4px solid #d97706; }
+    .badge {
+      display: inline-block; font-size: .78rem; padding: .1rem .5rem;
+      border-radius: 999px; border: 1px solid var(--bord);
+      color: var(--encre-doux); margin-right: .3rem;
+    }
+    .badge-ghost { border-color: #dc2626; color: #dc2626; }
+    .badge-sans-mouvement { border-color: #d97706; color: #b45309; }
+    .bandeau-alertes a { margin-right: 1.2rem; text-decoration: underline; }
+    .filtres-avances { display: flex; flex-wrap: wrap; gap: .4rem; width: 100%; }
+    .filtres-avances.cache { display: none; }
+    .entete-dossier { border-left: 4px solid var(--bord); padding-left: .8rem; }
+    .entete-dossier p { margin: .15rem 0; }
+    form.en-ligne { display: inline; }
   </style>
 </head>
 <body>

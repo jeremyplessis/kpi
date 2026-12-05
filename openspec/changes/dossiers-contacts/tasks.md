@@ -118,11 +118,11 @@
 Un dossier candidat au ghosting ne porte jamais le signal « sans
 mouvement » (règle R8 du test manuel).
 
-- [ ] 12.1 Exclure les candidats au ghosting du signal « sans
+- [x] 12.1 Exclure les candidats au ghosting du signal « sans
   mouvement » : surbrillance des cartes (`_marquer_signaux`), décompte
   du bandeau (`compter_alertes`), vue filtrée (`_filtrer_cartes`) —
   verify: `tests/test_bdd.py`, `tests/test_web.py`
-- [ ] 12.2 Mettre à jour la documentation technique et utilisateur
+- [x] 12.2 Mettre à jour la documentation technique et utilisateur
   (`architecture.md`, `saisie-suivi.md`) — verify: cohérent avec design
-- [ ] 12.3 Re-synchroniser `openspec/specs/contacts-dossiers/spec.md`
+- [x] 12.3 Re-synchroniser `openspec/specs/contacts-dossiers/spec.md`
   depuis le delta amendé — verify: requirements identiques

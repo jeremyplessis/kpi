@@ -271,6 +271,68 @@ Les colonnes D2 sont ajoutées par migration idempotente dans
 `ordre_saisie`) : les bases existantes gardent `dossier_id` NULL partout et
 aucun événement n'est modifié.
 
+#### 🔄 Cycle de vie et fermeture explicite (amendement R1-R7)
+
+La fermeture d'un dossier est **explicite** : colonnes `fermeture_motif`
+(`Confirmation`, `Refus` ou `Ghost`) et `fermeture_date` sur `dossier`
+(migration idempotente, toujours NULL pour un dossier ouvert).
+
+```mermaid
+stateDiagram-v2
+    [*] --> Ouvert : « + Dossier » ou Demande/Réservation
+    Ouvert --> FermeConfirmation : événement Confirmation
+    Ouvert --> FermeRefus : événement Refus
+    Ouvert --> FermeGhost : bouton « Ghost » (manuel)
+    FermeConfirmation --> Ouvert : nouvel événement (réouverture)
+    FermeRefus --> Ouvert : nouvel événement (réouverture)
+    FermeGhost --> Ouvert : nouvel événement (réouverture)
+```
+
+- **Confirmation / Refus** : déduits des événements (règles D2), les
+  colonnes sont renseignées à l'enregistrement
+  (`SuiviRepository._maj_fermeture_dossier()`).
+- **Ghost** : fermeture manuelle uniquement (`POST /dossier/{id}/ghost`),
+  le contact ne répond plus.
+- **Réouverture** : l'ajout d'un événement à un dossier fermé efface sa
+  fermeture (`DossierRepository.rouvrir_si_ferme()`).
+- **État affiché** : motif de fermeture si fermé, sinon dernier événement
+  marquant (Réservation, RDV, Devis, Paiement), sinon « Demande »
+  (`DossierRepository.etat_affichage()`, avec repli par événement pour
+  les dossiers hérités sans colonnes).
+
+#### ⏰ Signaux d'inactivité et paramètres (R1-R7)
+
+Deux seuils indépendants, stockés dans la table `parametre`
+(`nom TEXT PRIMARY KEY, valeur TEXT`) et modifiables par l'utilisatrice :
+
+| Paramètre | Défaut | Effet |
+|---|---|---|
+| `seuil_alerte_jours` | 7 | surbrillance « sans mouvement » de la carte |
+| `seuil_inactivite_jours` | 30 | badge « candidat au ghosting » |
+
+Les deux signaux sont **disjoints** (R8) : au-delà du seuil de ghosting,
+le badge « candidat au ghosting » remplace la surbrillance et le dossier
+quitte la catégorie « sans mouvement » (décompte et vue filtrée).
+
+Le bandeau d'alertes de l'écran « Evénements » compte les deux listes
+(`DossierRepository.compter_alertes()`), indépendamment des filtres, et
+chacune s'ouvre en un clic (`/?alerte=sans_mouvement` ou
+`/?alerte=candidat_ghost`) : ce sont des filtres présélectionnés de la
+liste des dossiers. Un dossier fermé n'alerte plus.
+
+#### 🔙 Rattachement rétroactif des orphelins (R1-R7)
+
+Les événements sans dossier (données du classeur importées avant D2)
+sont rattachés **automatiquement au démarrage de l'application web**
+(`ApplicationWeb._rattacher_orphelins()`, idempotent — seuls les
+événements encore orphelins sont traités, trouvés via l'index
+`idx_suivi_dossier`). La logique vit dans
+`DossierRepository.rattacher_orphelins()` : rejeu des règles
+d'ouverture/rattachement par personne dans l'ordre de saisie, tout
+événement antérieur à une demande ouvre un dossier implicite — aucun
+événement n'est perdu. L'outil `outils/rattacher_dossiers.py` reste
+disponible pour un rapport sans écriture (`--dry-run`).
+
 ### 📥 Tables Google Analytics
 
 | Table | Clé | Contenu |

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block titre %}Suivi d'activité — dossier{% endblock %}
+{% set onglet_actif = "evenements" %}
+
+{% block contenu %}
+
+{% if message_enregistrement %}
+<div class="bandeau bandeau-succes">Événement enregistré.</div>
+{% endif %}
+
+{% if message_info is defined and message_info %}
+<div class="bandeau bandeau-info">{{ message_info }}</div>
+{% endif %}
+
+<div class="carte">
+  <div class="entete-formulaire">
+    <h2 class="section">Dossier — {{ personne.nom }}</h2>
+    <a class="discret" href="/">← Tous les dossiers</a>
+  </div>
+
+  <div class="entete-dossier{% if carte and carte.candidat_ghost %} candidat-ghost{% elif carte and carte.sans_mouvement %} sans-mouvement{% endif %}">
+    <p>
+      <strong>{{ personne.nom }}</strong>
+      — {{ carte.statut if carte and carte.statut else "statut inconnu" }}
+    </p>
+    <p>
+      {{ carte.prestation if carte and carte.prestation else "prestation inconnue" }}
+      {% if carte and carte.detail %} — {{ carte.detail }}{% endif %}
+      — ouvert le {{ dossier.date_ouverture | date_fr }}
+    </p>
+    <p>
+      <span class="badge badge-etat">État : {{ etat }}</span>
+      {% if carte and carte.candidat_ghost %}
+      <span class="badge badge-ghost">candidat au ghosting</span>
+      {% elif carte and carte.sans_mouvement %}
+      <span class="badge badge-sans-mouvement">sans mouvement</span>
+      {% endif %}
+    </p>
+    <p class="aide">
+      {% if personne.telephone %}📞 {{ personne.telephone }}{% endif %}
+      {% if personne.email %} — ✉️ {{ personne.email }}{% endif %}
+    </p>
+    <div class="actions">
+      <a class="primaire" href="{{ url_ajouter_evenement }}">Ajouter un événement</a>
+      {% if not dossier.fermeture_motif %}
+      <form method="post" action="/dossier/{{ dossier.id }}/ghost" class="en-ligne">
+        <button type="submit" class="secondaire">Ghost 👻</button>
+      </form>
+      {% else %}
+      <span class="aide">
+        Fermé ({{ dossier.fermeture_motif }}{% if dossier.fermeture_date %},
+        le {{ dossier.fermeture_date | date_fr }}{% endif %}) :
+        ajouter un événement le réouvrira.
+      </span>
+      {% endif %}
+    </div>
+  </div>
+
+  <h3 class="section">Événements du dossier</h3>
+  {% if evenements %}
+  <div class="defilement">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col"><span class="visuellement-cache">Actions</span></th>
+          <th scope="col">Date</th>
+          <th scope="col">Statut</th>
+          <th scope="col">Action du contact</th>
+          <th scope="col">Canal</th>
+          <th scope="col">Provenance</th>
+          <th scope="col">Photographe</th>
+          <th scope="col">Commentaire</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for _evenement in evenements %}
+        <tr>
+          <td class="actions-ligne">
+            <a href="/evenements/{{ _evenement.id }}/modifier">Modifier</a>
+            <a href="/evenements/{{ _evenement.id }}/supprimer">Supprimer</a>
+          </td>
+          <td>{{ _evenement.date | date_fr }}</td>
+          <td>{{ _evenement.statut_contact or "" }}</td>
+          <td>{{ _evenement.action_public or "" }}</td>
+          <td>{{ _evenement.canal or "" }}</td>
+          <td>{{ _evenement.provenance or "" }}</td>
+          <td>{{ _evenement.action_photographe or "" }}</td>
+          <td class="commentaire"{% if _evenement.commentaire %} title="{{ _evenement.commentaire }}"{% endif %}><div>{{ _evenement.commentaire or "" }}</div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vide">Ce dossier n'a plus aucun événement.</p>
+  {% endif %}
+</div>
+
+{% endblock %}

@@ -17,6 +17,7 @@ from kpi.bdd.connexion import BaseDonnees  # noqa: E402 - chemin ajusté pour le
 from kpi.bdd.modeles import (  # noqa: E402 - chemin ajusté pour les tests
     DossierRepository,
     GoogleAnalyticsRepository,
+    ParametreRepository,
     PersonneRepository,
     ReferentielRepository,
     SuiviRepository,
@@ -794,6 +795,406 @@ class TestGoogleAnalyticsRepository(unittest.TestCase):
         self._base.connexion.commit()
         _releves = self._ga.lister_visiteurs()
         self.assertEqual(_releves, [(2025, 9, 900)])
+
+
+class TestFermetureDossiers(unittest.TestCase):
+    """Tests de la fermeture explicite et de l'état (amendement R1-R7)."""
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire pour chaque test."""
+        self._dossier_tmp = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier_tmp.name) / "test.sqlite3")
+        self._personnes = PersonneRepository(self._base)
+        self._suivi = SuiviRepository(self._base)
+        self._dossiers = DossierRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier_tmp.cleanup()
+
+    def _ajouter(self, _personne: str, _date: str = "2026-06-28",
+                 **_champs) -> int:
+        """Enregistre un événement synthétique et retourne son id."""
+        return self._suivi.ajouter(
+            EvenementSuivi(
+                date=date.fromisoformat(_date), personne=_personne, **_champs
+            )
+        )
+
+    def _dossier_unique(self, _personne: str,
+                        _date: str = "2026-06-28") -> int:
+        """Ouvre un dossier par une Demande et retourne son identifiant."""
+        _id = self._ajouter(_personne, action_public="Demande", _date=_date)
+        _evenement = self._suivi.obtenir(_id)
+        assert _evenement is not None and _evenement.dossier_id is not None
+        return _evenement.dossier_id
+
+    def test_refus_ferme_explicitement(self) -> None:
+        """Un Refus renseigne le motif et la date de fermeture."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_public="Refus",
+                      _date="2026-07-01")
+        _dossier = self._dossiers.obtenir(_id_dossier)
+        assert _dossier is not None
+        self.assertEqual(_dossier.fermeture_motif, "Refus")
+        self.assertEqual(_dossier.fermeture_date, "2026-07-01")
+
+    def test_confirmation_ferme_explicitement(self) -> None:
+        """Une Confirmation (photographe) ferme explicitement le dossier."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_photographe="Confirmation",
+                      _date="2026-07-02")
+        _dossier = self._dossiers.obtenir(_id_dossier)
+        assert _dossier is not None
+        self.assertEqual(_dossier.fermeture_motif, "Confirmation")
+        self.assertEqual(_dossier.fermeture_date, "2026-07-02")
+
+    def test_fermer_ghost_manuel(self) -> None:
+        """Le bouton Ghost ferme le dossier, aucun événement n'est requis."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self.assertTrue(
+            self._dossiers.fermer_ghost(_id_dossier, "2026-07-03")
+        )
+        _dossier = self._dossiers.obtenir(_id_dossier)
+        assert _dossier is not None
+        self.assertEqual(_dossier.fermeture_motif, "Ghost")
+        self.assertEqual(_dossier.fermeture_date, "2026-07-03")
+
+    def test_ghost_exclu_des_dossiers_ouverts(self) -> None:
+        """Un dossier ghost n'est plus « ouvert » pour le rattachement."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._dossiers.fermer_ghost(_id_dossier, "2026-07-03")
+        _id = self._ajouter("Alice Martin", action_photographe="Relance")
+        _evenement = self._suivi.obtenir(_id)
+        assert _evenement is not None
+        self.assertIsNone(_evenement.dossier_id)
+
+    def test_fermeture_double_refusee(self) -> None:
+        """Fermer deux fois un dossier fermé retourne False sans écraser."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self.assertTrue(
+            self._dossiers.fermer_ghost(_id_dossier, "2026-07-03")
+        )
+        self.assertFalse(self._dossiers.fermer(_id_dossier, "Refus",
+                                               "2026-07-04"))
+        _dossier = self._dossiers.obtenir(_id_dossier)
+        assert _dossier is not None
+        self.assertEqual(_dossier.fermeture_motif, "Ghost")
+
+    def test_motif_inconnu_refuse(self) -> None:
+        """Un motif hors {Confirmation, Refus, Ghost} est refusé."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        with self.assertRaises(ValueError):
+            self._dossiers.fermer(_id_dossier, "Annulé", "2026-07-03")
+
+    def test_reouverture_par_nouvel_evenement(self) -> None:
+        """L'ajout d'un événement à un dossier fermé le réouvre.
+
+        Valeurs témoins : dossier ghosté le 2026-07-03, une Relance
+        le 2026-07-05 → fermeture effacée (motif et date NULL).
+        """
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._dossiers.fermer_ghost(_id_dossier, "2026-07-03")
+        self._ajouter(
+            "Alice Martin", action_photographe="Relance",
+            _date="2026-07-05", dossier_id=_id_dossier,
+        )
+        _dossier = self._dossiers.obtenir(_id_dossier)
+        assert _dossier is not None
+        self.assertIsNone(_dossier.fermeture_motif)
+        self.assertIsNone(_dossier.fermeture_date)
+
+    def test_etat_affichage_refus(self) -> None:
+        """État d'un dossier refusé : « Refus » (colonne puis repli)."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_public="Refus")
+        self.assertEqual(
+            self._dossiers.etat_affichage(_id_dossier), "Refus"
+        )
+
+    def test_etat_affichage_repli_herite(self) -> None:
+        """Repli : dossier fermé par événement sans colonnes (historique)."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_public="Refus")
+        # Simuler un dossier historique : la fermeture par événement
+        # existe mais les colonnes explicites n'ont jamais été renseignées.
+        self._base.connexion.execute(
+            "UPDATE dossier SET fermeture_motif = NULL, "
+            "fermeture_date = NULL WHERE id = ?",
+            (_id_dossier,),
+        )
+        self.assertEqual(
+            self._dossiers.etat_affichage(_id_dossier), "Refus"
+        )
+
+    def test_etat_affichage_dernier_marquant(self) -> None:
+        """État d'un dossier ouvert : dernier événement marquant.
+
+        Valeurs témoins : Demande → Devis → RDV → l'état affiché est
+        « RDV » (dernier marquant dans l'ordre de saisie).
+        """
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_photographe="Devis",
+                      dossier_id=_id_dossier)
+        self._ajouter("Alice Martin", action_public="RDV",
+                      dossier_id=_id_dossier)
+        self.assertEqual(
+            self._dossiers.etat_affichage(_id_dossier), "RDV"
+        )
+
+    def test_etat_affichage_demande_par_defaut(self) -> None:
+        """Sans événement marquant, l'état affiché est « Demande »."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_photographe="Devis",
+                      dossier_id=_id_dossier)
+        self.assertEqual(
+            self._dossiers.etat_affichage(_id_dossier), "Demande"
+        )
+
+    def test_date_dernier_evenement(self) -> None:
+        """La date du dernier événement alimente le groupement (R7)."""
+        _id_dossier = self._dossier_unique("Alice Martin", "2026-06-28")
+        self._ajouter("Alice Martin", action_public="RDV",
+                     _date="2026-07-10", dossier_id=_id_dossier)
+        self.assertEqual(
+            self._dossiers.date_dernier_evenement(_id_dossier), "2026-07-10"
+        )
+
+    def test_compter_alertes(self) -> None:
+        """Décomptes des alertes : seuils 7 et 30 jours (R1-R8).
+
+        Valeurs témoins : un dossier actif (hier), un dossier figé
+        (il y a 10 jours) et un candidat ghost (il y a 40 jours) →
+        (1 sans mouvement, 1 candidat ghosting). Les deux catégories
+        sont disjointes (R8) : le candidat ghost ne compte pas comme
+        « sans mouvement ».
+        """
+        from datetime import timedelta
+        _aujourdhui = date.today()
+        _id_actif = self._dossier_unique("Actif", "2026-01-01")
+        self._ajouter("Actif", action_public="RDV",
+                      _date=(_aujourdhui - timedelta(days=1)).isoformat(),
+                      dossier_id=_id_actif)
+        _id_fige = self._dossier_unique("Figé", "2026-01-01")
+        self._ajouter("Figé", action_public="RDV",
+                      _date=(_aujourdhui - timedelta(days=10)).isoformat(),
+                      dossier_id=_id_fige)
+        _id_ghost = self._dossier_unique("Ancien", "2026-01-01")
+        self._ajouter("Ancien", action_public="RDV",
+                      _date=(_aujourdhui - timedelta(days=40)).isoformat(),
+                      dossier_id=_id_ghost)
+        _sans_mouvement, _candidats = self._dossiers.compter_alertes(7, 30)
+        self.assertEqual(_sans_mouvement, 1)
+        self.assertEqual(_candidats, 1)
+
+    def test_compter_alertes_ignore_les_fermes(self) -> None:
+        """Un dossier fermé (ghost) n'alerte plus."""
+        from datetime import timedelta
+        _id_dossier = self._dossier_unique("Ancien", "2026-01-01")
+        self._ajouter("Ancien", action_public="RDV",
+                      _date=(date.today() - timedelta(days=40)).isoformat(),
+                      dossier_id=_id_dossier)
+        self._dossiers.fermer_ghost(_id_dossier, "2026-12-05")
+        _sans_mouvement, _candidats = self._dossiers.compter_alertes(7, 30)
+        self.assertEqual((_sans_mouvement, _candidats), (0, 0))
+
+    def test_migration_colonnes_fermeture(self) -> None:
+        """Les colonnes de fermeture manquent sur une base ancienne.
+
+        Une base créée avant l'amendement reçoit les colonnes
+        idempotemment à la réouverture.
+        """
+        self._base.connexion.execute(
+            "CREATE TABLE dossier_ancienne AS "
+            "SELECT id, personne_id, prestation_id, date_ouverture, "
+            "libelle FROM dossier"
+        )
+        self._base.connexion.execute("DROP TABLE dossier")
+        self._base.connexion.execute(
+            "ALTER TABLE dossier_ancienne RENAME TO dossier"
+        )
+        _base2 = BaseDonnees(Path(self._dossier_tmp.name) / "test.sqlite3")
+        try:
+            _colonnes = {
+                _ligne[1]
+                for _ligne in _base2.connexion.execute(
+                    "PRAGMA table_info(dossier)"
+                ).fetchall()
+            }
+            self.assertIn("fermeture_motif", _colonnes)
+            self.assertIn("fermeture_date", _colonnes)
+            # Réouverture : toujours idempotent
+            _base2.fermer()
+            _base3 = BaseDonnees(Path(self._dossier_tmp.name) / "test.sqlite3")
+            try:
+                self.assertIsNotNone(_base3.connexion)
+            finally:
+                _base3.fermer()
+        finally:
+            _base2.fermer()
+
+
+class TestParametres(unittest.TestCase):
+    """Tests de la table parametre et des seuils (amendement R1-R7)."""
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire pour chaque test."""
+        self._dossier_tmp = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier_tmp.name) / "test.sqlite3")
+        self._parametres = ParametreRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier_tmp.cleanup()
+
+    def test_defauts_connus(self) -> None:
+        """Un paramètre absent retourne sa valeur par défaut."""
+        self.assertEqual(
+            self._parametres.obtenir("seuil_alerte_jours"), "7"
+        )
+        self.assertEqual(
+            self._parametres.obtenir("seuil_inactivite_jours"), "30"
+        )
+        self.assertEqual(self._parametres.obtenir("inconnu"), "")
+
+    def test_definir_puis_lire(self) -> None:
+        """Définir met à jour, lire retourne la valeur enregistrée."""
+        self._parametres.definir("seuil_alerte_jours", "3")
+        self.assertEqual(
+            self._parametres.obtenir("seuil_alerte_jours"), "3"
+        )
+        # Ré-écrire la même clé : mise à jour, pas de doublon
+        self._parametres.definir("seuil_alerte_jours", "5")
+        self.assertEqual(
+            self._parametres.obtenir("seuil_alerte_jours"), "5"
+        )
+        _lignes = self._base.connexion.execute(
+            "SELECT COUNT(*) AS n FROM parametre WHERE nom = "
+            "'seuil_alerte_jours'"
+        ).fetchone()
+        self.assertEqual(int(_lignes["n"]), 1)
+
+    def test_repli_defaut_explicite(self) -> None:
+        """Un défaut explicite prime sur le défaut connu."""
+        self.assertEqual(self._parametres.obtenir("inconnu", "42"), "42")
+
+
+class TestRattachementRetroactif(unittest.TestCase):
+    """Tests du rattachement rétroactif des orphelins (R1-R7)."""
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire pour chaque test."""
+        self._dossier_tmp = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier_tmp.name) / "test.sqlite3")
+        self._personnes = PersonneRepository(self._base)
+        self._suivi = SuiviRepository(self._base)
+        self._dossiers = DossierRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier_tmp.cleanup()
+
+    def _ajouter(self, _personne: str, _date: str = "2026-06-28",
+                 **_champs) -> int:
+        """Enregistre un événement synthétique et retourne son id."""
+        return self._suivi.ajouter(
+            EvenementSuivi(
+                date=date.fromisoformat(_date), personne=_personne, **_champs
+            )
+        )
+
+    def _orpheliner(self) -> None:
+        """Simule des données héritées : dossier_id remis à NULL."""
+        self._base.connexion.execute(
+            "UPDATE suivi_activite SET dossier_id = NULL"
+        )
+        _lignes = self._base.connexion.execute(
+            "SELECT COUNT(*) AS n FROM dossier"
+        ).fetchone()
+        self._base.connexion.execute(
+            "DELETE FROM dossier"
+        )
+        self._base.connexion.commit()
+        del _lignes
+
+    def test_deux_cycles_de_la_meme_personne(self) -> None:
+        """Deux demandes séparées par un refus → deux dossiers.
+
+        Valeurs témoins : Demande (Mariage) → Devis → Refus, puis une
+        seconde Demande (Séances) → 2 dossiers, le 4ᵉ événement ouvre
+        le second, le premier est fermé par Refus.
+        """
+        self._ajouter("Alice Martin", action_public="Demande",
+                      prestation="Mariage")
+        self._ajouter("Alice Martin", action_photographe="Devis")
+        self._ajouter("Alice Martin", action_public="Refus")
+        self._ajouter("Alice Martin", action_public="Demande",
+                      prestation="Séances")
+        self._orpheliner()
+        _dossiers_crees, _rattaches = (
+            self._dossiers.rattacher_orphelins()
+        )
+        self.assertEqual(_dossiers_crees, 2)
+        self.assertEqual(_rattaches, 4)
+        _evenements = self._suivi.lister()
+        self.assertNotEqual(
+            _evenements[0].dossier_id, _evenements[3].dossier_id
+        )
+        self.assertEqual(
+            _evenements[0].dossier_id, _evenements[1].dossier_id
+        )
+        # Le premier dossier est fermé par le Refus.
+        _premier = self._dossiers.obtenir(_evenements[0].dossier_id)
+        assert _premier is not None
+        self.assertEqual(_premier.fermeture_motif, "Refus")
+
+    def test_evenement_anterieur_ouvre_un_dossier_implicite(self) -> None:
+        """Un événement sans demande ouvre un dossier implicite (R1-R7).
+
+        Valeurs témoins : un Devis isolé, puis une Demande → 2 dossiers
+        (l'implicite porte le Devis, la demande ouvre le sien).
+        """
+        self._ajouter("Alice Martin", action_photographe="Devis",
+                      prestation="Mariage")
+        self._ajouter("Alice Martin", action_public="Demande",
+                      prestation="Mariage")
+        self._orpheliner()
+        _dossiers_crees, _rattaches = (
+            self._dossiers.rattacher_orphelins()
+        )
+        self.assertEqual(_dossiers_crees, 2)
+        self.assertEqual(_rattaches, 2)
+
+    def test_idempotent(self) -> None:
+        """Une seconde exécution ne change rien."""
+        self._ajouter("Alice Martin", action_public="Demande")
+        self._ajouter("Alice Martin", action_photographe="Devis")
+        self._orpheliner()
+        self._dossiers.rattacher_orphelins()
+        _avant = self._suivi.lister()
+        _dossiers_crees, _rattaches = (
+            self._dossiers.rattacher_orphelins()
+        )
+        self.assertEqual((_dossiers_crees, _rattaches), (0, 0))
+        self.assertEqual(self._suivi.lister(), _avant)
+
+    def test_aucun_evenement_perdu(self) -> None:
+        """Chaque événement orphelin finit rattaché à un dossier."""
+        for _index in range(5):
+            self._ajouter(
+                f"Personne {_index}", action_photographe="Devis"
+            )
+        self._orpheliner()
+        _, _rattaches = self._dossiers.rattacher_orphelins()
+        self.assertEqual(_rattaches, 5)
+        _orphelins = self._base.connexion.execute(
+            "SELECT COUNT(*) AS n FROM suivi_activite "
+            "WHERE dossier_id IS NULL"
+        ).fetchone()
+        self.assertEqual(int(_orphelins["n"]), 0)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block titre %}Suivi d'activité — événements{% endblock %}
+{% set onglet_actif = "evenements" %}
+
+{% block contenu %}
+
+<div class="carte">
+  <div class="entete-formulaire">
+    <h2 class="section">Dossiers</h2>
+    <a class="bouton-ajouter" href="/nouveau-dossier">+ Dossier</a>
+  </div>
+
+  {% if message_enregistrement %}
+  <div class="bandeau bandeau-succes">Événement enregistré.</div>
+  {% endif %}
+
+  {% if message_info is defined and message_info %}
+  <div class="bandeau bandeau-info">{{ message_info }}</div>
+  {% endif %}
+
+  {# Bandeau d'alertes : comptage indépendant des filtres (R1-R7) #}
+  {% if alertes.sans_mouvement or alertes.candidat_ghost %}
+  <div class="bandeau bandeau-alertes">
+    {% if alertes.sans_mouvement %}
+    <a href="/?alerte=sans_mouvement{% if filtres_avances %}&amp;filtres_avances=1{% endif %}">
+      ⏰ {{ alertes.sans_mouvement }} dossier{{ "s" if alertes.sans_mouvement > 1 }} sans mouvement
+      depuis plus de {{ seuil_alerte }} jours (hors candidats au ghosting)
+    </a>
+    {% endif %}
+    {% if alertes.candidat_ghost %}
+    <a href="/?alerte=candidat_ghost{% if filtres_avances %}&amp;filtres_avances=1{% endif %}">
+      👻 {{ alertes.candidat_ghost }} candidat{{ "s" if alertes.candidat_ghost > 1 }} au ghosting
+      (plus de {{ seuil_ghost }} jours)
+    </a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {# Filtres : Personne toujours visible (R2-R4), le reste masqué (R5-R6) #}
+  <form class="filtres" method="get" action="/">
+    <input type="text" name="filtre_personne" placeholder="Personne…"
+           value="{{ filtres.filtre_personne }}" aria-label="Filtrer par personne">
+    <button type="submit" class="secondaire">Filtrer</button>
+    <a class="discret" href="/">Effacer les filtres</a>
+    <button type="button" class="secondaire" id="bouton-filtres-avances"
+            aria-expanded="{{ 'true' if filtres_avances else 'false' }}"
+            aria-controls="filtres-avances">Filtres avancés</button>
+    <div id="filtres-avances" class="filtres-avances{% if not filtres_avances %} cache{% endif %}">
+      <input type="text" name="filtre_statut" placeholder="Statut…"
+             value="{{ filtres.filtre_statut }}" aria-label="Filtrer par statut">
+      <input type="text" name="filtre_telephone" placeholder="Téléphone…"
+             value="{{ filtres.filtre_telephone }}" aria-label="Filtrer par téléphone">
+      <input type="text" name="filtre_email" placeholder="Email…"
+             value="{{ filtres.filtre_email }}" aria-label="Filtrer par email">
+      <input type="text" name="filtre_prestation" placeholder="Prestation…"
+             value="{{ filtres.filtre_prestation }}" aria-label="Filtrer par prestation">
+      <input type="text" name="filtre_detail" placeholder="Détail prestation…"
+             value="{{ filtres.filtre_detail }}" aria-label="Filtrer par détail de prestation">
+      <input type="text" name="filtre_provenance" placeholder="Provenance…"
+             value="{{ filtres.filtre_provenance }}" aria-label="Filtrer par provenance">
+      <input type="text" name="filtre_action" placeholder="Action…"
+             value="{{ filtres.filtre_action }}" aria-label="Filtrer par action du contact">
+      <input type="text" name="filtre_canal" placeholder="Canal…"
+             value="{{ filtres.filtre_canal }}" aria-label="Filtrer par canal">
+      <input type="text" name="filtre_photographe" placeholder="Photographe…"
+             value="{{ filtres.filtre_photographe }}" aria-label="Filtrer par action de la photographe">
+      <input type="text" name="filtre_commentaire" placeholder="Commentaire…"
+             value="{{ filtres.filtre_commentaire }}" aria-label="Filtrer par commentaire">
+      <input type="text" name="filtre_etat" placeholder="État (ouvert, Ghost…)"
+             value="{{ filtres.filtre_etat }}" aria-label="Filtrer par état du dossier">
+    </div>
+  </form>
+
+  {% if alerte_active %}
+  <p class="aide">
+    Vue d'alerte active :
+    {% if alerte_active == "sans_mouvement" %}
+    dossiers ouverts sans mouvement depuis plus de {{ seuil_alerte }} jours
+    et moins de {{ seuil_ghost }} jours —
+    <a href="/">revenir à tous les dossiers</a>
+    {% else %}
+    candidats au ghosting (plus de {{ seuil_ghost }} jours) —
+    <a href="/">revenir à tous les dossiers</a>
+    {% endif %}
+  </p>
+  {% endif %}
+
+  {% if groupes %}
+  {% for _groupe in groupes %}
+  <h3 class="date-groupe">{{ _groupe.date | date_fr }}</h3>
+  <hr class="separation-dates">
+  <div class="grille-dossiers">
+    {% for _carte in _groupe.cartes %}
+    <a class="carte-dossier{% if _carte.candidat_ghost %} candidat-ghost{% elif _carte.sans_mouvement %} sans-mouvement{% endif %}"
+       href="/dossier/{{ _carte.id }}">
+      <span class="carte-personne">{{ _carte.personne }}</span>
+      <span class="carte-statut">{{ _carte.statut or "statut inconnu" }}</span>
+      <span class="carte-prestation">
+        {{ _carte.prestation or "prestation inconnue" }}{% if _carte.detail %} — {{ _carte.detail }}{% endif %}
+      </span>
+      <span class="carte-etat">{{ _carte.etat }}</span>
+      {% if _carte.candidat_ghost %}
+      <span class="badge badge-ghost">candidat au ghosting</span>
+      {% elif _carte.sans_mouvement %}
+      <span class="badge badge-sans-mouvement">sans mouvement</span>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% if total_pages > 1 %}
+  <nav class="pagination">
+    {% if page > 1 %}<a href="{{ url_page_precedente }}">← Précédent</a>{% endif %}
+    <span>Page {{ page }} / {{ total_pages }}</span>
+    {% if page < total_pages %}<a href="{{ url_page_suivante }}">Suivant →</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="vide">Aucun dossier ne correspond aux filtres actuels : créez-en un
+    avec « + Dossier ».</p>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Filtres avancés : le bouton déplie la zone masquée (R5-R6). L'état
+  // déplié voyage dans l'URL (filtres_avances=1) pour survivre à Filtrer.
+  var bouton = document.getElementById("bouton-filtres-avances");
+  var zone = document.getElementById("filtres-avances");
+  if (bouton && zone) {
+    bouton.addEventListener("click", function () {
+      var deplie = !zone.classList.contains("cache");
+      zone.classList.toggle("cache", deplie);
+      bouton.setAttribute("aria-expanded", deplie ? "false" : "true");
+      var champ = document.createElement("input");
+      champ.type = "hidden";
+      champ.name = "filtres_avances";
+      champ.value = deplie ? "0" : "1";
+      bouton.form.appendChild(champ);
+      bouton.form.submit();
+    });
+  }
+</script>
+{% endblock %}
