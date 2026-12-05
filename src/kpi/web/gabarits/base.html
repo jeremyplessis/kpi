@@ -241,20 +241,50 @@
     .carte-personne { font-weight: 600; }
     .carte-statut, .carte-prestation { font-size: .9rem; color: var(--encre-doux); }
     .carte-etat { font-weight: 600; color: var(--accent); }
-    a.carte-dossier.sans-mouvement {
-      border-left: 4px solid #d97706; background: #fffbeb;
+    /* Code couleur du statut des dossiers (92), palette officielle :
+       en cours = vert clair, sans mouvement = bleu, candidat au
+       ghosting et ghosté = jaune, fermé = neutre beige/sapin. */
+    a.carte-dossier.carte-en-cours {
+      border-left: 4px solid #ABA857;   /* vert clair foncé (nuance du 03) */
+      background: #E8E6D0;              /* vert clair très clair (nuance du 03) */
     }
-    a.carte-dossier.candidat-ghost, .entete-dossier.candidat-ghost {
-      border-left: 4px solid #dc2626; background: #fef2f2;
+    a.carte-dossier.carte-sans-mouvement {
+      border-left: 4px solid #92AFA6;  /* bleu foncé (nuance du 02 bleu) */
+      background: #E3E8E3;              /* bleu clair (nuance du 02 bleu) */
     }
-    .entete-dossier.sans-mouvement { border-left: 4px solid #d97706; }
+    a.carte-dossier.carte-candidat-ghost {
+      border-left: 4px solid #DAB941;  /* jaune foncé (nuance du 01 jaune) */
+      background: #F1E3A1;              /* jaune clair (nuance du 01 jaune) */
+    }
+    a.carte-dossier.carte-ghoste {
+      border-left: 4px solid #DAB941;  /* jaune foncé (nuance du 01 jaune) */
+      background: #F1EAC9;             /* jaune très clair (nuance du 01 jaune) */
+    }
+    a.carte-dossier.carte-ferme {
+      border-left: 4px solid #B4B6B1;  /* sapin clair (nuance du 06 sapin) */
+      background: #EAE6DC;              /* beige foncé (nuance du 05 beige) */
+      color: #757B74;                   /* sapin doux : texte atténué */
+    }
+    .entete-dossier.carte-en-cours { border-left: 4px solid #ABA857; }
+    .entete-dossier.carte-sans-mouvement { border-left: 4px solid #92AFA6; }
+    .entete-dossier.carte-candidat-ghost,
+    .entete-dossier.carte-ghoste { border-left: 4px solid #DAB941; }
+    .entete-dossier.carte-ferme { border-left: 4px solid #B4B6B1; }
     .badge {
       display: inline-block; font-size: .78rem; padding: .1rem .5rem;
       border-radius: 999px; border: 1px solid var(--bord);
       color: var(--encre-doux); margin-right: .3rem;
     }
-    .badge-ghost { border-color: #dc2626; color: #dc2626; }
-    .badge-sans-mouvement { border-color: #d97706; color: #b45309; }
+    .badge-ghost {
+      border-color: #DAB941;            /* jaune foncé (nuance du 01 jaune) */
+      background: #F1E3A1;             /* jaune clair (nuance du 01 jaune) */
+      color: #353F38;                  /* sapin : texte lisible sur fond clair */
+    }
+    .badge-sans-mouvement {
+      border-color: #92AFA6;            /* bleu foncé (nuance du 02 bleu) */
+      background: #E3E8E3;             /* bleu clair (nuance du 02 bleu) */
+      color: #353F38;                   /* sapin : texte lisible sur fond clair */
+    }
     /* Type de personne : prospect (jaune) / client (vert), palette officielle */
     .badge-prospect {
       border-color: #DAB941;            /* jaune foncé (nuance du 01 jaune) */
@@ -282,7 +312,7 @@
       <nav>
         {# Onglet actif : la page courante définit la variable onglet_actif
            (evenements, kpi ou listes) pour souligner sa navigation. #}
-        <a href="/" class="{% if onglet_actif is defined and onglet_actif == 'evenements' %}actif{% endif %}"{% if onglet_actif is defined and onglet_actif == 'evenements' %} aria-current="page"{% endif %}>Evénements</a>
+        <a href="/" class="{% if onglet_actif is defined and onglet_actif == 'evenements' %}actif{% endif %}"{% if onglet_actif is defined and onglet_actif == 'evenements' %} aria-current="page"{% endif %}>Dossiers</a>
         <a href="/kpi" class="{% if onglet_actif is defined and onglet_actif == 'kpi' %}actif{% endif %}"{% if onglet_actif is defined and onglet_actif == 'kpi' %} aria-current="page"{% endif %}>KPI</a>
         <a href="/listes" class="{% if onglet_actif is defined and onglet_actif == 'listes' %}actif{% endif %}"{% if onglet_actif is defined and onglet_actif == 'listes' %} aria-current="page"{% endif %}>Listes</a>
       </nav>

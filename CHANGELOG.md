@@ -11,6 +11,12 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Onglet « Dossiers »** : L'onglet principal de l'application, anciennement « Evénements », s'appelle désormais « Dossiers » 🏷️
+  *Un libellé fidèle au contenu de la page : la liste de vos dossiers de suivi. Rien d'autre ne change — mêmes adresses, mêmes favoris*
+
+- **Code couleur des dossiers** : Chaque carte de la liste porte un liseré de couleur qui révèle d'un coup d'œil où elle en est, dans la palette de la charte graphique 🎨
+  *Vert clair = en cours 🟢, bleu = sans mouvement 🔵, jaune = candidat au ghosting ou ghosté 🟡, gris discret = fermé (Confirmation ou Refus) ⚪. L'écran d'un dossier reprend le même liseré dans son en-tête*
+
 - **Étiquettes colorées pour le type de contact** : Le statut « prospect » ou « client » s'affiche désormais en étiquette visible, dans la couleur de la charte graphique 🏷️
   *Dans la liste des dossiers comme dans l'écran d'un dossier : vert pour un client 🟢, jaune pour un prospect à transformer 🟡, gris « statut inconnu » si aucun statut n'a encore été saisi. Un seul regard suffit pour repérer qui reste à convertir*
 
@@ -31,12 +37,15 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 🐛 Corrections de bugs
 
+- **Liseré de l'en-tête d'un dossier** : Le filet de couleur signalant un dossier « sans mouvement » ou « candidat au ghosting » s'affiche désormais dans l'écran du dossier 🐞
+  *Auparavant il n'apparaissait jamais : le signal d'inactivité n'était pas calculé sur cet écran*
+
 - **Alertes sans doublon** : Un dossier silencieux depuis plus de 30 jours ne compte plus dans les « sans mouvement » 🐞
   *Il n'apparaît que comme « candidat au ghosting » : les deux alertes sont désormais disjointes — dans le bandeau, les listes filtrées et la surbrillance des cartes*
 
 ### 📚 Documentation
 
-- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, écran Evénements, alertes, étiquettes prospect/client) et la documentation technique (architecture, fermeture des dossiers, paramètres) 📖
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, onglet « Dossiers », code couleur des statuts, alertes, étiquettes prospect/client) et la documentation technique (architecture, fermeture des dossiers, paramètres) 📖
 
 ---
 

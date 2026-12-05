@@ -1919,14 +1919,15 @@ class TestOngletActif(unittest.TestCase):
         """Compte les liens de navigation portant la classe active."""
         return _html.count('class="actif"')
 
-    def test_onglet_evenements_actif_sur_saisie(self) -> None:
-        """Page « / » : l'onglet Evénements est souligné, lui seul."""
+    def test_onglet_dossiers_actif_sur_saisie(self) -> None:
+        """Page « / » : l'onglet Dossiers est souligné, lui seul."""
         _html = self._page("/")
         self.assertIn(
-            '<a href="/" class="actif" aria-current="page">Evénements</a>',
+            '<a href="/" class="actif" aria-current="page">Dossiers</a>',
             _html,
         )
         self.assertEqual(self._nb_onglets_actifs(_html), 1)
+        self.assertNotIn(">Evénements</a>", _html)
 
     def test_onglet_kpi_actif_sur_consultation(self) -> None:
         """Page « /kpi » : l'onglet KPI est souligné, lui seul."""
@@ -2561,10 +2562,10 @@ class TestAlertesInactivite(unittest.TestCase):
         self.assertIn("depuis plus de 7 jours", _reponse.text)
         self.assertIn("1 candidat au ghosting", _reponse.text)
         self.assertNotIn("2 dossier", _reponse.text)
-        # Surbrillance et badge sur les cartes rendues.
-        self.assertIn('<a class="carte-dossier candidat-ghost"',
+        # Surbrillance et badge sur les cartes rendues (palette 92).
+        self.assertIn('class="carte-dossier carte-candidat-ghost"',
                       _reponse.text)
-        self.assertIn('<a class="carte-dossier sans-mouvement"',
+        self.assertIn('class="carte-dossier carte-sans-mouvement"',
                       _reponse.text)
         self.assertIn("candidat au ghosting</span>", _reponse.text)
 
@@ -2609,6 +2610,70 @@ class TestAlertesInactivite(unittest.TestCase):
         _reponse = self._client.get("/?alerte=candidat_ghost")
         self.assertNotIn("Ancien", _reponse.text)
 
+    def test_code_couleur_des_statuts(self) -> None:
+        """Chaque carte porte la classe de couleur de son statut (92).
+
+        Valeurs témoins : dossier actif (hier) → ``carte-en-cours`` ;
+        dossier figé (10 jours) → ``carte-sans-mouvement`` ; dossier
+        ancien (40 jours) fermé Ghost → ``carte-ghoste`` ; dossier
+        refusé → ``carte-ferme``. Le dossier ghosté ne porte plus la
+        classe du candidat au ghosting (priorité ghosté).
+        """
+        from datetime import timedelta
+        self._creer_dossier(
+            "Actif", (date.today() - timedelta(days=1)).isoformat()
+        )
+        self._creer_dossier(
+            "Figé", (date.today() - timedelta(days=10)).isoformat()
+        )
+        self._creer_dossier(
+            "Ancien", (date.today() - timedelta(days=40)).isoformat()
+        )
+        self._creer_dossier(
+            "Refusé", (date.today() - timedelta(days=1)).isoformat()
+        )
+        # Le Refus du contact ferme le dossier « Refusé » (règle métier).
+        self._client.post(
+            "/evenements",
+            data={"date": date.today().isoformat(), "personne": "Refusé",
+                  "action_public": "Refus", "dossier": "4"},
+        )
+        # Fermeture manuelle Ghost du dossier « Ancien ».
+        self._client.post("/dossier/3/ghost")
+        _reponse = self._client.get("/")
+        self.assertEqual(_reponse.status_code, 200)
+        _html = _reponse.text
+        self.assertIn('class="carte-dossier carte-en-cours"', _html)
+        self.assertIn('class="carte-dossier carte-sans-mouvement"', _html)
+        self.assertIn('class="carte-dossier carte-ghoste"', _html)
+        self.assertIn('class="carte-dossier carte-ferme"', _html)
+        self.assertNotIn(
+            'class="carte-dossier carte-candidat-ghost"', _html
+        )
+
+    def test_entete_dossier_meme_code_couleur(self) -> None:
+        """L'en-tête de l'écran du dossier suit le code couleur (92).
+
+        Valeurs témoins : un dossier candidat au ghosting (40 jours)
+        porte le liseré jaune ``carte-candidat-ghost`` ; un dossier
+        actif porte ``carte-en-cours``.
+        """
+        from datetime import timedelta
+        self._creer_dossier(
+            "Actif", (date.today() - timedelta(days=1)).isoformat()
+        )
+        self._creer_dossier(
+            "Ancien", (date.today() - timedelta(days=40)).isoformat()
+        )
+        _detail = self._client.get("/dossier/2")
+        self.assertEqual(_detail.status_code, 200)
+        self.assertIn('class="entete-dossier carte-candidat-ghost"',
+                      _detail.text)
+        _detail = self._client.get("/dossier/1")
+        self.assertEqual(_detail.status_code, 200)
+        self.assertIn('class="entete-dossier carte-en-cours"',
+                      _detail.text)
+
     def test_seuils_parametrables(self) -> None:
         """Le seuil d'alerte se règle via la table parametre."""
         from datetime import timedelta
@@ -2622,7 +2687,7 @@ class TestAlertesInactivite(unittest.TestCase):
             "Figé", (date.today() - timedelta(days=5)).isoformat()
         )
         _reponse = self._client.get("/")
-        self.assertIn('<a class="carte-dossier sans-mouvement"',
+        self.assertIn('class="carte-dossier carte-sans-mouvement"',
                       _reponse.text)
 
     def test_edition_des_seuils_depuis_listes(self) -> None:
