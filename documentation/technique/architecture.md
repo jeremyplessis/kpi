@@ -327,6 +327,45 @@ flowchart LR
     B1 & B2 & B3 --> L[Liste des dossiers<br/>+ écran du dossier]
 ```
 
+#### 🎨 Code couleur du statut des dossiers (92)
+
+Chaque carte de la liste porte un liseré gauche de 4 px dont la couleur,
+issue exclusivement de la palette officielle, code le statut du dossier.
+L'onglet de navigation vers « / » est libellé « Dossiers » (anciennement
+« Evénements ») ; routes et identifiants internes sont inchangés.
+
+La classe CSS est choisie par le filtre Jinja2 `classe_etat_dossier`
+(`src/kpi/web/routes.py`, même mécanisme que `classe_statut`) à partir
+des champs de la carte (`ferme`, `etat`, signaux) — aucune requête SQL
+supplémentaire :
+
+| Priorité | Statut | Classe | Liseré / fond (palette) |
+|---|---|---|---|
+| 1 | ghosté (fermé, motif Ghost) | `carte-ghoste` | #DAB941 / #F1EAC9 (jaune) |
+| 2 | fermé (Confirmation, Refus) | `carte-ferme` | #B4B6B1 / #EAE6DC, texte #757B74 (neutre) |
+| 3 | candidat au ghosting | `carte-candidat-ghost` | #DAB941 / #F1E3A1 (jaune) |
+| 4 | sans mouvement | `carte-sans-mouvement` | #92AFA6 / #E3E8E3 (bleu) |
+| 5 | en cours | `carte-en-cours` | #ABA857 / #E8E6D0 (vert clair) |
+
+Le candidat au ghosting et le dossier ghosté partagent la famille jaune
+(le candidat est en route vers le ghosting) ; les badges texte et la
+nuance de fond les distinguent. Les signaux d'inactivité ne marquent que
+les dossiers ouverts (R8), donc jamais en conflit avec les statuts
+fermés. L'en-tête de l'écran du dossier (`dossier_detail.html`) reprend
+le même liseré : `page_dossier()` marque donc aussi les signaux de sa
+carte via `_marquer_signaux()`.
+
+```mermaid
+flowchart LR
+    C[carte du dossier<br/>ferme / etat / signaux] --> F["filtre<br/>classe_etat_dossier"]
+    F -->|fermé + Ghost| G1["carte-ghoste 🟡"]
+    F -->|fermé| G2["carte-ferme ⚪"]
+    F -->|candidat ghost| G3["carte-candidat-ghost 🟡"]
+    F -->|sans mouvement| G4["carte-sans-mouvement 🔵"]
+    F -->|ouvert| G5["carte-en-cours 🟢"]
+    G1 & G2 & G3 & G4 & G5 --> L[Liste des dossiers<br/>+ en-tête du dossier]
+```
+
 #### ⏰ Signaux d'inactivité et paramètres (R1-R7)
 
 Deux seuils indépendants, stockés dans la table `parametre`
@@ -341,7 +380,7 @@ Les deux signaux sont **disjoints** (R8) : au-delà du seuil de ghosting,
 le badge « candidat au ghosting » remplace la surbrillance et le dossier
 quitte la catégorie « sans mouvement » (décompte et vue filtrée).
 
-Le bandeau d'alertes de l'écran « Evénements » compte les deux listes
+Le bandeau d'alertes de l'écran « Dossiers » compte les deux listes
 (`DossierRepository.compter_alertes()`), indépendamment des filtres, et
 chacune s'ouvre en un clic (`/?alerte=sans_mouvement` ou
 `/?alerte=candidat_ghost`) : ce sont des filtres présélectionnés de la

@@ -157,6 +157,27 @@ def classe_statut(_statut: str | None) -> str:
     return "badge"
 
 
+def classe_etat_dossier(_carte: dict | None) -> str:
+    """Classe CSS du code couleur du statut d'un dossier (92).
+
+    Priorité : ghosté (fermé avec le motif Ghost) > fermé
+    (Confirmation ou Refus) > candidat au ghosting > sans mouvement >
+    en cours. Les clés absentes d'une carte replient sur « en cours »
+    (robustesse pour les gabarits partiels).
+    """
+    if not _carte:
+        return "carte-en-cours"
+    if _carte.get("ferme"):
+        if str(_carte.get("etat") or "").strip().lower() == "ghost":
+            return "carte-ghoste"
+        return "carte-ferme"
+    if _carte.get("candidat_ghost"):
+        return "carte-candidat-ghost"
+    if _carte.get("sans_mouvement"):
+        return "carte-sans-mouvement"
+    return "carte-en-cours"
+
+
 def _bornes_annees_mois(
     _evenements: list[EvenementSuivi],
 ) -> tuple[tuple[int, int], tuple[int, int]] | None:
@@ -187,6 +208,7 @@ class ApplicationWeb:
         self.modeles.env.filters["date_fr"] = formater_date_fr
         self.modeles.env.filters["mois02"] = formater_mois_02d
         self.modeles.env.filters["classe_statut"] = classe_statut
+        self.modeles.env.filters["classe_etat_dossier"] = classe_etat_dossier
         self.modeles.env.globals["version"] = __version__
         self.modeles.env.globals["url_changelog"] = self._url_changelog()
         self.application = FastAPI(title="Suivi d'activité")
@@ -690,10 +712,24 @@ class ApplicationWeb:
             _personne = PersonneRepository(_base).obtenir(
                 _dossier.personne_id
             )
+            _parametres = ParametreRepository(_base)
+            _seuil_alerte = self._lire_seuil(
+                _parametres.obtenir("seuil_alerte_jours"), 7
+            )
+            _seuil_ghost = self._lire_seuil(
+                _parametres.obtenir("seuil_inactivite_jours"), 30
+            )
             _cartes = _dossiers.lister_cartes()
             _carte = next(
                 (_c for _c in _cartes if _c["id"] == _identifiant), None
             )
+            if _carte is not None:
+                # L'en-tête du dossier suit le même code couleur que la
+                # liste : les signaux d'inactivité y sont donc marqués
+                # (92).
+                self._marquer_signaux(
+                    [_carte], _seuil_alerte, _seuil_ghost
+                )
             _contexte = {
                 "requete": _requete,
                 "dossier": _dossier,

@@ -18,7 +18,7 @@
     <a class="discret" href="/">← Tous les dossiers</a>
   </div>
 
-  <div class="entete-dossier{% if carte and carte.candidat_ghost %} candidat-ghost{% elif carte and carte.sans_mouvement %} sans-mouvement{% endif %}">
+  <div class="entete-dossier {{ carte | classe_etat_dossier }}">
     <p>
       <strong>{{ personne.nom }}</strong>
     </p>

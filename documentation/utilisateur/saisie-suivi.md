@@ -47,7 +47,8 @@ flowchart TD
 > la demande de bout en bout. Quand elle vous répond, cliquez simplement sur
 > « Ajouter un événement » — Léa et le dossier sont déjà présélectionnés.
 
-L'écran « Evénements » affiche la **liste des dossiers** : c'est votre tableau
+L'écran « **Dossiers** » (le premier onglet de la navigation, anciennement
+« Evénements ») affiche la **liste des dossiers** : c'est votre tableau
 de bord du suivi. Chaque dossier est le fil conducteur d'une demande (une
 personne + une prestation + les événements qui en découlent).
 
@@ -120,6 +121,26 @@ colorée** :
 
 **Cliquer sur une carte ouvre l'écran du dossier.**
 
+### 🎨 Le code couleur des statuts
+
+Chaque carte porte un **liseré de couleur à gauche** (issu de la charte
+graphique) qui dit d'un coup d'œil où en est le dossier :
+
+| Liseré | Statut | Signification |
+|---|---|---|
+| 🟢 vert clair | **en cours** | dossier ouvert, aucune alerte |
+| 🔵 bleu | **sans mouvement** | ouvert, sans événement depuis 7 à 30 jours |
+| 🟡 jaune | **candidat au ghosting** | ouvert, sans événement depuis plus de 30 jours |
+| ⚪ gris | **fermé** | clôturé (Confirmation ou Refus), texte atténué |
+| 🟡 jaune, fond très clair | **ghosté** | clôturé avec le motif Ghost |
+
+Le jaune signale tout ce qui touche au ghosting : un dossier **candidat**
+(jaune vif, encore ouvert) est en route vers le ghosting ; un dossier
+**ghosté** (fond jaune très clair) est définitivement clôturé. Un dossier
+fermé autrement (Confirmation ou Refus) devient discret en gris-beige pour
+laisser la vedette aux dossiers actifs. L'écran d'un dossier reprend le même
+liseré dans son en-tête.
+
 ### ⏰ Les alertes d'inactivité
 
 Un bandeau en haut de la liste signale les dossiers qui n'ont pas bougé :
@@ -130,7 +151,7 @@ Un bandeau en haut de la liste signale les dossiers qui n'ont pas bougé :
 
 Les deux alertes sont **disjointes** : un dossier silencieux depuis plus de
 30 jours ne compte que comme candidat au ghosting (sa carte porte uniquement
-le badge 👻, sans surbrillance ⏰).
+le badge 👻, avec le liseré jaune 🟡 et non le bleu 🔵).
 Chaque alerte est un lien : il affiche la liste des dossiers concernés (les
 cartes concernées sont aussi mises en surbrillance dans la liste normale).
 Les deux délais sont **paramétrables**. Le bandeau disparaît quand tout est à
