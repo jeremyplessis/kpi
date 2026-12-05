@@ -7,6 +7,36 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
+## 🔜 **À venir** *(Next Release)*
+
+### ✨ Nouveautés
+
+- **Dossiers de suivi** : Les événements d'une même demande sont désormais regroupés dans un « dossier », du premier contact jusqu'au refus ou à la confirmation 📇
+  *Chaque dossier a son écran dédié : coordonnées de la personne, état, événements dans l'ordre de saisie, et bouton « Ghost » pour classer un contact injoignable. Un nouvel événement ajouté à un dossier fermé le réouvre automatiquement*
+
+- **Coordonnées des contacts** : Le téléphone et l'email sont mémorisés pour chaque personne 👥
+  *Un numéro déjà connu refuse la création d'un doublon, avec un message clair. L'historique importé du classeur est rattaché aux dossiers automatiquement au premier lancement*
+
+- **Écran « Evénements » repensé** : Les dossiers s'affichent en cartes groupées par date, avec pagination et filtres avancés (action, canal, provenance, photographe, commentaire, état) 🌐
+  *Cliquer sur une carte ouvre l'écran du dossier ; les filtres secondaires se déploient via « Filtres avancés »*
+
+- **Nouveau dossier en un seul formulaire** : Le bouton « + Dossier » crée la personne, la prestation et le premier événement d'un seul geste 🆕
+  *Une personne existante est reconnue par son nom ou son téléphone ; une prestation inédite peut être créée au passage*
+
+- **Alertes d'inactivité** : Un bandeau en tête de l'écran « Evénements » signale les dossiers au repos ⏰
+  *« Sans mouvement » après 7 jours sans événement, « candidat au ghosting » après 30 jours. Chaque alerte ouvre en un clic la liste des dossiers concernée, et les deux délais sont paramétrables depuis l'écran « Listes »*
+
+### 🐛 Corrections de bugs
+
+- **Alertes sans doublon** : Un dossier silencieux depuis plus de 30 jours ne compte plus dans les « sans mouvement » 🐞
+  *Il n'apparaît que comme « candidat au ghosting » : les deux alertes sont désormais disjointes — dans le bandeau, les listes filtrées et la surbrillance des cartes*
+
+### 📚 Documentation
+
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, écran Evénements, alertes) et la documentation technique (architecture, fermeture des dossiers, paramètres) 📖
+
+---
+
 ## 🎉 **1.0.0** *(05 décembre 2026)*
 
 ### 🎊 Première version majeure !

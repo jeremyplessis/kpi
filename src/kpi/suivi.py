@@ -33,6 +33,8 @@ class EvenementSuivi:
     id: int | None = None
     #: Rang chronologique de saisie (calculé à l'enregistrement).
     ordre_saisie: int | None = None
+    #: Dossier rattaché (vide = règles automatiques d'ouverture/rattachement).
+    dossier_id: int | None = None
 
     @property
     def annee(self) -> int:

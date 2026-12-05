@@ -6,6 +6,7 @@ l'application ne construit jamais de SQL lui-même.
 """
 
 import unicodedata
+from dataclasses import dataclass
 from datetime import date
 
 from kpi.bdd.connexion import BaseDonnees
@@ -50,6 +51,58 @@ class ValeurUtiliseeError(Exception):
             f"« {_valeur} » ({_table}) est utilisée par "
             f"{_utilisations} événement(s)."
         )
+
+
+class TelephoneUtiliseError(Exception):
+    """Levée quand un téléphone déjà porté par une personne est ressaisi.
+
+    Deux personnes ne peuvent pas partager le même téléphone non vide
+    (demande D2) : la création d'une personne avec un téléphone existant
+    est refusée avec un message clair.
+    """
+
+    def __init__(self, _telephone: str, _personne: str) -> None:
+        """Mémorise le téléphone refusé et la personne qui le porte."""
+        self.telephone = _telephone
+        self.personne = _personne
+        super().__init__(
+            f"Le téléphone « {_telephone} » est déjà celui de "
+            f"« {_personne} »."
+        )
+
+
+@dataclass
+class Personne:
+    """Une personne suivie, avec ses coordonnées structurées (D2)."""
+
+    id: int
+    nom: str
+    telephone: str | None = None
+    email: str | None = None
+    #: Date ISO du premier événement au statut « client », jamais écrasée.
+    date_passage_client: str | None = None
+
+
+@dataclass
+class Dossier:
+    """Un dossier : une demande et les événements qui en découlent (D2)."""
+
+    id: int
+    personne_id: int
+    prestation_id: int | None = None
+    #: Nom lisible de la prestation (jointure de lecture, jamais saisi).
+    prestation: str | None = None
+    date_ouverture: str = ""
+    libelle: str | None = None
+    #: Motif de fermeture : Confirmation, Refus ou Ghost (None = ouvert).
+    fermeture_motif: str | None = None
+    #: Date ISO de la fermeture du dossier.
+    fermeture_date: str | None = None
+
+    def libelle_affichage(self) -> str:
+        """Libellé lisible du dossier pour les listes déroulantes."""
+        _texte = self.libelle or self.prestation or "Dossier"
+        return f"{_texte} ({self.date_ouverture})"
 
 
 class ReferentielRepository:
@@ -207,18 +260,107 @@ class PersonneRepository:
         """Mémorise la connexion à la base."""
         self._base = _base
 
-    def obtenir_ou_creer(self, _nom: str) -> int:
-        """Retourne l'identifiant d'une personne, en la créant si nécessaire."""
+    def obtenir_ou_creer(
+        self,
+        _nom: str,
+        _telephone: str | None = None,
+        _email: str | None = None,
+    ) -> int:
+        """Retourne l'identifiant d'une personne, en la créant si nécessaire.
+
+        Les coordonnées ne sont renseignées qu'à la création : une personne
+        existante n'est jamais modifiée par ce passage (demande D2).
+
+        :param _nom: nom exact de la personne.
+        :param _telephone: téléphone facultatif, enregistré si création.
+        :param _email: adresse email facultative, enregistrée si création.
+        :raises TelephoneUtiliseError: si la personne doit être créée et
+            que le téléphone est déjà porté par une autre personne.
+        """
         _curseur = self._base.connexion.execute(
             "SELECT id FROM personne WHERE nom = ?", (_nom,)
         )
         _ligne = _curseur.fetchone()
         if _ligne:
             return _ligne["id"]
+        _tel = _telephone.strip() if _telephone else ""
+        if _tel:
+            _ligne = self._base.connexion.execute(
+                "SELECT id, nom FROM personne "
+                "WHERE telephone = ? AND telephone != ''",
+                (_tel,),
+            ).fetchone()
+            if _ligne:
+                raise TelephoneUtiliseError(_tel, _ligne["nom"])
         _curseur = self._base.connexion.execute(
-            "INSERT INTO personne (nom) VALUES (?)", (_nom,)
+            "INSERT INTO personne (nom, telephone, email) VALUES (?, ?, ?)",
+            (_nom, _tel or None, _email or None),
         )
         return int(_curseur.lastrowid)
+
+    def obtenir(self, _identifiant: int) -> Personne | None:
+        """Retourne la personne avec ses coordonnées, ou None si inconnue."""
+        _ligne = self._base.connexion.execute(
+            "SELECT id, nom, telephone, email, date_passage_client "
+            "FROM personne WHERE id = ?",
+            (_identifiant,),
+        ).fetchone()
+        if not _ligne:
+            return None
+        return Personne(
+            id=_ligne["id"],
+            nom=_ligne["nom"],
+            telephone=_ligne["telephone"],
+            email=_ligne["email"],
+            date_passage_client=_ligne["date_passage_client"],
+        )
+
+    def definir_coordonnees(
+        self, _identifiant: int, _telephone: str | None, _email: str | None
+    ) -> None:
+        """Met à jour explicitement les coordonnées d'une personne.
+
+        :raises TelephoneUtiliseError: si le téléphone est déjà porté par
+            une autre personne que celle visée.
+        """
+        _tel = _telephone.strip() if _telephone else ""
+        if _tel:
+            _ligne = self._base.connexion.execute(
+                "SELECT id, nom FROM personne "
+                "WHERE telephone = ? AND telephone != '' AND id != ?",
+                (_tel, _identifiant),
+            ).fetchone()
+            if _ligne:
+                raise TelephoneUtiliseError(_tel, _ligne["nom"])
+        self._base.connexion.execute(
+            "UPDATE personne SET telephone = ?, email = ? WHERE id = ?",
+            (_tel or None, _email or None, _identifiant),
+        )
+
+    def telephone_utilise(self, _telephone: str) -> bool:
+        """Retourne True si un téléphone non vide est déjà porté."""
+        _tel = _telephone.strip()
+        if not _tel:
+            return False
+        _ligne = self._base.connexion.execute(
+            "SELECT 1 FROM personne WHERE telephone = ? AND telephone != ''",
+            (_tel,),
+        ).fetchone()
+        return _ligne is not None
+
+    def enregistrer_passage_client(
+        self, _identifiant: int, _date: str
+    ) -> None:
+        """Renseigne la date de passage client si elle ne l'est pas déjà.
+
+        La première date l'emporte : un appel ultérieur ne modifie rien
+        (demande D2, la personne ne devient cliente qu'une fois).
+        """
+        self._base.connexion.execute(
+            "UPDATE personne SET date_passage_client = ? "
+            "WHERE id = ? AND date_passage_client IS NULL",
+            (_date, _identifiant),
+        )
 
     def lister(self) -> list[str]:
         """Retourne les noms des personnes actives, triés par nom."""
@@ -264,6 +406,463 @@ class PersonneRepository:
         return None
 
 
+class DossierRepository:
+    """Accès à la table ``dossier`` (demande D2).
+
+    Un dossier regroupe les événements d'une même demande : il est ouvert
+    automatiquement à la première action « Demande » ou « Réservation »,
+    et reste ouvert tant qu'aucun de ses événements ne porte un refus du
+    contact ou une confirmation de la photographe.
+    """
+
+    def __init__(self, _base: BaseDonnees) -> None:
+        """Mémorise la connexion à la base."""
+        self._base = _base
+
+    #: Lecture d'un dossier avec le nom lisible de sa prestation.
+    REQUETE_LECTURE = """
+            SELECT d.id, d.personne_id, d.prestation_id,
+                   pe.nom AS prestation, d.date_ouverture, d.libelle,
+                   d.fermeture_motif, d.fermeture_date
+            FROM dossier d
+            LEFT JOIN prestation pe ON pe.id = d.prestation_id
+            """
+
+    def creer(
+        self,
+        _personne_id: int,
+        _date_ouverture: str,
+        _prestation_id: int | None = None,
+        _libelle: str | None = None,
+    ) -> int:
+        """Crée un dossier et retourne son identifiant.
+
+        :param _personne_id: personne concernée par la demande.
+        :param _date_ouverture: date ISO de l'événement ouvrant le dossier.
+        :param _prestation_id: prestation demandée, si connue.
+        :param _libelle: libellé libre, facultatif.
+        """
+        _curseur = self._base.connexion.execute(
+            "INSERT INTO dossier "
+            "(personne_id, prestation_id, date_ouverture, libelle) "
+            "VALUES (?, ?, ?, ?)",
+            (_personne_id, _prestation_id, _date_ouverture, _libelle),
+        )
+        return int(_curseur.lastrowid)
+
+    def _vers_dossier(self, _ligne) -> Dossier:
+        """Construit un dossier depuis une ligne de lecture SQL."""
+        return Dossier(
+            id=_ligne["id"],
+            personne_id=_ligne["personne_id"],
+            prestation_id=_ligne["prestation_id"],
+            prestation=_ligne["prestation"],
+            date_ouverture=_ligne["date_ouverture"],
+            libelle=_ligne["libelle"],
+            fermeture_motif=_ligne["fermeture_motif"],
+            fermeture_date=_ligne["fermeture_date"],
+        )
+
+    def obtenir(self, _identifiant: int) -> Dossier | None:
+        """Retourne le dossier portant cet identifiant, ou None."""
+        _ligne = self._base.connexion.execute(
+            self.REQUETE_LECTURE + " WHERE d.id = ?",
+            (_identifiant,),
+        ).fetchone()
+        return self._vers_dossier(_ligne) if _ligne else None
+
+    def ouvert_pour(self, _personne_id: int) -> Dossier | None:
+        """Retourne le dossier ouvert le plus récent d'une personne.
+
+        Un dossier est ouvert s'il n'a aucun événement ``action_public =
+        « Refus »`` ni ``action_photographe = « Confirmation »`` et s'il
+        ne porte aucune fermeture explicite (Ghost inclus, amendement
+        R1-R7).
+
+        :returns: le dossier ouvert le plus récent, ou None s'il n'y
+            en a aucun.
+        """
+        _ligne = self._base.connexion.execute(
+            self.REQUETE_LECTURE
+            + """
+            WHERE d.personne_id = ?
+              AND d.fermeture_motif IS NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM suivi_activite s
+                  JOIN action ap ON ap.id = s.action_public_id
+                  WHERE s.dossier_id = d.id AND ap.nom = 'Refus'
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM suivi_activite s
+                  JOIN action aph ON aph.id = s.action_photographe_id
+                  WHERE s.dossier_id = d.id AND aph.nom = 'Confirmation'
+              )
+            ORDER BY d.date_ouverture DESC, d.id DESC
+            LIMIT 1
+            """,
+            (_personne_id,),
+        ).fetchone()
+        return self._vers_dossier(_ligne) if _ligne else None
+
+    def lister_par_personne(self, _personne_id: int) -> list[Dossier]:
+        """Dossiers d'une personne, du plus récent au plus ancien."""
+        _curseur = self._base.connexion.execute(
+            self.REQUETE_LECTURE
+            + " WHERE d.personne_id = ?"
+            " ORDER BY d.date_ouverture DESC, d.id DESC",
+            (_personne_id,),
+        )
+        return [self._vers_dossier(_ligne) for _ligne in _curseur.fetchall()]
+
+    def lister_cartes(self) -> list[dict]:
+        """Cartes de dossiers pour l'écran « Evénements » (R7).
+
+        Chaque carte porte : personne, statut dérivé de la personne
+        (dernier statut connu de ses événements), prestation et détail,
+        état déduit, date du dernier événement et nombre de jours sans
+        mouvement. L'état et les signaux sont précalculés ici pour que
+        le filtrage et le rendu restent de simples lectures.
+        """
+        _curseur = self._base.connexion.execute(
+            self.REQUETE_LECTURE
+            + " ORDER BY d.date_ouverture DESC, d.id DESC"
+        )
+        _cartes: list[dict] = []
+        for _ligne in _curseur.fetchall():
+            _dossier = self._vers_dossier(_ligne)
+            _personne = self._base.connexion.execute(
+                "SELECT nom, telephone, email FROM personne WHERE id = ?",
+                (_dossier.personne_id,),
+            ).fetchone()
+            _derniere = self.date_dernier_evenement(_dossier.id)
+            _detail = self._base.connexion.execute(
+                """
+                SELECT dp.nom AS detail
+                FROM suivi_activite s
+                LEFT JOIN detail_prestation dp
+                    ON dp.id = s.detail_prestation_id
+                WHERE s.dossier_id = ? AND dp.nom IS NOT NULL
+                ORDER BY s.ordre_saisie DESC LIMIT 1
+                """,
+                (_dossier.id,),
+            ).fetchone()
+            _cartes.append({
+                "id": _dossier.id,
+                "personne": _personne["nom"] if _personne else "?",
+                "telephone":
+                    _personne["telephone"] if _personne else None,
+                "email": _personne["email"] if _personne else None,
+                "statut": self.statut_derive(_dossier.personne_id),
+                "prestation": _dossier.prestation,
+                "detail": _detail["detail"] if _detail else None,
+                "etat": self.etat_affichage(_dossier.id),
+                "ferme": _dossier.fermeture_motif is not None,
+                "date_ouverture": _dossier.date_ouverture,
+                "date_dernier": _derniere,
+                "jours_sans_mouvement": self._jours_sans_mouvement(
+                    _derniere
+                ),
+            })
+        return _cartes
+
+    def rattacher_orphelins(self) -> tuple[int, int]:
+        """Rattache les événements orphelins à des dossiers reconstruits.
+
+        Amendement R1-R7 : parcours des événements sans dossier
+        (``dossier_id`` NULL) par personne, dans l'ordre de saisie, en
+        rejouant les règles d'ouverture et de rattachement — une action
+        « Demande » ou « Réservation » ouvre un dossier, les événements
+        suivants s'y rattachent jusqu'à fermeture (Refus du contact ou
+        Confirmation de la photographe), un nouveau cycle ouvre un
+        nouveau dossier. Tout événement antérieur à une demande ouvre
+        un dossier implicite : aucun événement n'est perdu.
+
+        Idempotent : seuls les événements encore orphelins sont
+        traités, une seconde exécution ne change rien.
+
+        :returns: (nombre de dossiers créés, nombre d'événements
+            rattachés).
+        """
+        _lignes = self._base.connexion.execute(
+            """
+            SELECT s.id, s.personne_id, s.date, s.prestation_id,
+                   ap.nom AS action_public,
+                   aph.nom AS action_photographe
+            FROM suivi_activite s
+            LEFT JOIN action ap ON ap.id = s.action_public_id
+            LEFT JOIN action aph ON aph.id = s.action_photographe_id
+            WHERE s.dossier_id IS NULL
+            ORDER BY s.personne_id, s.ordre_saisie ASC, s.id ASC
+            """
+        ).fetchall()
+        _courants: dict[int, int | None] = {}
+        _dossiers_crees = 0
+        _evenements_rattaches = 0
+        for _ligne in _lignes:
+            _pid = int(_ligne["personne_id"])
+            _courant = _courants.get(_pid)
+            _action = str(_ligne["action_public"] or "")
+            if _action in self.ACTIONS_OUVERTURE or _courant is None:
+                # Nouvelle demande, ou événement antérieur à toute
+                # demande : ouverture d'un dossier (implicite le cas
+                # échéant) portant la prestation de l'événement.
+                _courant = self.creer(
+                    _pid,
+                    str(_ligne["date"]),
+                    _ligne["prestation_id"],
+                )
+                _dossiers_crees += 1
+            self._base.connexion.execute(
+                "UPDATE suivi_activite SET dossier_id = ? WHERE id = ?",
+                (_courant, _ligne["id"]),
+            )
+            _evenements_rattaches += 1
+            if _action == "Refus":
+                self.fermer(_courant, "Refus", str(_ligne["date"]))
+                _courant = None
+            elif _ligne["action_photographe"] == "Confirmation":
+                self.fermer(
+                    _courant, "Confirmation", str(_ligne["date"])
+                )
+                _courant = None
+            _courants[_pid] = _courant
+        return (_dossiers_crees, _evenements_rattaches)
+
+    def statut_derive(self, _personne_id: int) -> str:
+        """Statut d'une personne : dernier statut connu de ses événements."""
+        _ligne = self._base.connexion.execute(
+            """
+            SELECT sc.nom AS statut
+            FROM suivi_activite s
+            JOIN statut_contact sc ON sc.id = s.statut_contact_id
+            WHERE s.personne_id = ?
+            ORDER BY s.ordre_saisie DESC
+            LIMIT 1
+            """,
+            (_personne_id,),
+        ).fetchone()
+        return str(_ligne["statut"]) if _ligne else ""
+
+    @staticmethod
+    def _jours_sans_mouvement(_date_derniere: str | None) -> int | None:
+        """Jours écoulés depuis la dernière date d'événement d'un dossier.
+
+        :returns: le nombre de jours, ou None si le dossier est vide ou
+            si la date est illisible.
+        """
+        if not _date_derniere:
+            return None
+        try:
+            _derniere = date.fromisoformat(str(_date_derniere))
+        except ValueError:
+            return None
+        return (date.today() - _derniere).days
+
+    # --- Amendement R1-R7 : fermeture explicite et signaux d'inactivité ---
+
+    #: Motifs de fermeture valides (Ghost = fermeture manuelle seule).
+    MOTIFS_FERMETURE = ("Confirmation", "Refus", "Ghost")
+
+    def fermer(
+        self, _dossier_id: int, _motif: str, _date: str
+    ) -> bool:
+        """Ferme un dossier avec un motif explicite.
+
+        :param _motif: motif de fermeture (Confirmation, Refus ou Ghost).
+        :param _date: date ISO de la fermeture.
+        :returns: True si le dossier était ouvert et désormais fermé.
+        """
+        if _motif not in self.MOTIFS_FERMETURE:
+            raise ValueError(f"Motif de fermeture inconnu : {_motif}")
+        _curseur = self._base.connexion.execute(
+            "UPDATE dossier SET fermeture_motif = ?, fermeture_date = ? "
+            "WHERE id = ? AND fermeture_motif IS NULL",
+            (_motif, _date, _dossier_id),
+        )
+        return bool(_curseur.rowcount)
+
+    def fermer_ghost(self, _dossier_id: int, _date: str) -> bool:
+        """Ferme un dossier avec le motif Ghost (action manuelle).
+
+        :returns: True si le dossier était ouvert et désormais fermé.
+        """
+        return self.fermer(_dossier_id, "Ghost", _date)
+
+    def rouvrir_si_ferme(self, _dossier_id: int) -> bool:
+        """Réouvre un dossier fermé si un nouvel événement le justifie.
+
+        Efface le motif et la date de fermeture : le dossier redevient
+        ouvert (amendement R1-R7, réouverture par ajout d'événement).
+
+        :returns: True si le dossier était fermé et désormais rouvert.
+        """
+        _curseur = self._base.connexion.execute(
+            "UPDATE dossier SET fermeture_motif = NULL, fermeture_date = "
+            "NULL WHERE id = ? AND fermeture_motif IS NOT NULL",
+            (_dossier_id,),
+        )
+        return bool(_curseur.rowcount)
+
+    #: Actions publiques qui marquent l'état d'un dossier ouvert (R7).
+    ACTIONS_MARQUANTES = ("Réservation", "RDV", "Devis", "Paiement")
+
+    #: Actions publiques qui ouvrent un dossier (règle D2, reprise par
+    #: le rattachement rétroactif R1-R7).
+    ACTIONS_OUVERTURE = ("Demande", "Réservation")
+
+    def etat_affichage(self, _dossier_id: int) -> str:
+        """État lisible d'un dossier, déduit de ses événements.
+
+        Dossier fermé → motif de fermeture ; dossier ouvert → dernier
+        événement marquant (Réservation, RDV, Devis, Paiement) dans
+        l'ordre de saisie, sinon « Demande » (premier événement
+        obligatoire de tout dossier).
+        """
+        _dossier = self.obtenir(_dossier_id)
+        if _dossier is None:
+            raise ValueError(f"Dossier inconnu : {_dossier_id}")
+        if _dossier.fermeture_motif:
+            return _dossier.fermeture_motif
+        # Repli hérité : dossiers fermés par événement avant l'amendement
+        # R1-R7 (colonnes de fermeture absentes des données importées).
+        _ligne = self._base.connexion.execute(
+            """
+            SELECT ap.nom AS action
+            FROM suivi_activite s
+            LEFT JOIN action ap ON ap.id = s.action_public_id
+            LEFT JOIN action aph ON aph.id = s.action_photographe_id
+            WHERE s.dossier_id = ?
+              AND (ap.nom = 'Refus' OR aph.nom = 'Confirmation')
+            ORDER BY s.ordre_saisie DESC
+            LIMIT 1
+            """,
+            (_dossier_id,),
+        ).fetchone()
+        if _ligne and _ligne["action"] == "Refus":
+            return "Refus"
+        if _ligne:
+            return "Confirmation"
+        _curseur = self._base.connexion.execute(
+            """
+            SELECT ap.nom AS action
+            FROM suivi_activite s
+            JOIN action ap ON ap.id = s.action_public_id
+            WHERE s.dossier_id = ?
+            ORDER BY s.ordre_saisie DESC
+            """,
+            (_dossier_id,),
+        ).fetchall()
+        for _evenement in _curseur:
+            if _evenement["action"] in self.ACTIONS_MARQUANTES:
+                return _evenement["action"]
+        return "Demande"
+
+    def date_dernier_evenement(self, _dossier_id: int) -> str | None:
+        """Date ISO du dernier événement du dossier (max de saisie/date)."""
+        _ligne = self._base.connexion.execute(
+            """
+            SELECT MAX(s.date) AS derniere
+            FROM suivi_activite s
+            WHERE s.dossier_id = ?
+            """,
+            (_dossier_id,),
+        ).fetchone()
+        return _ligne["derniere"] if _ligne else None
+
+    def compter_alertes(
+        self, _seuil_alerte_jours: int, _seuil_ghost_jours: int
+    ) -> tuple[int, int]:
+        """Décomptes d'alertes sur les dossiers ouverts (R1-R8).
+
+        Un dossier ouvert sans événement depuis plus de
+        ``_seuil_alerte_jours`` jours mais moins de
+        ``_seuil_ghost_jours`` jours est « sans mouvement » ; au-delà
+        de ``_seuil_ghost_jours`` jours il est « candidat au
+        ghosting ». Les deux catégories sont disjointes (R8). Le
+        comptage est indépendant des filtres de l'interface.
+
+        :returns: (nombre sans mouvement, nombre candidats ghosting).
+        """
+        _ligne = self._base.connexion.execute(
+            """
+            SELECT
+                SUM(CASE WHEN sans_mouvement >= ?
+                              AND sans_mouvement < ? THEN 1 ELSE 0 END),
+                SUM(CASE WHEN sans_mouvement >= ? THEN 1 ELSE 0 END)
+            FROM (
+                SELECT
+                    CAST(julianday('now') - julianday(
+                        MAX(s.date)) AS INTEGER) AS sans_mouvement
+                FROM suivi_activite s
+                JOIN dossier d ON d.id = s.dossier_id
+                WHERE d.fermeture_motif IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM suivi_activite s2
+                      JOIN action ap ON ap.id = s2.action_public_id
+                      WHERE s2.dossier_id = d.id AND ap.nom = 'Refus')
+                  AND NOT EXISTS (
+                      SELECT 1 FROM suivi_activite s3
+                      JOIN action aph ON aph.id = s3.action_photographe_id
+                      WHERE s3.dossier_id = d.id
+                        AND aph.nom = 'Confirmation')
+                GROUP BY d.id
+            )
+            """,
+            (_seuil_alerte_jours, _seuil_ghost_jours, _seuil_ghost_jours),
+        ).fetchone()
+        return (int(_ligne[0] or 0), int(_ligne[1] or 0))
+
+
+class ParametreRepository:
+    """Accès à la table ``parametre`` (amendement R1-R7).
+
+    Stocke les seuils paramétrables par l'utilisateurice :
+    ``seuil_alerte_jours`` (défaut 7, surbrillance « sans mouvement »)
+    et ``seuil_inactivite_jours`` (défaut 30, badge « candidat au
+    ghosting »).
+    """
+
+    #: Valeurs par défaut des paramètres connus (saisies numériques).
+    DEFAUTS = {
+        "seuil_alerte_jours": "7",
+        "seuil_inactivite_jours": "30",
+    }
+
+    def __init__(self, _base: BaseDonnees) -> None:
+        """Mémorise la connexion à la base."""
+        self._base = _base
+
+    def obtenir(self, _nom: str, _defaut: str | None = None) -> str:
+        """Retourne la valeur d'un paramètre, ou son défaut.
+
+        :param _nom: nom du paramètre.
+        :param _defaut: valeur de repli si le paramètre est absent
+            (défaut : valeur connue de :data:`DEFAUTS`, sinon chaine
+            vide).
+        """
+        _ligne = self._base.connexion.execute(
+            "SELECT valeur FROM parametre WHERE nom = ?",
+            (_nom,),
+        ).fetchone()
+        if _ligne:
+            return str(_ligne["valeur"])
+        if _defaut is not None:
+            return _defaut
+        return self.DEFAUTS.get(_nom, "")
+
+    def definir(self, _nom: str, _valeur: str) -> None:
+        """Enregistre la valeur d'un paramètre (insertion ou mise à jour).
+
+        :param _nom: nom du paramètre.
+        :param _valeur: valeur à conserver (texte simple).
+        """
+        self._base.connexion.execute(
+            "INSERT INTO parametre (nom, valeur) VALUES (?, ?) "
+            "ON CONFLICT(nom) DO UPDATE SET valeur = excluded.valeur",
+            (_nom, _valeur),
+        )
+
+
 class SuiviRepository:
     """Accès à la table principale ``suivi_activite``."""
 
@@ -272,6 +871,10 @@ class SuiviRepository:
         self._base = _base
         self._referentiels = ReferentielRepository(_base)
         self._personnes = PersonneRepository(_base)
+        self._dossiers = DossierRepository(_base)
+
+    #: Actions publiques qui ouvrent automatiquement un dossier (D2).
+    ACTIONS_OUVERTURE = ("Demande", "Réservation")
 
     def ajouter(self, _evenement: EvenementSuivi) -> int:
         """Enregistre un événement de suivi et retourne son identifiant.
@@ -279,8 +882,16 @@ class SuiviRepository:
         Les valeurs de référence inconnues sont créées automatiquement : la
         saisie de l'utilisatrice ne doit jamais être bloquée par une liste
         incomplète.
+
+        Règles de dossier (D2) : une action « Demande » ou « Réservation »
+        sans dossier précisé ouvre un dossier ; tout autre événement sans
+        dossier précisé est rattaché au dossier ouvert le plus récent de
+        la personne (aucun rattachement s'il n'y en a pas). Le premier
+        événement au statut « client » date le passage client de la
+        personne (jamais écrasé ensuite).
         """
         _personne_id = self._personnes.obtenir_ou_creer(_evenement.personne)
+        _dossier_id = self._resoudre_dossier(_personne_id, _evenement)
         if _evenement.ordre_saisie is not None:
             _ordre_saisie = _evenement.ordre_saisie
         else:
@@ -293,8 +904,8 @@ class SuiviRepository:
             INSERT INTO suivi_activite (
                 date, ordre_saisie, personne_id, statut_contact_id, action_public_id,
                 canal_id, provenance_id, prestation_id, detail_prestation_id,
-                action_photographe_id, canal2_id, commentaire
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                action_photographe_id, canal2_id, dossier_id, commentaire
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 _evenement.date.isoformat(),
@@ -308,10 +919,67 @@ class SuiviRepository:
                 self._id_referentiel("detail_prestation", _evenement.detail_prestation),
                 self._id_referentiel("action", _evenement.action_photographe),
                 self._id_referentiel("canal", _evenement.canal2),
+                _dossier_id,
                 _evenement.commentaire,
             ),
         )
+        self._maj_passage_client(_personne_id, _evenement)
+        self._maj_fermeture_dossier(_dossier_id, _evenement)
         return int(_curseur.lastrowid)
+
+    def _maj_fermeture_dossier(
+        self, _dossier_id: int | None, _evenement: EvenementSuivi
+    ) -> None:
+        """Applique les règles de fermeture du dossier (amendement R1-R7).
+
+        Un refus du contact ou une confirmation de la photographe ferme le
+        dossier (colonnes explicites) ; tout autre événement ajouté à un
+        dossier fermé le réouvre.
+        """
+        if _dossier_id is None:
+            return
+        if _evenement.action_public == "Refus":
+            self._dossiers.fermer(
+                _dossier_id, "Refus", _evenement.date.isoformat()
+            )
+        elif _evenement.action_photographe == "Confirmation":
+            self._dossiers.fermer(
+                _dossier_id, "Confirmation", _evenement.date.isoformat()
+            )
+        else:
+            self._dossiers.rouvrir_si_ferme(_dossier_id)
+
+    def _resoudre_dossier(
+        self, _personne_id: int, _evenement: EvenementSuivi
+    ) -> int | None:
+        """Applique les règles d'ouverture et de rattachement de dossier.
+
+        :returns: l'identifiant du dossier de l'événement, ou None si
+            aucun dossier ne s'applique.
+        """
+        if _evenement.dossier_id is not None:
+            return _evenement.dossier_id
+        if _evenement.action_public in self.ACTIONS_OUVERTURE:
+            return self._dossiers.creer(
+                _personne_id,
+                _evenement.date.isoformat(),
+                self._id_referentiel("prestation", _evenement.prestation),
+            )
+        _ouvert = self._dossiers.ouvert_pour(_personne_id)
+        return _ouvert.id if _ouvert else None
+
+    def _maj_passage_client(
+        self, _personne_id: int, _evenement: EvenementSuivi
+    ) -> None:
+        """Date le passage client de la personne au premier événement client.
+
+        La date du premier événement au statut « client » est conservée ;
+        les événements ultérieurs ne la modifient jamais (D2).
+        """
+        if _evenement.statut_contact == "client":
+            self._personnes.enregistrer_passage_client(
+                _personne_id, _evenement.date.isoformat()
+            )
 
     def _id_referentiel(self, _table: str, _valeur: str | None) -> int | None:
         """Retourne l'identifiant d'une valeur de référence, None si vide."""
@@ -325,7 +993,7 @@ class SuiviRepository:
                    ap.nom AS action_public, c1.nom AS canal,
                    pr.nom AS provenance, pe.nom AS prestation,
                    dp.nom AS detail_prestation, aph.nom AS action_photographe,
-                   c2.nom AS canal2, s.commentaire
+                   c2.nom AS canal2, s.dossier_id, s.commentaire
             FROM suivi_activite s
             JOIN personne p ON p.id = s.personne_id
             LEFT JOIN statut_contact sc ON sc.id = s.statut_contact_id
@@ -343,6 +1011,15 @@ class SuiviRepository:
         _curseur = self._base.connexion.execute(self.REQUETE_LECTURE)
         return [self._vers_evenement(_ligne) for _ligne in _curseur.fetchall()]
 
+    def lister_par_dossier(self, _dossier_id: int) -> list[EvenementSuivi]:
+        """Événements d'un dossier, dans l'ordre de saisie (R7)."""
+        _curseur = self._base.connexion.execute(
+            self.REQUETE_LECTURE + " WHERE s.dossier_id = ?"
+            " ORDER BY s.ordre_saisie ASC",
+            (_dossier_id,),
+        )
+        return [self._vers_evenement(_ligne) for _ligne in _curseur.fetchall()]
+
     def _vers_evenement(self, _ligne) -> EvenementSuivi:
         """Construit un événement depuis une ligne de lecture SQL."""
         return EvenementSuivi(
@@ -358,6 +1035,7 @@ class SuiviRepository:
             detail_prestation=_ligne["detail_prestation"],
             action_photographe=_ligne["action_photographe"],
             canal2=_ligne["canal2"],
+            dossier_id=_ligne["dossier_id"],
             commentaire=_ligne["commentaire"],
         )
 
@@ -401,7 +1079,8 @@ class SuiviRepository:
                 date = ?, personne_id = ?, statut_contact_id = ?,
                 action_public_id = ?, canal_id = ?, provenance_id = ?,
                 prestation_id = ?, detail_prestation_id = ?,
-                action_photographe_id = ?, canal2_id = ?, commentaire = ?
+                action_photographe_id = ?, canal2_id = ?,
+                dossier_id = ?, commentaire = ?
             WHERE id = ?
             """,
             (
@@ -415,10 +1094,28 @@ class SuiviRepository:
                 self._id_referentiel("detail_prestation", _evenement.detail_prestation),
                 self._id_referentiel("action", _evenement.action_photographe),
                 self._id_referentiel("canal", _evenement.canal2),
+                _evenement.dossier_id,
                 _evenement.commentaire,
                 _identifiant,
             ),
         )
+        self._maj_passage_client(_personne_id, _evenement)
+        # Une modification qui introduit un refus ou une confirmation
+        # ferme le dossier visé (amendement R1-R7) ; elle ne rouvre pas
+        # un dossier fermé — seule l'ajout d'un événement le fait.
+        if _evenement.dossier_id is not None:
+            if _evenement.action_public == "Refus":
+                self._dossiers.fermer(
+                    _evenement.dossier_id,
+                    "Refus",
+                    _evenement.date.isoformat(),
+                )
+            elif _evenement.action_photographe == "Confirmation":
+                self._dossiers.fermer(
+                    _evenement.dossier_id,
+                    "Confirmation",
+                    _evenement.date.isoformat(),
+                )
 
     def supprimer(self, _identifiant: int) -> None:
         """Supprime définitivement un événement.

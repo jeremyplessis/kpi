@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}Suivi d'activité — listes{% endblock %}
+{% set onglet_actif = "listes" %}
 
 {% block contenu %}
 
@@ -77,6 +78,25 @@
     </form>
   </div>
   {% endfor %}
+</div>
+
+<div class="carte">
+  <h2 class="section">Seuils d'inactivité des dossiers</h2>
+  <p class="aide">
+    Ces deux délais pilotent les alertes de la liste des dossiers :
+    surbrillance « sans mouvement » et badge « candidat au ghosting ».
+    Un dossier fermé n'alerte plus.
+  </p>
+  <form method="post" action="/listes/parametres" class="filtres">
+    <label for="seuil_alerte_jours">Sans mouvement après (jours)</label>
+    <input type="number" id="seuil_alerte_jours" name="seuil_alerte_jours"
+           min="1" value="{{ parametres.seuil_alerte_jours }}" required>
+    <label for="seuil_inactivite_jours">Candidat ghosting après (jours)</label>
+    <input type="number" id="seuil_inactivite_jours"
+           name="seuil_inactivite_jours" min="1"
+           value="{{ parametres.seuil_inactivite_jours }}" required>
+    <button type="submit" class="secondaire">Enregistrer</button>
+  </form>
 </div>
 
 {% endblock %}

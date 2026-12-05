@@ -18,89 +18,127 @@ puis ouvre automatiquement votre navigateur sur l'écran de saisie.
 > 💡 **Sauvegarde** : pour sauvegarder vos données, il suffit de copier le fichier
 > `kpi.sqlite3` (à la racine du projet) — il contient tout le suivi.
 
-## ✍️ Saisir un événement
+## ✍️ Le suivi, organisé par dossier
 
 **Parcours de saisie, étape par étape** :
 
 ```mermaid
 flowchart TD
-    A["🏠 Double-clic sur KPI.command<br/>le navigateur s'ouvre sur la saisie"] --> B["👀 Voir les derniers événements"]
-    B --> C["➕ Cliquer sur « Ajouter un événement »"]
-    C --> D["📝 Remplir le formulaire<br/>(3 groupes : qui et quand,<br/>la demande, la réponse)"]
+    A["🏠 Double-clic sur KPI.command<br/>le navigateur s'ouvre sur les dossiers"] --> B["👀 Voir la liste des dossiers"]
+    B --> C["➕ Cliquer sur « + Dossier »"]
+    C --> D["📝 Renseigner personne,<br/>prestation, premier événement"]
     D --> E{"Tout est correct ?"}
     E -- "non" --> F["⚠️ Message d'erreur<br/>la saisie est conservée"]
     F --> D
-    E -- "oui" --> G["💾 Enregistrer"]
-    G --> H["✅ Événement ajouté en haut de la liste<br/>le nom de la personne est conservé"]
-    H --> I{"Autre événement pour<br/>la même personne ?"}
-    I -- "oui" --> C
-    I -- "non" --> J["👤 « nouvelle personne »<br/>ou « Fermer » le formulaire"]
+    E -- "oui" --> G["💾 Créer le dossier"]
+    G --> H["📂 Écran du dossier :<br/>personne, prestation, événements"]
+    H --> I{"Autre événement<br/>pour ce dossier ?"}
+    I -- "oui" --> J["➕ « Ajouter un événement »"]
+    J --> H
+    I -- "non" --> K["← Retour à la liste des dossiers"]
 ```
 
 > **Exemple concret** : Léa, contactée via Instagram, demande un devis pour un
-> mariage en juin. Cliquez sur « Ajouter un événement », laissez la date du jour,
-> tapez « Léa » dans le champ personne (elle est créée automatiquement), choisissez
-> « prospect », puis dans « La demande » : prestation « Mariage », action du contact
-> « Demande », canal « instagram », provenance « Instagram ». Enregistrez : la ligne
-> apparaît en haut des derniers événements. Le champ personne reste pré-rempli sur
-> « Léa » : quand elle vous répond, ajoutez directement un deuxième événement.
+> mariage en juin. Cliquez sur « + Dossier » : tapez « Léa » dans le champ
+> personne (elle est créée automatiquement avec son téléphone), choisissez
+> « prospect », puis prestation « Mariage » et détail « Famille ». Le premier
+> événement est pré-rempli : action « Demande », canal « instagram », provenance
+> « Instagram ». Créez le dossier : vous arrivez sur son écran, prêt à suivre
+> la demande de bout en bout. Quand elle vous répond, cliquez simplement sur
+> « Ajouter un événement » — Léa et le dossier sont déjà présélectionnés.
 
-L'écran se présente autour de la liste des **Derniers événements**, qui occupe toute
-la largeur par défaut. Le formulaire de saisie est **masqué** : un bouton
-« + Ajouter un événement » en haut de la liste l'affiche (la page se réorganise alors
-en deux colonnes). Un lien « Fermer » permet de le masquer à nouveau. Après un
-enregistrement, le formulaire reste visible pour enchaîner la saisie du même dossier.
-Il est organisé en trois groupes :
+L'écran « Evénements » affiche la **liste des dossiers** : c'est votre tableau
+de bord du suivi. Chaque dossier est le fil conducteur d'une demande (une
+personne + une prestation + les événements qui en découlent).
 
-| Groupe | Champs |
+## ➕ Créer un dossier
+
+Le bouton « **+ Dossier** » ouvre un formulaire en trois blocs :
+
+| Bloc | Champs |
 |---|---|
-| Qui et quand | date (pré-remplie avec le jour même), personne, statut |
-| La demande | prestation, détail, action du contact, canal, provenance |
-| La réponse de la photographe | action, canal de réponse, commentaire |
+| Personne | nom, téléphone, email, statut (prospect ou client) |
+| Prestation | nom (ex. Mariage, Séance), détail (ex. Famille, Nouveau-né) |
+| Premier événement (obligatoire) | date (le jour même par défaut), action du contact (« Demande » par défaut), canal, provenance, action de la photographe, canal de réponse, commentaire |
 
 Points importants :
 
-- **Personne** : le champ propose les noms déjà connus pendant la frappe ; un nom
-  absent de la liste est créé automatiquement, aucune manipulation séparée n'est
-  nécessaire ;
-- **Listes déroulantes** : elles sont modifiables à tout moment via le lien
-  « Listes » dans la barre de navigation (voir ci-dessous) ;
-- **Enregistrement** : après un enregistrement, le formulaire se réinitialise mais
-  **garde le nom de la personne** : pour saisir plusieurs événements concernant le
-  même contact, on enchaîne sans retaper le nom. Un lien « nouvelle personne »
-  réinitialise ce nom ;
+- **Personne** : le champ propose les noms déjà connus pendant la frappe ; une
+  personne existante est réutilisée telle quelle (ses coordonnées ne sont
+  jamais écrasées). Un nom inconnu est créé automatiquement avec le téléphone
+  et l'email saisis ; un téléphone déjà porté par un autre contact est refusé
+  avec un message ;
+- **Prestation** : le nom et le détail se choisissent dans les listes ; une
+  valeur absente est créée automatiquement — la saisie n'est jamais bloquée
+  par une liste incomplète ;
+- **Premier événement obligatoire** : la date est pré-remplie avec le jour
+  même et l'action du contact avec « Demande » ;
 - **Validation** : si un champ obligatoire manque ou si la date est incorrecte,
-  l'enregistrement est refusé avec un message explicatif et **la saisie est
-  intégralement conservée** : rien n'est perdu, on corrige et on enregistre à
-  nouveau.
+  la création est refusée avec un message explicatif et **la saisie est
+  intégralement conservée** : rien n'est perdu.
 
-## 📋 Les derniers événements
+À la création, vous arrivez directement sur **l'écran du dossier**.
 
-Le tableau affiche les interactions les plus récentes **en premier** (tri par date
-décroissante). La liste est **paginée** (10 événements par page) avec des liens
-« Précédent » / « Suivant » en dessous du tableau.
+## 📂 L'écran d'un dossier
 
-Chaque ligne propose, en première colonne à gauche :
+L'écran d'un dossier récapitule tout ce qui concerne la demande :
 
-- **Modifier** : ré-ouvre le formulaire pré-rempli avec les valeurs de l'événement,
-  avec un bouton « Enregistrer la correction » ;
-- **Supprimer** : affiche d'abord un écran de confirmation (date et personne
-  concernées), car la suppression est définitive.
+- la **personne** (nom, statut, téléphone, email), la **prestation** et
+  l'**état** du dossier (Demande, RDV, Devis, Paiement… ou Refus,
+  Confirmation, Ghost) ;
+- la **liste de ses événements**, du premier au dernier, chacun modifiable
+  (« Modifier ») ou supprimable (« Supprimer », avec écran de confirmation,
+  la suppression est définitive) ;
+- le bouton « **Ajouter un événement** » : le formulaire s'ouvre avec la
+  personne et le dossier déjà présélectionnés ;
+- le bouton « **Ghost 👻** » : ferme le dossier quand un contact ne répond
+  plus. Un dossier fermé affiche son motif et sa date ; lui ajouter un
+  événement le **réouvre** automatiquement ;
+- le lien « **← Tous les dossiers** » pour revenir à la liste.
 
-La colonne **Commentaire** revient à la ligne automatiquement, même les mots très
-longs (URL) ; de plus, un survol de la souris affiche le commentaire intégral dans
-une infobulle.
+Un dossier se ferme de trois façons : un **Refus** du contact, une
+**Confirmation** de la photographe (toutes deux automatiques à l'enregistrement
+de l'événement), ou un **Ghost** manuel.
 
-### 🔎 Filtrer et trier
+## 📋 La liste des dossiers
 
-- une barre de filtres au-dessus du tableau permet de ne garder que les lignes
-  correspondant à un texte : personne, statut, action du contact, canal, réponse de
-  la photographe, commentaire. La recherche ne tient pas compte de la casse ;
-  plusieurs filtres se combinent ; le lien « Effacer les filtres » remet la liste
-  à plat ;
-- chaque en-tête de colonne est un lien de tri : cliquer une fois trie par ordre
-  croissant, cliquer à nouveau inverse le sens (une flèche ▲ ou ▼ indique le tri
-  actif). Les filtres restent actifs quand on change de tri, et inversement.
+Les dossiers sont **regroupés par date de dernier événement**, de la plus
+récente à la plus ancienne : chaque date s'affiche sous forme de titre suivi
+d'une ligne horizontale, puis des cartes de dossiers (4 à 5 par ligne selon la
+largeur de la fenêtre).
+La liste est **paginée par dates** (5 dates par page).
+
+Chaque carte affiche le nom de la personne, son statut, la prestation (nom et
+détail) et l'état du dossier. **Cliquer sur une carte ouvre l'écran du
+dossier.**
+
+### ⏰ Les alertes d'inactivité
+
+Un bandeau en haut de la liste signale les dossiers qui n'ont pas bougé :
+
+- **⏰ sans mouvement** : aucun événement depuis plus de **7 jours** (mais
+  moins de 30) ;
+- **👻 candidat au ghosting** : aucun événement depuis plus de **30 jours**.
+
+Les deux alertes sont **disjointes** : un dossier silencieux depuis plus de
+30 jours ne compte que comme candidat au ghosting (sa carte porte uniquement
+le badge 👻, sans surbrillance ⏰).
+Chaque alerte est un lien : il affiche la liste des dossiers concernés (les
+cartes concernées sont aussi mises en surbrillance dans la liste normale).
+Les deux délais sont **paramétrables**. Le bandeau disparaît quand tout est à
+jour, et un dossier fermé (Confirmation, Refus ou Ghost) n'alerte plus.
+
+### 🔎 Filtrer la liste
+
+- le champ **« Personne… »**, le bouton **« Filtrer »** et le lien
+  **« Effacer les filtres »** sont toujours visibles ;
+- le bouton **« Filtres avancés »** révèle des filtres complémentaires :
+  statut, téléphone, email, prestation, détail, provenance, action, canal,
+  photographe, commentaire, état du dossier (essayez « ouvert », « ghost »…).
+  La recherche ne tient pas compte de la casse et plusieurs filtres se
+  combinent ; la zone dépliée reste ouverte après « Filtrer » ;
+- les filtres s'appliquent aux **dossiers** : un dossier correspond dès
+  qu'un de ses événements (ou un champ de la personne) correspond.
 
 ## 🎛️ Paramétrer les listes
 
