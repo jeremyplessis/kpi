@@ -2499,6 +2499,163 @@ class TestEcranDossier(unittest.TestCase):
         self.assertIn("/dossier/1", str(_reponse.url))
 
 
+class TestSuppressionDossierWeb(unittest.TestCase):
+    """Tests de la suppression d'un dossier depuis la liste (93).
+
+    Valeurs témoins : Alice (dossier 1, deux événements) et Bob
+    (dossier 2, un événement). La suppression confirmée du dossier 1
+    efface le dossier et ses deux événements ; Alice et Bob restent
+    des personnes, le dossier 2 est intact.
+    """
+
+    def setUp(self) -> None:
+        """Prépare une base avec deux dossiers d'une personne chacun."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "personne": "Alice Martin",
+                  "action_public": "Demande", "prestation": "Mariage"},
+        )
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-20", "personne": "Alice Martin",
+                  "action_photographe": "Devis"},
+        )
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-22", "personne": "Bob Dupont",
+                  "action_public": "Demande", "prestation": "Séances"},
+        )
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire."""
+        self._dossier.cleanup()
+
+    def test_icone_sur_chaque_carte(self) -> None:
+        """Chaque carte porte une icône corbeille vers la confirmation.
+
+        L'icône est un lien frère du lien principal (pas de lien
+        imbriqué) et porte un aria-label explicite.
+        """
+        _reponse = self._client.get("/")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('href="/dossier/1/supprimer"', _reponse.text)
+        self.assertIn('href="/dossier/2/supprimer"', _reponse.text)
+        self.assertIn(
+            'aria-label="Supprimer le dossier de Alice Martin"',
+            _reponse.text,
+        )
+        # Le lien principal de la carte reste intact (93).
+        self.assertIn('href="/dossier/1"', _reponse.text)
+        self.assertIn("enveloppe-carte-dossier", _reponse.text)
+
+    def test_icone_sur_l_ecran_du_dossier(self) -> None:
+        """L'en-tête du dossier porte l'icône à droite du nom (93)."""
+        _reponse = self._client.get("/dossier/1")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(
+            'href="/dossier/1/supprimer?retour=dossier"', _reponse.text
+        )
+        self.assertIn(
+            'aria-label="Supprimer le dossier de Alice Martin"',
+            _reponse.text,
+        )
+
+    def test_page_confirmation(self) -> None:
+        """La page de confirmation rappelle le contenu du dossier.
+
+        Ouverte depuis la liste (sans paramètre), le lien « Non »
+        ramène à la liste des dossiers.
+        """
+        _reponse = self._client.get("/dossier/1/supprimer")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("Confirmer la suppression", _reponse.text)
+        self.assertIn("Alice Martin", _reponse.text)
+        self.assertIn("Mariage", _reponse.text)
+        self.assertIn("2", _reponse.text)
+        self.assertIn("Cette action est irréversible", _reponse.text)
+        self.assertIn('action="/dossier/1/supprimer"', _reponse.text)
+        self.assertIn("Non, revenir aux dossiers", _reponse.text)
+        self.assertIn('class="discret" href="/"', _reponse.text)
+
+    def test_confirmation_depuis_l_ecran_du_dossier(self) -> None:
+        """Depuis l'écran du dossier, « Non » ramène au dossier (93).
+
+        Valeur témoin : l'icône de l'écran du dossier passe
+        ``retour=dossier`` ; le lien « Non, revenir au dossier »
+        pointe vers ``/dossier/1``.
+        """
+        _reponse = self._client.get(
+            "/dossier/1/supprimer?retour=dossier"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("Non, revenir au dossier", _reponse.text)
+        self.assertNotIn("Non, revenir aux dossiers", _reponse.text)
+        self.assertIn('class="discret" href="/dossier/1"', _reponse.text)
+        self.assertNotIn('class="discret" href="/"', _reponse.text)
+
+    def test_dossier_inconnu_404(self) -> None:
+        """Un identifiant inconnu renvoie 404 (GET et POST)."""
+        self.assertEqual(
+            self._client.get("/dossier/999/supprimer").status_code, 404
+        )
+        self.assertEqual(
+            self._client.post("/dossier/999/supprimer").status_code, 404
+        )
+
+    def test_suppression_confirmee(self) -> None:
+        """Le POST confirmé supprime dossier et événements, puis revient.
+
+        Valeur témoin : dossier 1 (Alice, 2 événements) supprimé ;
+        Alice et le dossier 2 de Bob sont intacts.
+        """
+        _reponse = self._client.post("/dossier/1/supprimer")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("/", str(_reponse.url))
+        self.assertIn("Dossier supprimé.", _reponse.text)
+        # La carte du dossier supprimé n'apparaît plus, celle de Bob si.
+        self.assertNotIn('href="/dossier/1"', _reponse.text)
+        self.assertIn('href="/dossier/2"', _reponse.text)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            self.assertIsNone(DossierRepository(_base).obtenir(1))
+            _evenements = SuiviRepository(_base).lister()
+            self.assertEqual(len(_evenements), 1)
+            assert _evenements[0].dossier_id == 2
+            # La personne est conservée (93).
+            self.assertIsNotNone(
+                PersonneRepository(_base).trouver_par_nom("Alice Martin")
+            )
+        finally:
+            _base.fermer()
+
+    def test_ecriture_interdite_depuis_un_autre_site(self) -> None:
+        """Une origine externe ne peut pas supprimer un dossier (403)."""
+        _reponse = self._client.post(
+            "/dossier/1/supprimer",
+            headers={"origin": "http://exemple-mechant.fr",
+                     "host": "testserver"},
+        )
+        self.assertEqual(_reponse.status_code, 403)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            self.assertIsNotNone(DossierRepository(_base).obtenir(1))
+        finally:
+            _base.fermer()
+
+
 class TestAlertesInactivite(unittest.TestCase):
     """Tests du bandeau d'alertes et des surbrillances (R1-R7)."""
 

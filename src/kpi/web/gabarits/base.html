@@ -231,6 +231,26 @@
       display: grid; gap: .6rem; margin-bottom: 1rem;
       grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     }
+    /* Conteneur d'une carte de dossier (93) : la carte reste le lien
+       principal, l'icône corbeille est un lien frère positionné en
+       haut à droite (pas de lien imbriqué dans un lien). */
+    .enveloppe-carte-dossier { position: relative; }
+    .enveloppe-carte-dossier > a.carte-dossier {
+      display: flex; flex-direction: column; gap: .25rem;
+      height: 100%; box-sizing: border-box;
+      /* Laisse la place à l'icône corbeille en haut à droite. */
+      padding-right: 1.8rem;
+    }
+    a.supprimer-dossier {
+      position: absolute; top: .25rem; right: .3rem;
+      font-size: .9rem; line-height: 1; text-decoration: none;
+      padding: .25rem; border-radius: 4px;
+    }
+    a.supprimer-dossier:hover { background: #EAE6DC; }
+    /* Écran du dossier (93) : l'icône est en flux, à droite du nom. */
+    .entete-dossier .supprimer-dossier {
+      position: static; margin-left: .4rem; vertical-align: middle;
+    }
     a.carte-dossier {
       display: flex; flex-direction: column; gap: .25rem;
       border: 1px solid var(--bord); border-radius: 8px;

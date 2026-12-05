@@ -249,6 +249,12 @@ class ApplicationWeb:
         _app.post("/dossier")(self.creer_dossier)
         _app.get("/dossier/{_identifiant}")(self.page_dossier)
         _app.post("/dossier/{_identifiant}/ghost")(self.fermer_dossier_ghost)
+        _app.get("/dossier/{_identifiant}/supprimer")(
+            self.page_supprimer_dossier
+        )
+        _app.post("/dossier/{_identifiant}/supprimer")(
+            self.supprimer_dossier
+        )
         _app.get("/evenements/nouveau")(self.page_saisie)
         _app.post("/evenements")(self.enregistrer_evenement)
         _app.get("/evenements/{_identifiant}/modifier")(self.page_modifier)
@@ -775,6 +781,78 @@ class ApplicationWeb:
             _base.fermer()
         return RedirectResponse(
             f"/dossier/{_identifiant}", status_code=303
+        )
+
+    def page_supprimer_dossier(self, _requete: Request, _identifiant: int):
+        """Affiche la confirmation avant suppression d'un dossier (93).
+
+        La page rappelle la personne, la prestation, la date
+        d'ouverture et le nombre d'événements qui seront supprimés :
+        la suppression ne se fait jamais en un clic depuis la liste.
+        """
+        _base = self._ouvrir_base()
+        try:
+            _dossiers = DossierRepository(_base)
+            _dossier = _dossiers.obtenir(_identifiant)
+            if _dossier is None:
+                raise HTTPException(
+                    status_code=404, detail="Dossier inconnu"
+                )
+            _personne = PersonneRepository(_base).obtenir(
+                _dossier.personne_id
+            )
+            _evenements = SuiviRepository(_base).lister_par_dossier(
+                _identifiant
+            )
+            _etat = _dossiers.etat_affichage(_identifiant)
+            _nb_evenements = len(_evenements)
+            # Retour contextuel (93) : depuis l'écran du dossier, le
+            # lien « Non » ramène au dossier ; depuis la liste, à « / ».
+            _retour_dossier = (
+                _requete.query_params.get("retour", "") == "dossier"
+            )
+        finally:
+            _base.fermer()
+        return self.modeles.TemplateResponse(
+            _requete,
+            "confirmation_suppression_dossier.html",
+            {
+                "requete": _requete,
+                "dossier": _dossier,
+                "personne": _personne,
+                "etat": _etat,
+                "nb_evenements": _nb_evenements,
+                "identifiant": _identifiant,
+                "retour_dossier": _retour_dossier,
+            },
+        )
+
+    async def supprimer_dossier(
+        self, _requete: Request, _identifiant: int
+    ) -> RedirectResponse:
+        """Supprime définitivement un dossier et ses événements (93).
+
+        Après confirmation : cascade complète (dossier + événements),
+        la personne est conservée. Retour à la liste avec un bandeau.
+        """
+        self._verifier_origine(_requete)
+        _base = self._ouvrir_base()
+        try:
+            DossierRepository(_base).supprimer(_identifiant)
+            _base.valider()
+        except HTTPException:
+            raise
+        except ValueError as _erreur:
+            raise HTTPException(
+                status_code=404, detail=str(_erreur)
+            ) from _erreur
+        except Exception:
+            _base.annuler()
+            raise
+        finally:
+            _base.fermer()
+        return RedirectResponse(
+            "/?message_info=Dossier%20supprim%C3%A9.", status_code=303
         )
 
     # ------------------------------------------------------------------

@@ -703,6 +703,32 @@ class DossierRepository:
         )
         return bool(_curseur.rowcount)
 
+    def supprimer(self, _identifiant: int) -> None:
+        """Supprime définitivement un dossier et ses événements.
+
+        La suppression est en cascade (demande 93) : tous les
+        événements rattachés au dossier sont supprimés avec lui, dans
+        la transaction en cours. La personne liée est conservée.
+        Des événements détachés seraient en effet rattachés à un
+        dossier reconstruit au démarrage suivant
+        (``rattacher_orphelins``).
+
+        :param _identifiant: identifiant du dossier à supprimer.
+        :raises ValueError: si aucun dossier ne porte cet identifiant.
+        """
+        _ligne = self._base.connexion.execute(
+            "SELECT id FROM dossier WHERE id = ?", (_identifiant,)
+        ).fetchone()
+        if _ligne is None:
+            raise ValueError(f"Dossier inconnu : {_identifiant}")
+        self._base.connexion.execute(
+            "DELETE FROM suivi_activite WHERE dossier_id = ?",
+            (_identifiant,),
+        )
+        self._base.connexion.execute(
+            "DELETE FROM dossier WHERE id = ?", (_identifiant,)
+        )
+
     #: Actions publiques qui marquent l'état d'un dossier ouvert (R7).
     ACTIONS_MARQUANTES = ("Réservation", "RDV", "Devis", "Paiement")
 

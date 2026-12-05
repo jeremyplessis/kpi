@@ -169,6 +169,45 @@ jour, et un dossier fermé (Confirmation, Refus ou Ghost) n'alerte plus.
 - les filtres s'appliquent aux **dossiers** : un dossier correspond dès
   qu'un de ses événements (ou un champ de la personne) correspond.
 
+### 🗑️ Supprimer un dossier
+
+Chaque carte de la liste porte une petite **icône corbeille 🗑️** dans son
+coin supérieur droit. L'écran d'un dossier porte **la même icône**, juste
+à droite du nom de la personne dans son en-tête. Cliquer dessus
+n'efface rien immédiatement : une
+**page de confirmation** s'ouvre d'abord, qui rappelle :
+
+- la personne, la prestation et la date d'ouverture du dossier ;
+- son état (Demande, RDV, Ghost…) ;
+- le **nombre d'événements qu'il contient** : ils seront supprimés
+  en même temps que le dossier.
+
+```mermaid
+flowchart LR
+    A[\"🗑️ Icône corbeille<br/>sur la carte ou l'écran du dossier\"] --> B[\"⚠️ Page de confirmation<br/>personne, prestation,<br/>nombre d'événements\"]
+    B -- "Oui, supprimer" --> C[\"💥 Dossier + événements supprimés<br/>retour à la liste\"]
+    B -- "Non" --> D[\"Retour d'où vous venez :<br/>la liste ou le dossier\"]
+```
+
+Points importants :
+
+- la suppression est **définitive et en cascade** : le dossier **et tous
+  ses événements** disparaissent (c'est le but : nettoyer un dossier créé
+  par erreur, un doublon ou un test) ;
+- **la personne n'est pas supprimée** : elle reste dans vos contacts avec
+  ses coordonnées, ainsi que ses autres dossiers s'il y en a ;
+- après confirmation, vous revenez à la liste avec un bandeau
+  « Dossier supprimé. » ;
+- si vous changez d'avis, le lien « Non » vous ramène **d'où vous
+  venez** : à la liste si la confirmation a été ouverte depuis une
+  carte, au dossier si elle a été ouverte depuis son écran ;
+- les indicateurs (KPI) sont recalculés sur les données restantes : les
+  événements supprimés ne comptent plus.
+
+> 💡 Pour supprimer **un seul événement** d'un dossier (sans toucher au
+> reste), ouvrez l'écran du dossier et utilisez le lien « Supprimer » de
+> cet événement.
+
 ## 🎛️ Paramétrer les listes
 
 La page « Listes » (lien « Listes » dans la barre de navigation en haut de page)

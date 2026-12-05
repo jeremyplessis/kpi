@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Suppression d'un dossier** : Une icône corbeille 🗑️ sur chaque carte de la liste (et dans l'écran du dossier, à droite du nom) permet de supprimer un dossier créé par erreur
+  *Une page de confirmation rappelle la personne, la prestation et le nombre d'événements concernés avant toute suppression. Le dossier et ses événements disparaissent définitivement, mais la personne reste dans vos contacts. Le lien « Non » vous ramène d'où vous venez : la liste ou le dossier*
+
 - **Onglet « Dossiers »** : L'onglet principal de l'application, anciennement « Evénements », s'appelle désormais « Dossiers » 🏷️
   *Un libellé fidèle au contenu de la page : la liste de vos dossiers de suivi. Rien d'autre ne change — mêmes adresses, mêmes favoris*
 
@@ -45,7 +48,7 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 📚 Documentation
 
-- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, onglet « Dossiers », code couleur des statuts, alertes, étiquettes prospect/client) et la documentation technique (architecture, fermeture des dossiers, paramètres) 📖
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, onglet « Dossiers », code couleur des statuts, alertes, étiquettes prospect/client, suppression d'un dossier) et la documentation technique (architecture, fermeture des dossiers, paramètres) 📖
 
 ---
 

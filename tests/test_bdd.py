@@ -1197,5 +1197,112 @@ class TestRattachementRetroactif(unittest.TestCase):
         self.assertEqual(int(_orphelins["n"]), 0)
 
 
+class TestSuppressionDossier(unittest.TestCase):
+    """Tests de la suppression en cascade d'un dossier (93).
+
+    La suppression (DossierRepository.supprimer) efface le dossier et
+    tous ses événements, mais conserve la personne et les autres
+    dossiers.
+    """
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire pour chaque test."""
+        self._dossier_tmp = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier_tmp.name) / "test.sqlite3")
+        self._personnes = PersonneRepository(self._base)
+        self._suivi = SuiviRepository(self._base)
+        self._dossiers = DossierRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier_tmp.cleanup()
+
+    def _ajouter(
+        self,
+        _personne: str,
+        _date: str = "2026-06-28",
+        **_champs,
+    ) -> int:
+        """Enregistre un événement synthétique et retourne son id."""
+        return self._suivi.ajouter(
+            EvenementSuivi(
+                date=date.fromisoformat(_date),
+                personne=_personne,
+                **_champs,
+            )
+        )
+
+    def test_suppression_cascade_dossier_et_evenements(self) -> None:
+        """Supprimer un dossier supprime aussi ses événements (93).
+
+        Valeurs témoins : Alice, dossier 1 avec Demande + Devis ;
+        Bob, dossier 2 avec Demande. La suppression du dossier 1
+        laisse Alice sans dossier ni événement, Bob intact.
+        """
+        self._ajouter("Alice Martin", action_public="Demande",
+                      prestation="Mariage")
+        self._ajouter("Alice Martin", action_photographe="Devis")
+        _id_bob = self._ajouter("Bob Dupont", action_public="Demande")
+        _pid_alice = self._personnes.trouver_par_nom("Alice Martin")
+        assert _pid_alice is not None
+        _dossier_alice = self._dossiers.ouvert_pour(_pid_alice)
+        assert _dossier_alice is not None
+
+        self._dossiers.supprimer(_dossier_alice.id)
+        self._base.valider()
+
+        # Le dossier et ses événements ont disparu…
+        self.assertIsNone(self._dossiers.obtenir(_dossier_alice.id))
+        self.assertEqual(self._dossiers.lister_par_personne(_pid_alice), [])
+        _evenements_alice = [
+            _e for _e in self._suivi.lister()
+            if _e.personne == "Alice Martin"
+        ]
+        self.assertEqual(_evenements_alice, [])
+        # …mais la personne est conservée avec ses coordonnées.
+        self.assertEqual(self._personnes.trouver_par_nom("Alice Martin"),
+                         _pid_alice)
+        # …et Bob est intact (dossier et événement).
+        _bob = self._suivi.obtenir(_id_bob)
+        assert _bob is not None
+        _pid_bob = self._personnes.trouver_par_nom("Bob Dupont")
+        assert _pid_bob is not None
+        self.assertEqual(len(self._dossiers.lister_par_personne(_pid_bob)), 1)
+
+    def test_suppression_dossier_vide(self) -> None:
+        """Un dossier sans événement se supprime sans erreur (93)."""
+        _pid = self._personnes.obtenir_ou_creer("Alice Martin")
+        _id_dossier = self._dossiers.creer(_pid, "2026-06-28")
+        self._dossiers.supprimer(_id_dossier)
+        self._base.valider()
+        self.assertIsNone(self._dossiers.obtenir(_id_dossier))
+
+    def test_suppression_dossier_inconnu(self) -> None:
+        """Supprimer un identifiant inexistant lève ValueError (93)."""
+        with self.assertRaises(ValueError):
+            self._dossiers.supprimer(999)
+
+    def test_suppression_annulee_ne_touche_rien(self) -> None:
+        """Une transaction annulée après suppression laisse tout en place.
+
+        Simule une erreur de la route : supprimer puis annuler ne
+        détruit ni le dossier ni les événements. Le jeu de données est
+        validé au préalable, comme les écritures précédentes de
+        l'application (une requête = une transaction).
+        """
+        self._ajouter("Alice Martin", action_public="Demande")
+        self._base.valider()
+        _pid = self._personnes.trouver_par_nom("Alice Martin")
+        assert _pid is not None
+        _dossier = self._dossiers.ouvert_pour(_pid)
+        assert _dossier is not None
+        self._dossiers.supprimer(_dossier.id)
+        self._base.annuler()
+        _relu = self._dossiers.obtenir(_dossier.id)
+        assert _relu is not None
+        self.assertEqual(len(self._dossiers.lister_par_personne(_pid)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

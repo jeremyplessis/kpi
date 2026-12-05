@@ -91,20 +91,25 @@
   <hr class="separation-dates">
   <div class="grille-dossiers">
     {% for _carte in _groupe.cartes %}
-    <a class="carte-dossier {{ _carte | classe_etat_dossier }}"
-       href="/dossier/{{ _carte.id }}">
-      <span class="carte-personne">{{ _carte.personne }}</span>
-      <span class="carte-statut"><span class="{{ _carte.statut | classe_statut }}">{{ _carte.statut or "statut inconnu" }}</span></span>
-      <span class="carte-prestation">
-        {{ _carte.prestation or "prestation inconnue" }}{% if _carte.detail %} — {{ _carte.detail }}{% endif %}
-      </span>
-      <span class="carte-etat">{{ _carte.etat }}</span>
-      {% if _carte.candidat_ghost %}
-      <span class="badge badge-ghost">candidat au ghosting</span>
-      {% elif _carte.sans_mouvement %}
-      <span class="badge badge-sans-mouvement">sans mouvement</span>
-      {% endif %}
-    </a>
+    <article class="enveloppe-carte-dossier">
+      <a class="carte-dossier {{ _carte | classe_etat_dossier }}"
+         href="/dossier/{{ _carte.id }}">
+        <span class="carte-personne">{{ _carte.personne }}</span>
+        <span class="carte-statut"><span class="{{ _carte.statut | classe_statut }}">{{ _carte.statut or "statut inconnu" }}</span></span>
+        <span class="carte-prestation">
+          {{ _carte.prestation or "prestation inconnue" }}{% if _carte.detail %} — {{ _carte.detail }}{% endif %}
+        </span>
+        <span class="carte-etat">{{ _carte.etat }}</span>
+        {% if _carte.candidat_ghost %}
+        <span class="badge badge-ghost">candidat au ghosting</span>
+        {% elif _carte.sans_mouvement %}
+        <span class="badge badge-sans-mouvement">sans mouvement</span>
+        {% endif %}
+      </a>
+      <a class="supprimer-dossier" href="/dossier/{{ _carte.id }}/supprimer"
+         aria-label="Supprimer le dossier de {{ _carte.personne }}"
+         title="Supprimer le dossier de {{ _carte.personne }}">🗑️</a>
+    </article>
     {% endfor %}
   </div>
   {% endfor %}
