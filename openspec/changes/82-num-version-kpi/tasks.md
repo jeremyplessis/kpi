@@ -2,39 +2,39 @@
 
 ## 1. Correction du build
 
-- [ ] 1.1 Renommer la section `[tool.setuptools-scm]` en
+- [x] 1.1 Renommer la section `[tool.setuptools-scm]` en
   `[tool.setuptools_scm]` dans `pyproject.toml` (underscore) — verify:
   `.venv/bin/python -m pip wheel --no-deps -w /tmp <racine>` produit
   une wheel `kpi-<version>.whl` ≠ `kpi-0.0.0` (version conforme à
   `git describe`)
-- [ ] 1.2 Conserver `version_scheme = "post-release"` et
+- [x] 1.2 Conserver `version_scheme = "post-release"` et
   `local_scheme = "dirty-tag"` dans la section renommée — verify:
   lecture du `pyproject.toml`
 
 ## 2. Résolution runtime de `__version__`
 
-- [ ] 2.1 Réécrire `src/kpi/__init__.py` : chaîne
+- [x] 2.1 Réécrire `src/kpi/__init__.py` : chaîne
   `setuptools_scm.get_version()` → `importlib.metadata.version("kpi")`
   → repli `"0.0.0+dev"` — verify: import de `kpi` dans le clone affiche
   la version scm ; import depuis une installation affiche la version
   des métadonnées
-- [ ] 2.2 Conserver la docstring du module et le style PEP 8 — verify:
+- [x] 2.2 Conserver la docstring du module et le style PEP 8 — verify:
   `.venv/bin/pycodestyle src/ tests/`
 
 ## 3. Tests
 
-- [ ] 3.1 Créer `tests/test_version.py` : `__version__` non vide,
+- [x] 3.1 Créer `tests/test_version.py` : `__version__` non vide,
   différente de `"0.0.0"`, cohérente avec les métadonnées du package
   quand elles existent, section `[tool.setuptools_scm]` présente dans
   `pyproject.toml` et variante tiret absente — verify:
   `.venv/bin/python -m unittest tests.test_version`
-- [ ] 3.2 Non-régression complète — verify:
+- [x] 3.2 Non-régression complète — verify:
   `.venv/bin/python -m unittest discover -s tests` (tout passe) et
   `.venv/bin/pycodestyle src/ tests/`
 
 ## 4. Documentation
 
-- [ ] 4.1 Documenter le mécanisme de versionnement (tags git →
+- [x] 4.1 Documenter le mécanisme de versionnement (tags git →
   setuptools-scm → métadonnées → UI) dans
   `documentation/technique/` avec un schéma mermaid — verify: lecture
   du document

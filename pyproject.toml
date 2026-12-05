@@ -29,7 +29,7 @@ kpi = "kpi.app:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.setuptools-scm]
+[tool.setuptools_scm]
 # Utiliser les tags git pour la version (format : v1.2.3 ou 1.2.3)
 # Si aucun tag, utilise la distance depuis le dernier tag + hash
 version_scheme = "post-release"
