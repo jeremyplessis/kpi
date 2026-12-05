@@ -7,7 +7,11 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ---
 
-## 🔜 **À venir** *(Next Release)*
+## 🎉 **1.0.0** *(05 décembre 2026)*
+
+### 🎊 Première version majeure !
+
+Après de nombreuses versions d'affinage, **KPI** atteint la version **1.0.0** : l'application est désormais considérée comme stable et complète pour le suivi de votre activité au quotidien. Cette version consolide la saisie, les indicateurs, le lancement et la documentation.
 
 ### ✨ Nouveautés
 
@@ -20,10 +24,24 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 - **Retrait des valeurs de listes protégé** : Une valeur de liste déroulante utilisée par au moins un événement ne peut plus être retirée 🛡️
   *Sur l'écran « Listes », le bouton « Retirer » est désactivé pour ces valeurs, avec une infobulle explicative. Si le retrait est tenté malgré tout, un bandeau rouge indique combien d'événements utilisent encore la valeur. Les valeurs non utilisées restent retirables normalement*
 
+### 🛠️ Améliorations
+
+- **Installation automatique de uv** : Le lanceur installe tout seul l'outil uv s'il manque sur votre Mac, sans aucune manipulation 🔧
+  *La première fois, `KPI.command` télécharge et installe uv (quelques secondes), puis prépare l'application. Si la connexion est coupée, un message vous indique qu'un simple relancement une fois en ligne suffira*
+- **Environnement préparé plus vite** : L'installation initiale de l'application est nettement plus rapide grâce à uv 🚀
+
+### 🐛 Corrections de bugs
+
+- **Déplacer le dossier ne casse plus le lancement** : Vous pouvez désormais déplacer ou renommer le dossier du projet, `KPI.command` continue de fonctionner 🍎
+  *Auparavant, le déplacement cassait le lancement (l'environnement interne pointait vers l'ancien emplacement) et il fallait reconstruire celui-ci à la main. Désormais, l'environnement est vérifié et réparé automatiquement à chaque lancement, en quelques secondes*
+
 ### 📚 Documentation
 
 - **Documentation réorganisée en deux volets** : Le dossier `documentation/` est désormais structuré en `technique/` (pour les personnes qui développent ou maintiennent l'application) et `utilisateur/` (pour vous, au quotidien), chacun avec son propre sommaire 📂
   *Chaque guide porte un nom explicite (`saisie-suivi.md`, `consultation-kpi.md`…), les documents sont illustrés de schémas et le guide de saisie a été simplifié : plus besoin de copier de script, un double-clic sur `KPI.command` suffit. Le guide de consultation détaille désormais les 6 indicateurs, avec ce que chacun mesure concrètement*
+
+- **Guide du lancement** : Nouvelle fiche technique « Lancement de l'application » expliquant le rôle de `KPI.command`, l'installation automatique de uv et les garde-fous (fonctionnement hors ligne, dossier déplacé) 📖
+  *Le README décrit également la nouvelle mise en route simplifiée*
 
 ---
 
@@ -290,8 +308,8 @@ En mode développement, vous verrez des versions comme :
 | 3 | Écran de saisie | ✅ Terminé | 0.0.1 |
 | 4 | Lanceur macOS + gestion des versions | ✅ Terminé | 0.0.2 |
 | 5 | Écrans de consultation + Export PDF | 🚧 Consultation livrée en 0.0.3, PDF à venir | 0.0.3 |
-| 6 | Connecteur Google Analytics 4 | ⏳ À venir | 0.1.0 |
-| 7 | Indicateurs reportés (visiteurs GA, conversions) | ⏳ À venir | 0.1.0 |
+| 6 | Connecteur Google Analytics 4 | ⏳ À venir | À définir |
+| 7 | Indicateurs reportés (visiteurs GA, conversions) | ⏳ À venir | À définir |
 
 ---
 

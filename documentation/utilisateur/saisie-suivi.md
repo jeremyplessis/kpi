@@ -7,8 +7,9 @@ connaissance technique.
 ## ▶️ Démarrer l'application
 
 Double-cliquez sur le fichier **`KPI.command`** à la racine du projet : le lanceur
-met l'application à jour si besoin, puis ouvre automatiquement votre navigateur sur
-l'écran de saisie.
+met l'application à jour si besoin (et prépare automatiquement son environnement,
+même si uv doit encore être installé ou si le dossier du projet a été déplacé),
+puis ouvre automatiquement votre navigateur sur l'écran de saisie.
 
 - L'application n'est accessible que depuis cet ordinateur : rien n'est exposé
   sur Internet.
