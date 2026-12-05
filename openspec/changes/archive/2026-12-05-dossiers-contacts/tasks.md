@@ -106,7 +106,7 @@
   (refonte écran, + Dossier, filtres avancés) — verify: cohérent avec design
 - [x] 11.4 Re-synchroniser `openspec/specs/contacts-dossiers/spec.md`
   depuis le delta amendé — verify: requirements identiques
-- [ ] 11.5 Test manuel : + Dossier (personne nouvelle/existante), ghost,
+- [x] 11.5 Test manuel : + Dossier (personne nouvelle/existante), ghost,
   réouverture, surbrillance 7 jours, badge 30 jours, bandeau d'alertes et
   ses deux vues, filtres avancés, pagination, clic dossier —
   verify: parcours complet sans bug
