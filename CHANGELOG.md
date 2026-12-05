@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Étiquettes colorées pour le type de contact** : Le statut « prospect » ou « client » s'affiche désormais en étiquette visible, dans la couleur de la charte graphique 🏷️
+  *Dans la liste des dossiers comme dans l'écran d'un dossier : vert pour un client 🟢, jaune pour un prospect à transformer 🟡, gris « statut inconnu » si aucun statut n'a encore été saisi. Un seul regard suffit pour repérer qui reste à convertir*
+
 - **Dossiers de suivi** : Les événements d'une même demande sont désormais regroupés dans un « dossier », du premier contact jusqu'au refus ou à la confirmation 📇
   *Chaque dossier a son écran dédié : coordonnées de la personne, état, événements dans l'ordre de saisie, et bouton « Ghost » pour classer un contact injoignable. Un nouvel événement ajouté à un dossier fermé le réouvre automatiquement*
 
@@ -33,7 +36,7 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 📚 Documentation
 
-- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, écran Evénements, alertes) et la documentation technique (architecture, fermeture des dossiers, paramètres) 📖
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, écran Evénements, alertes, étiquettes prospect/client) et la documentation technique (architecture, fermeture des dossiers, paramètres) 📖
 
 ---
 
