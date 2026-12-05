@@ -152,6 +152,9 @@ dossier est ouvert.
   depuis plus de `seuil_inactivite_jours` jours (défaut 30, paramétrable
   par l'utilisateurice) porte un badge « candidat au ghosting », sans
   changer son état.
+- **Disjonction des signaux** : les deux signaux sont exclusifs ; un
+  dossier candidat au ghosting ne porte jamais le signal « sans
+  mouvement » (ni surbrillance, ni décompte, ni vue filtrée).
 
 L'état affiché d'un dossier est déduit de ses événements : motif de
 fermeture si le dossier est fermé, sinon dernier événement marquant
@@ -179,8 +182,15 @@ fermeture si le dossier est fermé, sinon dernier événement marquant
 #### Scenario: Surbrillance des dossiers sans mouvement
 
 - **WHEN** un dossier ouvert n'a reçu aucun événement depuis plus de 7
-  jours
+  jours sans être candidat au ghosting
 - **THEN** sa carte est mise en surbrillance et le dossier reste ouvert
+
+#### Scenario: Disjonction des signaux d'inactivité
+
+- **WHEN** un dossier ouvert n'a reçu aucun événement depuis plus de 30
+  jours
+- **THEN** sa carte porte uniquement le badge « candidat au ghosting »,
+  sans surbrillance ni signal « sans mouvement »
 
 #### Scenario: État déduit affiché
 
@@ -191,8 +201,10 @@ fermeture si le dossier est fermé, sinon dernier événement marquant
 
 Un bandeau d'alertes en tête de l'écran « Evénements » affiche le décompte
 des dossiers ouverts sans mouvement depuis plus de `seuil_alerte_jours`
-jours (défaut 7) et le décompte des candidats au ghosting (plus de
-`seuil_inactivite_jours` jours, défaut 30). Chaque décompte ouvre en un
+jours (défaut 7) mais moins de `seuil_inactivite_jours` jours, et le
+décompte des candidats au ghosting (plus de `seuil_inactivite_jours`
+jours, défaut 30). Les deux décomptes sont disjoints. Chaque décompte
+ouvre en un
 clic la liste des dossiers correspondante (vue filtrée de la liste
 générale, combinable avec les autres filtres et la pagination). Le bandeau
 est masqué lorsque les deux listes sont vides.
@@ -201,7 +213,8 @@ est masqué lorsque les deux listes sont vides.
 
 - **WHEN** l'utilisateurice clique sur l'alerte « sans mouvement »
 - **THEN** la liste des dossiers affiche uniquement les dossiers ouverts
-  sans événement depuis plus de 7 jours
+  sans événement depuis plus de 7 jours et moins de 30 jours, à
+  l'exclusion des candidats au ghosting
 
 #### Scenario: Accès aux candidats au ghosting
 
@@ -283,11 +296,11 @@ rejeu des règles d'ouverture/rattachement (une Demande ou Réservation
 ouvre un dossier, les événements suivants s'y rattachent jusqu'à
 fermeture, un nouveau cycle ouvre un nouveau dossier). Un événement
 antérieur à toute demande ouvre un dossier implicite. L'opération est
-idempotente, explicite (outil dédié) et ne perd aucun événement.
+idempotente, intégrée au démarrage de l'application (l'outil manuel reste disponible pour un rapport sans écriture) et ne perd aucun événement.
 
 #### Scenario: Événements du classeur rattachés
 
-- **WHEN** l'outil de rattachement est exécuté sur une base importée
+- **WHEN** l'application démarre sur une base importée
 - **THEN** chaque événement orphelin appartient à un dossier et une
   seconde exécution ne change rien
 

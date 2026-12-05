@@ -33,12 +33,14 @@ d'événements) :
   l'écran du dossier), complétée par deux signaux automatiques
   paramétrables par l'utilisateurice :
   - **surbrillance** des dossiers ouverts sans mouvement depuis plus de
-    7 jours (`seuil_alerte_jours`, défaut 7) ;
+    7 jours (`seuil_alerte_jours`, défaut 7), à l'exclusion des
+    candidats au ghosting (signaux disjoints) ;
   - **badge « candidat au ghosting »** sur les dossiers ouverts sans
     mouvement depuis plus de 30 jours (`seuil_inactivite_jours`, défaut 30).
 - **Nouveau** : **système d'alertes** — un bandeau sur l'écran
-  « Evénements » affiche le décompte des dossiers sans mouvement depuis
-  plus de 7 jours et des candidats au ghosting, chacun ouvrant en un clic
+  « Evénements » affiche le décompte disjoint des dossiers sans
+  mouvement (plus de 7 jours mais moins de 30) et des candidats au
+  ghosting (plus de 30 jours), chacun ouvrant en un clic
   la liste filtrée correspondante.
 - **Nouveau** : colonnes `fermeture_motif` (Confirmation / Refus / Ghost) et
   `fermeture_date` sur `dossier` (migration idempotente). L'ajout d'un
@@ -57,8 +59,11 @@ d'événements) :
   prestations et événements.
 - **Nouveau** : **rattachement rétroactif** — les événements orphelins
   (`dossier_id` NULL, données du classeur importé) sont rattachés à des
-  dossiers reconstruits par personne et proximité temporelle (outil
-  dédié, idempotent, rejouant les règles d'ouverture/rattachement).
+  dossiers reconstruits par personne et proximité temporelle,
+  **automatiquement au démarrage de l'application** (rejeu idempotent
+  des règles d'ouverture/rattachement ; l'utilisateurice n'a rien à
+  lancer, un outil de diagnostic reste disponible pour un rapport sans
+  écriture).
 
 #### Hors périmètre de l'amendement
 

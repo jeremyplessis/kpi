@@ -127,6 +127,10 @@ d'état) :
   (`seuil_inactivite_jours`, défaut 30, paramètre existant) → badge
   « candidat au ghosting ».
 
+Les deux signaux sont **disjoints** : au-delà du seuil de ghosting, le
+badge « candidat au ghosting » remplace la surbrillance et le dossier
+quitte la catégorie « sans mouvement » (décompte et vue filtrée).
+
 Les deux seuils sont stockés dans la table `parametre` et modifiables par
 l'utilisateurice depuis l'écran « Listes ».
 
@@ -135,7 +139,8 @@ l'utilisateurice depuis l'écran « Listes ».
 Un bandeau d'alertes discret en tête de l'écran « Evénements » (masqué si
 les deux listes sont vides) affiche :
 
-- « X dossiers sans mouvement depuis plus de N jours » → lien vers la
+- « X dossiers sans mouvement depuis plus de N jours » (hors candidats
+  au ghosting) → lien vers la
   liste filtrée `/?alerte=sans_mouvement` ;
 - « Y candidats au ghosting » → lien vers `/?alerte=candidat_ghost`.
 
@@ -212,7 +217,10 @@ multi-pages) :
 
 ### 7. Rattachement rétroactif des événements orphelins
 
-Outil dédié `outils/rattacher_dossiers.py` (idempotent, joué une fois) :
+La migration est **intégrée au démarrage de l'application web**
+(`ApplicationWeb._rattacher_orphelins()`, appelée au lancement) :
+l'utilisatrice n'a aucune commande à lancer. Le rejeu est idempotent
+et rapide (orphelins trouvés via l'index `idx_suivi_dossier`) :
 
 - Parcours des événements `dossier_id IS NULL` par personne, ordre de
   saisie ; rejeu des règles d'ouverture/rattachement : une action
@@ -222,8 +230,9 @@ Outil dédié `outils/rattacher_dossiers.py` (idempotent, joué une fois) :
 - Un événement antérieur à toute demande (données du classeur) ouvre un
   dossier « implicite » avec la prestation de l'événement, pour ne perdre
   aucune donnée visible.
-- Sortie : rapport du nombre de dossiers créés / événements rattachés ;
-  testé sur une copie de la vraie base avant exécution.
+- `DossierRepository.rattacher_orphelins()` porte la logique (pattern
+  Repository) ; l'outil `outils/rattacher_dossiers.py` reste disponible
+  pour un rapport sans écriture (`--dry-run`).
 
 ### 8. Paramétrage des seuils d'inactivité
 
@@ -262,4 +271,4 @@ enregistrement, même mécanisme d'origine vérifiée que le reste des
   actuel conservé pour la modification) continuent de fonctionner.
 - Les bases existantes reçoivent les colonnes de fermeture et la table
   `parametre` à l'ouverture, sans perte ; le rattachement rétroactif est
-  un outil explicite, jamais automatique à l'ouverture.
+  automatique au démarrage de l'application web (rien à lancer).
