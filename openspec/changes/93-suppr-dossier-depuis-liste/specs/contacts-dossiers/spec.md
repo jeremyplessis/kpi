@@ -9,7 +9,8 @@ porte une icône corbeille (🗑️) qui est un lien distinct vers la page
 de confirmation de suppression de ce dossier. La carte conserve son
 lien principal vers l'écran du dossier et son code couleur de statut
 (demande 92) : l'icône n'altère ni le lien principal, ni le liseré,
-ni les badges.
+ni les badges. L'écran d'un dossier porte la même icône, à droite
+du nom de la personne dans son en-tête.
 
 #### Scenario: Icône présente sur chaque carte
 
@@ -27,6 +28,14 @@ ni les badges.
   `/dossier/<id>` (écran du dossier)
 - **AND** l'icône de suppression est un lien frère, dans un
   conteneur unique par carte (pas de lien imbriqué dans un lien)
+
+#### Scenario: Icône présente sur l'écran du dossier
+
+- **WHEN** l'écran d'un dossier (`/dossier/<id>`) est affiché
+- **THEN** le nom de la personne dans l'en-tête est suivi d'une
+  icône corbeille pointant vers `/dossier/<id>/supprimer`
+- **AND** cette icône porte un `aria-label` de la forme « Supprimer
+  le dossier de <personne> »
 
 #### Scenario: Dossier inconnu
 
@@ -54,8 +63,10 @@ suppression ne s'exécute depuis la liste en un seul clic.
 
 #### Scenario: Annulation
 
-- **WHEN** l'utilisatrice choisit « Non, revenir aux dossiers »
-- **THEN** elle revient à la liste des dossiers
+- **WHEN** l'utilisatrice choisit « Non » sur la page de confirmation
+- **THEN** elle revient à la liste des dossiers si la confirmation a
+  été ouverte depuis la liste, ou à l'écran du dossier si elle a été
+  ouverte depuis l'écran de ce dossier
 - **AND** le dossier et ses événements sont intacts
 
 ### Requirement: Suppression en cascade du dossier et de ses événements

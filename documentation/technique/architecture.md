@@ -399,6 +399,52 @@ d'ouverture/rattachement par personne dans l'ordre de saisie, tout
 événement n'est perdu. L'outil `outils/rattacher_dossiers.py` reste
 disponible pour un rapport sans écriture (`--dry-run`).
 
+#### 🗑️ Suppression d'un dossier depuis la liste (93)
+
+Chaque carte de la liste porte une **icône corbeille** qui mène à une
+page de confirmation avant toute suppression. Le flux reprend le
+pattern éprouvé de la suppression d'événement (GET de confirmation,
+POST soumis à `_verifier_origine()`), sans JavaScript :
+
+```mermaid
+flowchart LR
+    I[\"icône 🗑️ de la carte<br/>ou de l'écran du dossier\"] --> G[\"GET /dossier/{id}/supprimer<br/>confirmation_suppression_dossier.html\"]
+    G -- \"Oui, supprimer\" --> P[\"POST /dossier/{id}/supprimer<br/>vérification Origin\"]
+    P --> R[\"DossierRepository.supprimer()<br/>DELETE événements puis dossier<br/>valider()\"]
+    R --> L[\"303 → / <br/>bandeau Dossier supprimé.\"]
+    G -- \"Non\" --> L2[\"retour contextuel :<br/>/ (liste) ou /dossier/{id}\"]
+```
+
+Points clés :
+
+- **Cascade complète** (`DossierRepository.supprimer()` dans
+  `src/kpi/bdd/modeles.py`) : le dossier **et tous ses événements**
+  sont supprimés dans la même transaction. La personne est conservée.
+  Des événements détachés seraient reconstruits en dossier au
+  démarrage suivant par `rattacher_orphelins()` (R1-R7) : la cascade
+  est donc la seule sémantique cohérente ;
+- **Icône sans lien imbriqué** : un `<a>` ne peut pas contenir un
+  autre `<a>` ; chaque carte est donc enveloppée dans un
+  `<article class="enveloppe-carte-dossier">` qui porte la classe de
+  statut (liseré conservé), contenant le lien principal et le
+  lien-icône positionné en absolu (`aria-label` explicite). Le
+  code couleur de la demande 92 est inchangé. L'écran du dossier
+  (`dossier_detail.html`) porte la même icône en flux, à droite du
+  nom de la personne dans son en-tête (même lien, même
+  `aria-label`, `position: static`) ;
+- **Comptage des événements** : la page de confirmation utilise
+  `SuiviRepository.lister_par_dossier()` (longueur de la liste) pour
+  annoncer précisément ce qui sera supprimé ;
+- **Retour contextuel** : l'icône de l'écran du dossier passe
+  `?retour=dossier` ; le lien « Non » de la confirmation ramène
+  alors à `/dossier/{id}` (« Non, revenir au dossier »), sinon à
+  « / » (« Non, revenir aux dossiers ») ;
+- **Sécurité** : 404 si dossier inconnu, 403 si `Origin` externe,
+  `valider()` / `annuler()` autour de la transaction ;
+- **Indicateurs** : les événements supprimés disparaissent des KPI
+  (un dossier supprimé est une erreur de saisie) ; aucun indicateur
+  n'est modifié.
+
 ### 📥 Tables Google Analytics
 
 | Table | Clé | Contenu |

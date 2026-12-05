@@ -48,6 +48,14 @@ positionné en absolu dans le coin supérieur droit, portant l'icône
 Toute la palette et le mécanisme de statut existants sont conservés
 à l'identique (spécification 92 non régressée).
 
+L'écran du dossier (`dossier_detail.html`) porte la **même icône**,
+à droite du nom de la personne dans l'en-tête (`.entete-dossier`)
+— amendement demandé au test manuel : le même lien
+`/dossier/{id}/supprimer`, le même `aria-label`, un simple lien
+à côté du `<strong>` du nom (aucun lien imbriqué ici). La classe
+`supprimer-dossier` est réutilisée avec un positionnement en flux
+(`position: static`) dans l'en-tête, contre absolu sur les cartes.
+
 ### D3 — Confirmation par page dédiée (pas de boîte de dialogue JS)
 
 Conformément au pattern éprouvé des événements :
@@ -56,11 +64,17 @@ Conformément au pattern éprouvé des événements :
 - la page rappelle personne, prestation, date d'ouverture, état et
   **nombre d'événements** qui seront supprimés avec le dossier, plus
   un avertissement « Cette action est irréversible » ;
+- **retour contextuel** (amendement du test manuel) : l'icône de
+  l'écran du dossier passe `?retour=dossier` ; le lien « Non » de la
+  confirmation ramène alors à `/dossier/{id}` (libellé « Non,
+  revenir au dossier ») ; sans le paramètre (icône d'une carte de
+  la liste), il ramène à `/` (« Non, revenir aux dossiers ») ;
 - `POST /dossier/{id}/supprimer` → `_verifier_origine()`, appel du
   repository, `valider()` (ou `annuler()` en erreur), redirection
-  vers « / » avec `?message=dossier_supprime` ;
-- `evenements.html` affiche un bandeau « Dossier supprimé. » quand
-  ce paramètre est présent (même mécanisme que `message_info`).
+  vers « / » avec le paramètre existant `message_info`
+  (`/?message_info=Dossier supprimé.`) ;
+- `evenements.html` affiche déjà un bandeau pour `message_info` :
+  aucun changement de gabarit n'est nécessaire pour le bandeau.
 
 Aucun JavaScript : cohérent avec la stack HTMX-light du projet et
 la règle « la suppression ne se fait jamais en un clic depuis la

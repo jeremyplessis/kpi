@@ -19,8 +19,12 @@
   </div>
 
   <div class="entete-dossier {{ carte | classe_etat_dossier }}">
-    <p>
+    <p class="ligne-personne-dossier">
       <strong>{{ personne.nom }}</strong>
+      <a class="supprimer-dossier"
+         href="/dossier/{{ dossier.id }}/supprimer?retour=dossier"
+         aria-label="Supprimer le dossier de {{ personne.nom }}"
+         title="Supprimer le dossier de {{ personne.nom }}">🗑️</a>
     </p>
     <p>
       {{ carte.prestation if carte and carte.prestation else "prestation inconnue" }}

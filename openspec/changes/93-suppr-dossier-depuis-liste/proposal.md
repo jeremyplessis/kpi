@@ -14,7 +14,9 @@ erreur de manipulation.
 
 - **Nouveau** : chaque carte de dossier de la liste porte une icône
   « corbeille » (🗑️) qui mène à une page de confirmation de
-  suppression.
+  suppression. L'écran d'un dossier porte la même icône, à droite
+  du nom de la personne dans son en-tête (amendement demandé au
+  test manuel).
 - **Nouveau** : la page de confirmation rappelle les informations du
   dossier (personne, prestation, date d'ouverture, nombre
   d'événements contenus) et propose « Oui, supprimer » ou
