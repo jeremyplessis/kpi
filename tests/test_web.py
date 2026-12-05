@@ -649,6 +649,29 @@ class TestListeDossiers(unittest.TestCase):
         self.assertIn("Demande", _reponse.text)
         self.assertIn('href="/dossier/1"', _reponse.text)
 
+    def test_carte_porte_etiquette_du_type_de_personne(self) -> None:
+        """Le statut de la personne s'affiche en étiquette colorée (R7).
+
+        Valeurs témoins : Alice Martin est « prospect » (étiquette jaune
+        ``badge-prospect``), Bob Dupont « client » (étiquette verte
+        ``badge-client``).
+        """
+        _reponse = self._client.get("/")
+        self.assertIn('class="badge badge-prospect">prospect<',
+                      _reponse.text)
+        self.assertIn('class="badge badge-client">client<',
+                      _reponse.text)
+
+    def test_carte_statut_inconnu_etiquette_neutre(self) -> None:
+        """Un dossier sans statut dérivé affiche une étiquette neutre."""
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-04-01", "personne": "Dave Sansstatut",
+                  "action_public": "Demande", "prestation": "Mariage"},
+        )
+        _reponse = self._client.get("/")
+        self.assertIn('class="badge">statut inconnu<', _reponse.text)
+
     def test_filtre_personne_insensible_a_la_casse(self) -> None:
         """Le filtre Personne ne garde que les dossiers correspondants (R2)."""
         _reponse = self._client.get("/?filtre_personne=alice")
@@ -2391,6 +2414,26 @@ class TestEcranDossier(unittest.TestCase):
         # Modifier et supprimer sont proposés pour chaque événement.
         self.assertIn('href="/evenements/1/modifier"', _reponse.text)
         self.assertIn('href="/evenements/2/supprimer"', _reponse.text)
+
+    def test_entete_porte_etiquette_du_type_de_personne(self) -> None:
+        """L'en-tête du dossier affiche le type en étiquette colorée.
+
+        Valeur témoin : Alice n'a aucun statut dérivé dans ce jeu de
+        données → étiquette neutre « statut inconnu », aux côtés de
+        l'étiquette « État ». Un événement « client » fait ensuite passer
+        l'étiquette en vert (``badge-client``).
+        """
+        _reponse = self._client.get("/dossier/1")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('class="badge badge-etat">État', _reponse.text)
+        self.assertIn('class="badge">statut inconnu<', _reponse.text)
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-25", "personne": "Alice Martin",
+                  "action_public": "Paiement", "statut_contact": "client"},
+        )
+        _reponse = self._client.get("/dossier/1")
+        self.assertIn('class="badge badge-client">client<', _reponse.text)
 
     def test_dossier_inconnu_404(self) -> None:
         """Un identifiant de dossier inconnu renvoie 404."""

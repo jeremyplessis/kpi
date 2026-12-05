@@ -21,7 +21,6 @@
   <div class="entete-dossier{% if carte and carte.candidat_ghost %} candidat-ghost{% elif carte and carte.sans_mouvement %} sans-mouvement{% endif %}">
     <p>
       <strong>{{ personne.nom }}</strong>
-      — {{ carte.statut if carte and carte.statut else "statut inconnu" }}
     </p>
     <p>
       {{ carte.prestation if carte and carte.prestation else "prestation inconnue" }}
@@ -30,6 +29,7 @@
     </p>
     <p>
       <span class="badge badge-etat">État : {{ etat }}</span>
+      <span class="{{ carte.statut | classe_statut if carte and carte.statut else 'badge' }}">{{ carte.statut if carte and carte.statut else "statut inconnu" }}</span>
       {% if carte and carte.candidat_ghost %}
       <span class="badge badge-ghost">candidat au ghosting</span>
       {% elif carte and carte.sans_mouvement %}

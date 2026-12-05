@@ -94,7 +94,7 @@
     <a class="carte-dossier{% if _carte.candidat_ghost %} candidat-ghost{% elif _carte.sans_mouvement %} sans-mouvement{% endif %}"
        href="/dossier/{{ _carte.id }}">
       <span class="carte-personne">{{ _carte.personne }}</span>
-      <span class="carte-statut">{{ _carte.statut or "statut inconnu" }}</span>
+      <span class="carte-statut"><span class="{{ _carte.statut | classe_statut }}">{{ _carte.statut or "statut inconnu" }}</span></span>
       <span class="carte-prestation">
         {{ _carte.prestation or "prestation inconnue" }}{% if _carte.detail %} — {{ _carte.detail }}{% endif %}
       </span>
