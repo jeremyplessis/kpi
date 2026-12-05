@@ -46,9 +46,15 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 - **Alertes sans doublon** : Un dossier silencieux depuis plus de 30 jours ne compte plus dans les « sans mouvement » 🐞
   *Il n'apparaît que comme « candidat au ghosting » : les deux alertes sont désormais disjointes — dans le bandeau, les listes filtrées et la surbrillance des cartes*
 
+- **Version rapportée par pip et uv** : le numéro de version affiché par `pip show kpi` ou `uv pip list` correspond désormais à la version réelle de l'application (ex. `1.0.0.post23`), dérivée des tags git 🏷️
+  *Auparavant il affichait « 0.0.0 », sans lien avec la version présentée dans l'en-tête de l'application. La version affichée à l'écran reste inchangée, et les deux sources sont désormais toujours cohérentes*
+
 ### 📚 Documentation
 
 - **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, onglet « Dossiers », code couleur des statuts, alertes, étiquettes prospect/client, suppression d'un dossier) et la documentation technique (architecture, fermeture des dossiers, paramètres) 📖
+
+- **Versionnement du package** : nouvelle fiche technique « Versionnement du package » expliquant comment la version est dérivée des tags git jusqu'à l'affichage dans l'interface 📖
+  *À destination des personnes qui maintiennent l'application : schémas de version, chaîne de résolution et piège du tiret à éviter*
 
 ---
 

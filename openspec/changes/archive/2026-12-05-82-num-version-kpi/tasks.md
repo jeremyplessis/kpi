@@ -41,7 +41,7 @@
 
 ## 5. Vérification manuelle (avant commit)
 
-- [ ] 5.1 `pip show kpi` après réinstallation (`pip install -e .`)
+- [x] 5.1 `pip show kpi` après réinstallation (`pip install -e .`)
   affiche la version conforme aux tags git — verify: comparaison avec
   `git describe --tags`
-- [ ] 5.2 L'UI affiche la même version que `pip show kpi`
+- [x] 5.2 L'UI affiche la même version que `pip show kpi`
