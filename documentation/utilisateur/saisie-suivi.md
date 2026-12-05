@@ -83,9 +83,10 @@ Points importants :
 
 L'écran d'un dossier récapitule tout ce qui concerne la demande :
 
-- la **personne** (nom, statut, téléphone, email), la **prestation** et
-  l'**état** du dossier (Demande, RDV, Devis, Paiement… ou Refus,
-  Confirmation, Ghost) ;
+- la **personne** (nom, téléphone, email) et son **type** (prospect ou
+  client, affiché comme dans la liste en étiquette colorée 🟢 / 🟡, à côté
+  de l'étiquette « État »), la **prestation** et l'**état** du dossier
+  (Demande, RDV, Devis, Paiement… ou Refus, Confirmation, Ghost) ;
 - la **liste de ses événements**, du premier au dernier, chacun modifiable
   (« Modifier ») ou supprimable (« Supprimer », avec écran de confirmation,
   la suppression est définitive) ;
@@ -108,9 +109,16 @@ d'une ligne horizontale, puis des cartes de dossiers (4 à 5 par ligne selon la
 largeur de la fenêtre).
 La liste est **paginée par dates** (5 dates par page).
 
-Chaque carte affiche le nom de la personne, son statut, la prestation (nom et
-détail) et l'état du dossier. **Cliquer sur une carte ouvre l'écran du
-dossier.**
+Chaque carte affiche le nom de la personne, la prestation (nom et détail),
+l'état du dossier, et le **type de la personne sous forme d'étiquette
+colorée** :
+
+- 🟢 étiquette **verte** = **client** ;
+- 🟡 étiquette **jaune** = **prospect** (à transformer !) ;
+- étiquette grise = « statut inconnu » (aucun événement ne porte encore de
+  statut pour cette personne).
+
+**Cliquer sur une carte ouvre l'écran du dossier.**
 
 ### ⏰ Les alertes d'inactivité
 

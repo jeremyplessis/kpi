@@ -142,6 +142,21 @@ def formater_mois_02d(_mois: int) -> str:
     return f"{_mois:02d}"
 
 
+def classe_statut(_statut: str | None) -> str:
+    """Classe CSS de l'étiquette du type de la personne.
+
+    « client » reçoit les nuances de vert de la charte, « prospect » les
+    nuances de jaune ; tout autre statut (inconnu, vide) reçoit
+    l'étiquette neutre. La comparaison ignore la casse et les espaces.
+    """
+    _normalise = (_statut or "").strip().lower()
+    if _normalise == "client":
+        return "badge badge-client"
+    if _normalise == "prospect":
+        return "badge badge-prospect"
+    return "badge"
+
+
 def _bornes_annees_mois(
     _evenements: list[EvenementSuivi],
 ) -> tuple[tuple[int, int], tuple[int, int]] | None:
@@ -171,6 +186,7 @@ class ApplicationWeb:
         self.modeles = Jinja2Templates(directory=str(_dossier_gabarits))
         self.modeles.env.filters["date_fr"] = formater_date_fr
         self.modeles.env.filters["mois02"] = formater_mois_02d
+        self.modeles.env.filters["classe_statut"] = classe_statut
         self.modeles.env.globals["version"] = __version__
         self.modeles.env.globals["url_changelog"] = self._url_changelog()
         self.application = FastAPI(title="Suivi d'activité")

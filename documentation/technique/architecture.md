@@ -300,6 +300,33 @@ stateDiagram-v2
   (`DossierRepository.etat_affichage()`, avec repli par événement pour
   les dossiers hérités sans colonnes).
 
+#### 🏷️ Étiquettes du type de personne (prospect / client)
+
+Le statut dérivé de la personne (`DossierRepository.statut_derive()` :
+dernier statut connu de ses événements) s'affiche sous forme d'étiquette
+colorée dans la liste des dossiers (`evenements.html`, carte) et dans
+l'en-tête de l'écran du dossier (`dossier_detail.html`, à côté de
+l'étiquette « État »). La classe CSS est choisie par le filtre Jinja2
+`classe_statut` (`src/kpi/web/routes.py`), ce qui centralise la règle :
+
+| Statut | Classe | Couleurs (palette officielle) |
+|---|---|---|
+| `client` | `badge badge-client` | fond #E8E6D0, bord #ABA857, texte #475836 (nuances de vert) |
+| `prospect` | `badge badge-prospect` | fond #F1E3A1, bord #DAB941, texte #353F38 (nuances de jaune, texte sapin pour la lisibilité) |
+| autre / absent | `badge` | étiquette neutre, libellé « statut inconnu » |
+
+La comparaison ignore la casse et les espaces ; toutes les couleurs
+proviennent de la charte graphique (spécification `charte-graphique`).
+
+```mermaid
+flowchart LR
+    S[statut_derive<br/>personne] --> F["filtre classe_statut"]
+    F -->|client| B1["badge-client 🟢"]
+    F -->|prospect| B2["badge-prospect 🟡"]
+    F -->|inconnu / vide| B3["badge neutre"]
+    B1 & B2 & B3 --> L[Liste des dossiers<br/>+ écran du dossier]
+```
+
 #### ⏰ Signaux d'inactivité et paramètres (R1-R7)
 
 Deux seuils indépendants, stockés dans la table `parametre`
