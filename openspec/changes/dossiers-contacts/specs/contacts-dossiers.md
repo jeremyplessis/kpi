@@ -82,3 +82,216 @@ La table `personne` comporte `date_passage_client` (date ISO, nullable). Elle es
 
 - **WHEN** aucun événement de la personne n'a le statut « client"
 - **THEN** `date_passage_client` reste NULL
+
+---
+
+# Amendement (5 décembre 2026) : refonte de l'écran « Evénements » (R1-R7)
+
+## Requirements
+
+### Requirement: Bouton « + Dossier » (R1)
+
+Le bouton principal de l'écran « Evénements » est « + Dossier ». Il ouvre
+un formulaire composite en trois blocs : personne, prestation, premier
+événement obligatoire.
+
+- **Personne** : si elle existe déjà, ses informations (nom, téléphone,
+  email, statut dérivé) sont affichées en lecture seule et réutilisées ;
+  si elle est nouvelle, les champs nom, téléphone, email et statut
+  (prospect ou client) sont saisis. Le champ statut alimente le
+  `statut_contact` du premier événement.
+- **Prestation** : le nom se choisit dans le référentiel ; une valeur
+  inconnue déclenche la saisie guidée du détail. Le couple (nom, détail)
+  est enregistré sur le dossier.
+- **Premier événement (obligatoire)** : date (défaut : date du jour),
+  action du contact (défaut : Demande), canal du contact (vide par défaut),
+  provenance (vide par défaut), action photographe, canal de réponse,
+  commentaire. Les validations actuelles s'appliquent (listes fermées,
+  origine vérifiée).
+
+À la validation, le dossier est créé avec la prestation et la date du
+premier événement, l'événement y est rattaché, et l'utilisateurice est
+redirigée vers l'écran du dossier.
+
+#### Scenario: Personne nouvelle avec premier événement
+
+- **WHEN** « + Dossier » est validé avec une personne inconnue, une
+  prestation nouvelle et le premier événement complet
+- **THEN** la personne, le dossier et l'événement sont créés et liés, et
+  l'écran du dossier s'affiche
+
+#### Scenario: Personne existante réutilisée
+
+- **WHEN** la personne saisie existe déjà
+- **THEN** ses coordonnées ne sont pas modifiées, le dossier est créé
+  pour cette personne
+
+#### Scenario: Premier événement obligatoire
+
+- **WHEN** « + Dossier » est validé sans premier événement
+- **THEN** le formulaire est réaffiché avec un message d'erreur, aucun
+  dossier n'est créé
+
+### Requirement: État et fermeture du dossier (Ghost inclus)
+
+Le dossier possède un état de fermeture explicite : `fermeture_motif` ∈
+{Confirmation, Refus, Ghost} et `fermeture_date`, NULL tant que le
+dossier est ouvert.
+
+- **Confirmation / Refus** : déduits des événements (règles existantes),
+  la fermeture est renseignée à l'enregistrement de l'événement
+  correspondant.
+- **Ghost** : fermeture manuelle, via un bouton dédié de l'écran du
+  dossier.
+- **Réouverture** : l'ajout d'un événement à un dossier fermé efface sa
+  fermeture.
+- **Signal « sans mouvement »** : un dossier ouvert sans événement depuis
+  plus de `seuil_alerte_jours` jours (défaut 7, paramétrable par
+  l'utilisateurice) est mis en surbrillance, sans changer son état.
+- **Signal « candidat au ghosting »** : un dossier ouvert sans événement
+  depuis plus de `seuil_inactivite_jours` jours (défaut 30, paramétrable
+  par l'utilisateurice) porte un badge « candidat au ghosting », sans
+  changer son état.
+
+L'état affiché d'un dossier est déduit de ses événements : motif de
+fermeture si le dossier est fermé, sinon dernier événement marquant
+(Réservation, RDV, Devis, Paiement…), sinon « Demande ».
+
+#### Scenario: Fermeture ghost manuelle
+
+- **WHEN** l'utilisateurice clique sur « Ghost » dans l'écran d'un
+  dossier ouvert
+- **THEN** le dossier est fermé avec le motif Ghost et la date du jour
+
+#### Scenario: Réouverture par un nouvel événement
+
+- **WHEN** un événement est ajouté à un dossier fermé (Ghost, Refus ou
+  Confirmation)
+- **THEN** le dossier redevient ouvert (fermeture effacée)
+
+#### Scenario: Signal d'inactivité sans fermeture
+
+- **WHEN** un dossier ouvert n'a reçu aucun événement depuis plus de 30
+  jours
+- **THEN** sa carte porte le badge « candidat au ghosting » et le dossier
+  reste ouvert
+
+#### Scenario: Surbrillance des dossiers sans mouvement
+
+- **WHEN** un dossier ouvert n'a reçu aucun événement depuis plus de 7
+  jours
+- **THEN** sa carte est mise en surbrillance et le dossier reste ouvert
+
+#### Scenario: État déduit affiché
+
+- **WHEN** un dossier ouvert a pour dernier événement marquant un « RDV »
+- **THEN** l'état affiché est « RDV »
+
+### Requirement: Système d'alertes d'inactivité
+
+Un bandeau d'alertes en tête de l'écran « Evénements » affiche le décompte
+des dossiers ouverts sans mouvement depuis plus de `seuil_alerte_jours`
+jours (défaut 7) et le décompte des candidats au ghosting (plus de
+`seuil_inactivite_jours` jours, défaut 30). Chaque décompte ouvre en un
+clic la liste des dossiers correspondante (vue filtrée de la liste
+générale, combinable avec les autres filtres et la pagination). Le bandeau
+est masqué lorsque les deux listes sont vides.
+
+#### Scenario: Accès aux dossiers sans mouvement
+
+- **WHEN** l'utilisateurice clique sur l'alerte « sans mouvement »
+- **THEN** la liste des dossiers affiche uniquement les dossiers ouverts
+  sans événement depuis plus de 7 jours
+
+#### Scenario: Accès aux candidats au ghosting
+
+- **WHEN** l'utilisateurice clique sur l'alerte « candidats au
+  ghosting »
+- **THEN** la liste des dossiers affiche uniquement les dossiers ouverts
+  sans événement depuis plus de 30 jours
+
+#### Scenario: Bandeau masqué sans alerte
+
+- **WHEN** aucun dossier ouvert ne dépasse le seuil d'alerte
+- **THEN** le bandeau n'apparaît pas
+
+#### Scenario: Comptage indépendant des filtres
+
+- **WHEN** des filtres réduisent la liste affichée
+- **THEN** les décomptes du bandeau portent sur l'ensemble des dossiers
+  ouverts
+
+### Requirement: Liste des dossiers (R7)
+
+La route « / » affiche la liste des dossiers, groupée par date de dernier
+événement en ordre décroissant. Chaque groupe affiche la date, une ligne
+horizontale, puis les cartes de dossiers de ce groupe, au maximum 3 par
+ligne. La pagination limite l'affichage à 5 dates distinctes par page.
+Chaque carte affiche : nom de la personne, statut de la personne, type et
+détail de la prestation, état du dossier. Un clic sur une carte ouvre
+l'écran du dossier avec la liste de ses événements, où chaque événement
+peut être ajouté, modifié ou supprimé.
+
+#### Scenario: Groupement et tri
+
+- **WHEN** la liste est affichée
+- **THEN** les dates de dernier événement apparaissent en ordre
+  décroissant, chacune suivie d'une ligne horizontale puis des cartes des
+  dossiers de cette date
+
+#### Scenario: Contenu de la carte
+
+- **WHEN** un dossier est affiché
+- **THEN** sa carte contient le nom de la personne, son statut, le type
+  et le détail de la prestation et l'état du dossier, et ouvre l'écran du
+  dossier au clic
+
+#### Scenario: Pagination par dates
+
+- **WHEN** plus de 5 dates distinctes correspondent aux filtres
+- **THEN** seules 5 dates sont affichées par page, avec la pagination
+  existante
+
+### Requirement: Filtres de la liste des dossiers (R2-R6)
+
+Le champ « Personne… », le bouton « Filtrer » et le lien « Effacer les
+filtres » conservent leur fonctionnalité et restent toujours visibles.
+Les autres filtres sont masqués par défaut ; un bouton « Filtres avancés »
+les révèle et ajoute des filtres complémentaires couvrant le reste des
+champs des personnes (téléphone, email, statut), des prestations (nom,
+détail) et des événements (action, canal, provenance, action photographe,
+canal de réponse, commentaire, état du dossier). Les filtres s'appliquent
+aux dossiers.
+
+#### Scenario: Filtres de base visibles seuls
+
+- **WHEN** la liste est affichée sans action
+- **THEN** seuls « Personne… », « Filtrer » et « Effacer les filtres »
+  sont visibles
+
+#### Scenario: Filtres avancés révélés
+
+- **WHEN** l'utilisateurice clique sur « Filtres avancés »
+- **THEN** les filtres complémentaires apparaissent et le filtrage
+  s'applique aux dossiers ; l'état déplié est conservé après « Filtrer »
+
+### Requirement: Rattachement rétroactif des événements orphelins
+
+Les événements sans dossier (`dossier_id` NULL) sont rattachés à des
+dossiers reconstruits : parcours par personne dans l'ordre de saisie,
+rejeu des règles d'ouverture/rattachement (une Demande ou Réservation
+ouvre un dossier, les événements suivants s'y rattachent jusqu'à
+fermeture, un nouveau cycle ouvre un nouveau dossier). Un événement
+antérieur à toute demande ouvre un dossier implicite. L'opération est
+idempotente, explicite (outil dédié) et ne perd aucun événement.
+
+#### Scenario: Événements du classeur rattachés
+
+- **WHEN** l'outil de rattachement est exécuté sur une base importée
+- **THEN** chaque événement orphelin appartient à un dossier et une
+  seconde exécution ne change rien
+
+#### Scenario: Deux cycles d'une même personne
+
+- **WHEN** une personne a deux demandes séparées par une fermeture
+- **THEN** deux dossiers distincts sont créés

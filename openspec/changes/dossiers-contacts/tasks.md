@@ -29,3 +29,81 @@
 - [x] 5.2 `.venv/bin/python -m unittest discover -s tests` — tous les tests passent, non-régression des KPI existants (ils ignorent `dossier_id`)
 - [x] 5.3 `.venv/bin/pycodestyle src/ tests/` — PEP 8 respecté
 - [x] 5.4 Vérifier sur une copie de la vraie base que la migration s'applique sans perte — verify: `suivi_activite` inchangé, `dossier_id` NULL partout
+
+---
+
+# Amendement (5 décembre 2026) : refonte de l'écran « Evénements » (R1-R7)
+
+## 6. Schéma et fermeture du dossier
+
+- [ ] 6.1 Ajouter dans `_migrer_schema()` : `fermeture_motif`,
+  `fermeture_date` sur `dossier` ; table `parametre` (clé/valeur) —
+  verify: idempotence, `tests/test_bdd.py`
+- [ ] 6.2 `DossierRepository` : `fermer_ghost()`, `rouvrir_si_ferme()`,
+  renseigner la fermeture aux événements Refus/Confirmation — verify:
+  tests scénarios fermeture/réouverture
+- [ ] 6.3 `DossierRepository.etat_affichage()` : motif de fermeture sinon
+  dernier événement marquant sinon « Demande » — verify: tests
+- [ ] 6.4 `ParametreRepository` + seuils `seuil_alerte_jours` (défaut 7)
+  et `seuil_inactivite_jours` (défaut 30), badge candidat ghosting,
+  surbrillance sans mouvement — verify: tests
+
+## 7. Bouton « + Dossier » (R1)
+
+- [ ] 7.1 Gabarit `nouveau_dossier.html` : trois blocs personne /
+  prestation / premier événement, détection de personne existante,
+  création guidée de prestation (nom + détail) — verify: `tests/test_web.py`
+- [ ] 7.2 Route `POST /dossier` : validations (premier événement
+  obligatoire, listes fermées, origine), création personne+dossier+
+  événement, redirection `/dossier/{id}` — verify: tests scénarios
+
+## 8. Liste des dossiers et écran détail (R7)
+
+- [ ] 8.1 Requête dossiers groupés par date de dernier événement (ordre
+  décroissant), filtres appliqués aux dossiers — verify: `tests/test_bdd.py`
+- [ ] 8.2 Route `/` : groupes date + ligne horizontale + cartes (max 3 par
+  ligne, grille CSS), pagination 5 dates par page — verify: `tests/test_web.py`
+- [ ] 8.3 Contenu de la carte : personne, statut, prestation (nom +
+  détail), état, badge inactif — verify: tests
+- [ ] 8.4 Écran `/dossier/{id}` : en-tête, événements du dossier (ordre de
+  saisie), ajout/modification/suppression réutilisant les routes
+  existantes, bouton « Ghost », retour liste — verify: tests
+- [ ] 8.5 Bandeau d'alertes : décomptes « sans mouvement » (> 7 jours) et
+  « candidats au ghosting » (> 30 jours), vues filtrées
+  `alerte=sans_mouvement` / `alerte=candidat_ghost` combinables aux
+  filtres et à la pagination, bandeau masqué si vide, comptage
+  indépendant des filtres — verify: `tests/test_web.py`
+
+## 9. Filtres (R2-R6)
+
+- [ ] 9.1 Masquer les filtres secondaires derrière « Filtres avancés »
+  (toggle + paramètre `filtres_avances=1` conservé par « Filtrer ») —
+  verify: tests
+- [ ] 9.2 Filtres complémentaires : téléphone, email, statut personne,
+  prestation, détail, provenance, état du dossier — verify: tests
+- [ ] 9.3 R2-R4 non-régression : « Personne… », « Filtrer », « Effacer
+  les filtres » inchangés — verify: tests existants
+
+## 10. Rattachement rétroactif
+
+- [ ] 10.1 Outil `outils/rattacher_dossiers.py` : rejeu des règles
+  d'ouverture/rattachement sur les orphelins, dossiers implicites,
+  idempotence, rapport — verify: `tests/test_bdd.py` + copie vraie base
+- [ ] 10.2 Exécuter sur la vraie base (après sauvegarde) — verify:
+  `suivi_activite` intact, 0 événement orphelin restant
+
+## 11. Vérifications globales de l'amendement
+
+- [ ] 11.1 `.venv/bin/python -m unittest discover -s tests` — tous les
+  tests passent, KPI non modifiés
+- [ ] 11.2 `.venv/bin/pycodestyle src/ tests/` — PEP 8 sur les fichiers
+  modifiés
+- [ ] 11.3 Documentation : `documentation/technique/architecture.md`
+  (état/fermeture, paramètre), `documentation/utilisateur/saisie-suivi.md`
+  (refonte écran, + Dossier, filtres avancés) — verify: cohérent avec design
+- [ ] 11.4 Re-synchroniser `openspec/specs/contacts-dossiers/spec.md`
+  depuis le delta amendé — verify: requirements identiques
+- [ ] 11.5 Test manuel : + Dossier (personne nouvelle/existante), ghost,
+  réouverture, surbrillance 7 jours, badge 30 jours, bandeau d'alertes et
+  ses deux vues, filtres avancés, pagination, clic dossier —
+  verify: parcours complet sans bug

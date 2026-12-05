@@ -16,6 +16,59 @@ Enfin, le passage prospect → client n'est pas daté : on sait qu'une personne 
 - **Modifié** : `src/kpi/bdd/connexion.py` (schéma + migration), `src/kpi/bdd/modeles.py` (repositories), `src/kpi/web/routes.py` + `saisie.html` (saisie des coordonnées et du dossier), `src/kpi/suivi.py` (champs du modèle).
 - **Modifié** : tests + spec delta `openspec/changes/dossiers-contacts/specs/contacts-dossiers.md`.
 
+### Amendement (5 décembre 2026) — refonte de l'écran « Evénements » (R1-R7)
+
+La refonte de l'écran « Evénements » recentre l'application sur le
+**dossier** (le lien entre une personne, une prestation et un ensemble
+d'événements) :
+
+- **Nouveau** : le bouton « + Ajouter un événement » devient « + Dossier ».
+  Formulaire composite en trois blocs — personne (nom, téléphone, email,
+  statut), prestation (nom + détail, création guidée si inexistante), puis
+  premier événement obligatoire (date du jour par défaut, action du contact
+  « Demande » par défaut, canal, provenance, action photographe, canal de
+  réponse, commentaire). À la validation, l'utilisateurice atterrit sur
+  l'écran du dossier créé.
+- **Nouveau** : état « Ghost » — fermeture **manuelle** (bouton dédié dans
+  l'écran du dossier), complétée par deux signaux automatiques
+  paramétrables par l'utilisateurice :
+  - **surbrillance** des dossiers ouverts sans mouvement depuis plus de
+    7 jours (`seuil_alerte_jours`, défaut 7) ;
+  - **badge « candidat au ghosting »** sur les dossiers ouverts sans
+    mouvement depuis plus de 30 jours (`seuil_inactivite_jours`, défaut 30).
+- **Nouveau** : **système d'alertes** — un bandeau sur l'écran
+  « Evénements » affiche le décompte des dossiers sans mouvement depuis
+  plus de 7 jours et des candidats au ghosting, chacun ouvrant en un clic
+  la liste filtrée correspondante.
+- **Nouveau** : colonnes `fermeture_motif` (Confirmation / Refus / Ghost) et
+  `fermeture_date` sur `dossier` (migration idempotente). L'ajout d'un
+  événement à un dossier fermé le réouvre.
+- **Modifié** : la liste des événements devient une **liste des dossiers**,
+  groupée par date de dernier événement décroissante (date, ligne
+  horizontale, cartes), au maximum 3 cartes par ligne, pagination de 5 dates
+  distinctes par page. Chaque carte affiche : nom de la personne, statut de
+  la personne, type et détail de la prestation, état du dossier (déduit des
+  événements tant que le dossier est ouvert). Un clic ouvre l'écran du
+  dossier avec ses événements (ajout / modification / suppression).
+- **Modifié** : filtres — « Personne… », « Filtrer » et « Effacer les
+  filtres » restent toujours visibles (R2-R4) ; les autres filtres sont
+  masqués derrière un bouton « Filtres avancés » (R5-R6) qui révèle aussi
+  des filtres complémentaires sur le reste des champs des personnes,
+  prestations et événements.
+- **Nouveau** : **rattachement rétroactif** — les événements orphelins
+  (`dossier_id` NULL, données du classeur importé) sont rattachés à des
+  dossiers reconstruits par personne et proximité temporelle (outil
+  dédié, idempotent, rejouant les règles d'ouverture/rattachement).
+
+#### Hors périmètre de l'amendement
+
+- Les KPI ne changent pas (ils ignorent les dossiers).
+- Pas de colonne `statut` sur `personne` : le statut de la personne reste
+  dérivé du dernier statut connu de ses événements ; le champ « statut » du
+  formulaire « + Dossier » alimente le premier événement.
+- Les règles R2-R4 (filtre Personne, bouton Filtrer, lien Effacer les
+  filtres) sont inchangées.
+
 ### Hors périmètre
 
 - Pas de montant / statistiques financières (volontairement reporté, voir décision du 30/11/2026).
