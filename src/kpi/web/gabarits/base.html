@@ -67,6 +67,7 @@
       margin-left: 1.25rem; font-size: .95rem;
     }
     header.entete nav a:hover { text-decoration: underline; }
+    header.entete nav a.actif { text-decoration: underline; }
     .carte {
       background: var(--carte);
       border: 1px solid var(--bord);
@@ -226,9 +227,11 @@
       <h1><img class="pictogramme" src="/static/favicon.png" alt="" aria-hidden="true">Suivi d'activité{% if version %} <span style="font-size: 0.8em; color: var(--encre-doux);">(v{{ version }} - <a href="{{ url_changelog }}" target="_blank" rel="noopener" style="color: inherit;">changements</a>)</span>{% endif %}</h1>
       <span class="sous-titre">saisie des contacts et prospects</span>
       <nav>
-        <a href="/">Evénements</a>
-        <a href="/kpi">KPI</a>
-        <a href="/listes">Listes</a>
+        {# Onglet actif : la page courante définit la variable onglet_actif
+           (evenements, kpi ou listes) pour souligner sa navigation. #}
+        <a href="/" class="{% if onglet_actif is defined and onglet_actif == 'evenements' %}actif{% endif %}"{% if onglet_actif is defined and onglet_actif == 'evenements' %} aria-current="page"{% endif %}>Evénements</a>
+        <a href="/kpi" class="{% if onglet_actif is defined and onglet_actif == 'kpi' %}actif{% endif %}"{% if onglet_actif is defined and onglet_actif == 'kpi' %} aria-current="page"{% endif %}>KPI</a>
+        <a href="/listes" class="{% if onglet_actif is defined and onglet_actif == 'listes' %}actif{% endif %}"{% if onglet_actif is defined and onglet_actif == 'listes' %} aria-current="page"{% endif %}>Listes</a>
       </nav>
     </header>
     {% block contenu %}{% endblock %}

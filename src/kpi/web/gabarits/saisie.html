@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}Suivi d'activité — saisie{% endblock %}
+{% set onglet_actif = "evenements" %}
 
 {% macro champ_select(_nom, _libelle, _options, _valeur) %}
 <div class="{% if erreurs is defined and erreurs.get(_nom) %}champ-erreur{% endif %}">

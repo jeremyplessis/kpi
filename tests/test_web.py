@@ -1894,6 +1894,90 @@ class TestLienChangelog(unittest.TestCase):
         self.assertEqual(_reponse.status_code, 404)
 
 
+class TestOngletActif(unittest.TestCase):
+    """Tests du soulignement de l'onglet de navigation de la page courante."""
+
+    def setUp(self) -> None:
+        """Prépare une base temporaire et le client de test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire."""
+        self._dossier.cleanup()
+
+    def _page(self, _chemin: str) -> str:
+        """Retourne le corps HTML d'une page (statut 200 exigé)."""
+        _reponse = self._client.get(_chemin)
+        self.assertEqual(_reponse.status_code, 200)
+        return _reponse.text
+
+    def _nb_onglets_actifs(self, _html: str) -> int:
+        """Compte les liens de navigation portant la classe active."""
+        return _html.count('class="actif"')
+
+    def test_onglet_evenements_actif_sur_saisie(self) -> None:
+        """Page « / » : l'onglet Evénements est souligné, lui seul."""
+        _html = self._page("/")
+        self.assertIn(
+            '<a href="/" class="actif" aria-current="page">Evénements</a>',
+            _html,
+        )
+        self.assertEqual(self._nb_onglets_actifs(_html), 1)
+
+    def test_onglet_kpi_actif_sur_consultation(self) -> None:
+        """Page « /kpi » : l'onglet KPI est souligné, lui seul."""
+        _html = self._page("/kpi")
+        self.assertIn(
+            '<a href="/kpi" class="actif" aria-current="page">KPI</a>',
+            _html,
+        )
+        self.assertEqual(self._nb_onglets_actifs(_html), 1)
+
+    def test_onglet_kpi_actif_sur_detail_ghosting(self) -> None:
+        """Sous-page « /kpi/TauxGhosting » : l'onglet KPI reste souligné."""
+        _html = self._page("/kpi/TauxGhosting")
+        self.assertIn(
+            '<a href="/kpi" class="actif" aria-current="page">KPI</a>',
+            _html,
+        )
+        self.assertEqual(self._nb_onglets_actifs(_html), 1)
+
+    def test_onglet_listes_actif_sur_listes(self) -> None:
+        """Page « /listes » : l'onglet Listes est souligné, lui seul."""
+        _html = self._page("/listes")
+        self.assertIn(
+            '<a href="/listes" class="actif" aria-current="page">Listes</a>',
+            _html,
+        )
+        self.assertEqual(self._nb_onglets_actifs(_html), 1)
+
+    def test_aucun_rappel_textuel_dans_la_navigation(self) -> None:
+        """La nav ne contient que les trois liens : pas de texte parasite."""
+        for _chemin in ("/", "/kpi", "/listes"):
+            with self.subTest(chemin=_chemin):
+                _html = self._page(_chemin)
+                _nav = re.search(r"<nav>(.*?)</nav>", _html, re.S).group(1)
+                _sans_liens = re.sub(r"<a [^>]*>[^<]*</a>", "", _nav)
+                self.assertEqual(
+                    _sans_liens.strip(),
+                    "",
+                    f"Texte parasite dans la nav de {_chemin} : "
+                    f"{_sans_liens.strip()!r}",
+                )
+
+
 class TestContactsDossiersWeb(unittest.TestCase):
     """Tests web des coordonnées et des dossiers (D2)."""
 
