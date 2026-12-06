@@ -43,6 +43,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 🐛 Corrections de bugs
 
+- **Formulaire en pleine largeur** : l'écran d'ajout ou de modification d'un événement occupe désormais toute la largeur de la fenêtre 🌐
+  *Auparavant le formulaire restait coincé dans une colonne étroite sur le côté de l'écran, héritage de l'ancienne présentation en deux colonnes. Les champs s'affichent maintenant côte à côte sur plusieurs colonnes : la date à côté de la personne, les listes déroulantes alignées — plus de place pour tout lire et corriger confortablement*
+
 - **Liseré de l'en-tête d'un dossier** : Le filet de couleur signalant un dossier « sans mouvement » ou « candidat au ghosting » s'affiche désormais dans l'écran du dossier 🐞
   *Auparavant il n'apparaissait jamais : le signal d'inactivité n'était pas calculé sur cet écran*
 
