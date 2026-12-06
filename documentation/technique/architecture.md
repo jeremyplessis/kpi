@@ -280,7 +280,7 @@ La fermeture d'un dossier est **explicite** : colonnes `fermeture_motif`
 ```mermaid
 stateDiagram-v2
     [*] --> Ouvert : « + Dossier » ou Demande/Réservation
-    Ouvert --> FermeConfirmation : événement Confirmation
+    Ouvert --> FermeConfirmation : événement Confirmation ou Paiement
     Ouvert --> FermeRefus : événement Refus
     Ouvert --> FermeGhost : bouton « Ghost » (manuel)
     FermeConfirmation --> Ouvert : nouvel événement (réouverture)
@@ -288,9 +288,9 @@ stateDiagram-v2
     FermeGhost --> Ouvert : nouvel événement (réouverture)
 ```
 
-- **Confirmation / Refus** : déduits des événements (règles D2), les
-  colonnes sont renseignées à l'enregistrement
-  (`SuiviRepository._maj_fermeture_dossier()`).
+- **Confirmation / Refus / Paiement** : déduits des événements (règles D2,
+  Paiement ajouté par la demande 89), les colonnes sont renseignées à
+  l'enregistrement (`SuiviRepository._maj_fermeture_dossier()`).
 - **Ghost** : fermeture manuelle uniquement (`POST /dossier/{id}/ghost`),
   le contact ne répond plus.
 - **Réouverture** : l'ajout d'un événement à un dossier fermé efface sa
@@ -300,14 +300,59 @@ stateDiagram-v2
   (`DossierRepository.etat_affichage()`, avec repli par événement pour
   les dossiers hérités sans colonnes).
 
+#### 🔄 Cycle de vie prospect → client (89)
+
+Un dossier est **abouti** s'il est fermé et contient au moins un événement
+avec action photographe « Confirmation » ou « Paiement »
+(`DossierRepository.ACTIONS_ABOUTISSANTES`, `est_abouti()`). Toute
+personne d'un dossier abouti passe **automatiquement et définitivement**
+en statut « client » :
+
+- **Déclencheur en direct** : après application des règles de fermeture,
+  le crochet `SuiviRepository._maj_passage_client_dossier()` inscrit
+  `personne.date_passage_client = dossier.fermeture_date` si elle est
+  NULL (`PersonneRepository.enregistrer_passage_client()`, retourne
+  désormais un booléen d'écriture). Il couvre aussi le cas d'un Paiement
+  ajouté à un dossier **déjà fermé** (Ghost ou Refus) : le dossier devient
+  abouti sans être refermé.
+- **Statut sticky** : `DossierRepository.statut_derive()` retourne
+  « client » dès que `date_passage_client` est renseignée, quel que soit
+  le statut saisi sur les événements ultérieurs ; sans date, le statut
+  reste celui du dernier événement. Les indicateurs ne sont pas touchés
+  (ils lisent le `statut_contact` des événements).
+- **Reprise des données existantes** :
+  `DossierRepository.reprendre_dossiers_aboutis() -> (nb fermés, nb
+  clientes)` est appelée au démarrage par
+  `ApplicationWeb._reprendre_cycle_vie()`, juste après le rattachement
+  des orphelins : les dossiers ouverts contenant un événement aboutissant
+  sont fermés (motif « Confirmation », daté du **premier** de ces
+  événements — même dateur que le déclencheur en direct), puis les
+  personnes des dossiers aboutis reçoivent la date de fermeture. La passe
+  est **idempotente** : `fermer()` n'écrit que si le dossier est ouvert,
+  `enregistrer_passage_client()` n'écrit que si la date est NULL.
+
+```mermaid
+flowchart TD
+    A[Événement ajouté / modifié] --> B["_maj_fermeture_dossier"]
+    B -->|Refus public| C[fermer motif Refus]
+    B -->|Confirmation ou Paiement photographe| D["fermer motif Confirmation"]
+    B -->|autre| E[rouvrir_si_ferme]
+    C & D & E --> F{"est_abouti ?</br>fermé + Confirmation/Paiement"}
+    F -->|oui| G["date_passage_client = fermeture_date<br/>(si NULL)"]
+    F -->|non| H[aucun passage client]
+    G --> I["statut_derive = « client »<br/>définitif"]
+```
+
 #### 🏷️ Étiquettes du type de personne (prospect / client)
 
 Le statut dérivé de la personne (`DossierRepository.statut_derive()` :
-dernier statut connu de ses événements) s'affiche sous forme d'étiquette
-colorée dans la liste des dossiers (`evenements.html`, carte) et dans
-l'en-tête de l'écran du dossier (`dossier_detail.html`, à côté de
-l'étiquette « État »). La classe CSS est choisie par le filtre Jinja2
-`classe_statut` (`src/kpi/web/routes.py`), ce qui centralise la règle :
+« client » définitif dès que `date_passage_client` est renseignée, sinon
+dernier statut connu de ses événements — cycle de vie 89) s'affiche sous
+forme d'étiquette colorée dans la liste des dossiers (`evenements.html`,
+carte) et dans l'en-tête de l'écran du dossier (`dossier_detail.html`, à
+côté de l'étiquette « État »). La classe CSS est choisie par le filtre
+Jinja2 `classe_statut` (`src/kpi/web/routes.py`), ce qui centralise la
+règle :
 
 | Statut | Classe | Couleurs (palette officielle) |
 |---|---|---|

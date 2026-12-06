@@ -2955,5 +2955,123 @@ class TestMigrationAutomatiqueOrphelins(unittest.TestCase):
             _base.fermer()
 
 
+class TestRepriseCycleVie(unittest.TestCase):
+    """Tests de la reprise du cycle de vie au démarrage (demande 89).
+
+    Valeurs témoins : une base « d'avant la demande 89 » contient le
+    dossier d'Alice Martin (Demande le 2026-03-01, Paiement photographe
+    le 2026-03-10) resté ouvert, Alice étant « prospect ». Au
+    démarrage du serveur, la passe ferme le dossier (motif
+    « Confirmation », 2026-03-10) et fait passer Alice en « client ».
+    """
+
+    def setUp(self) -> None:
+        """Prépare la base héritée puis démarre le serveur."""
+        self._dossier_tmp = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier_tmp.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _base.valider()
+            _suivi = SuiviRepository(_base)
+            _dossiers = DossierRepository(_base)
+            _id = _suivi.ajouter(
+                EvenementSuivi(
+                    date=date.fromisoformat("2026-03-01"),
+                    personne="Alice Martin",
+                    statut_contact="prospect",
+                    action_public="Demande",
+                    prestation="Mariage",
+                )
+            )
+            _evenement = _suivi.obtenir(_id)
+            assert _evenement is not None
+            assert _evenement.dossier_id is not None
+            _suivi.ajouter(
+                EvenementSuivi(
+                    date=date.fromisoformat("2026-03-10"),
+                    personne="Alice Martin",
+                    statut_contact="prospect",
+                    action_photographe="Paiement",
+                    dossier_id=_evenement.dossier_id,
+                )
+            )
+            # Données d'avant la demande 89 : dossier rouvert, Alice
+            # sans date de passage client.
+            _dossiers.rouvrir_si_ferme(_evenement.dossier_id)
+            _base.connexion.execute(
+                "UPDATE personne SET date_passage_client = NULL "
+                "WHERE nom = 'Alice Martin'"
+            )
+            _base.valider()
+        finally:
+            _base.fermer()
+        # L'instanciation du serveur déclenche la passe de reprise.
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire."""
+        self._dossier_tmp.cleanup()
+
+    def _lire_dossier_1(self) -> tuple[str | None, str | None]:
+        """Retourne (motif, date) de fermeture du dossier d'Alice."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _dossier = DossierRepository(_base).obtenir(1)
+            assert _dossier is not None
+            return (_dossier.fermeture_motif, _dossier.fermeture_date)
+        finally:
+            _base.fermer()
+
+    def test_demarrage_ferme_et_passe_client(self) -> None:
+        """La passe de démarrage ferme le dossier payé et passe Alice en
+        « client » (étiquette verte badge-client)."""
+        self.assertEqual(
+            self._lire_dossier_1(), ("Confirmation", "2026-03-10")
+        )
+        _reponse = self._client.get("/")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('class="badge badge-client">client<', _reponse.text)
+        self.assertNotIn('class="badge badge-prospect">prospect<',
+                         _reponse.text)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _personnes = PersonneRepository(_base)
+            _pid = _personnes.trouver_par_nom("Alice Martin")
+            assert _pid is not None
+            _personne = _personnes.obtenir(_pid)
+            assert _personne is not None
+            self.assertEqual(_personne.date_passage_client, "2026-03-10")
+        finally:
+            _base.fermer()
+
+    def test_second_demarrage_sans_changement(self) -> None:
+        """Un second démarrage ne referme rien ni ne change la date."""
+        self.assertEqual(
+            self._lire_dossier_1(), ("Confirmation", "2026-03-10")
+        )
+        _application2 = ApplicationWeb(self._chemin_base)
+        _client2 = TestClient(_application2.application)
+        _reponse = _client2.get("/")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(
+            self._lire_dossier_1(), ("Confirmation", "2026-03-10")
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _personnes = PersonneRepository(_base)
+            _pid = _personnes.trouver_par_nom("Alice Martin")
+            assert _pid is not None
+            _personne = _personnes.obtenir(_pid)
+            assert _personne is not None
+            self.assertEqual(_personne.date_passage_client, "2026-03-10")
+        finally:
+            _base.fermer()
+
+
 if __name__ == "__main__":
     unittest.main()

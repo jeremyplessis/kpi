@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Cycle de vie prospect → client automatique** : Dès qu'un dossier aboutit à une prestation — fermé avec une action photographe « Confirmation » ou « Paiement » — la personne passe toute seule en statut « client » 🟢
+  *Plus besoin d'y penser : l'étiquette passe du jaune 🟡 au vert 🟢, la date de passage client est inscrite (celle de la fermeture du dossier) et le changement est définitif — un événement ultérieur saisi « prospect » ou la réouverture du dossier ne reviennent pas dessus. L'action photographe « Paiement » ferme désormais aussi le dossier, comme « Confirmation ». Vos données existantes sont reprises au lancement : les dossiers déjà payés ou confirmés encore ouverts sont fermés et leurs personnes deviennent clientes. En revanche, un refus ou un ghost sans paiement ni confirmation ne transforme personne en client*
+
 - **Suppression d'un dossier** : Une icône corbeille 🗑️ sur chaque carte de la liste (et dans l'écran du dossier, à droite du nom) permet de supprimer un dossier créé par erreur
   *Une page de confirmation rappelle la personne, la prestation et le nombre d'événements concernés avant toute suppression. Le dossier et ses événements disparaissent définitivement, mais la personne reste dans vos contacts. Le lien « Non » vous ramène d'où vous venez : la liste ou le dossier*
 
