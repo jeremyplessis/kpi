@@ -490,6 +490,59 @@ Points clés :
   (un dossier supprimé est une erreur de saisie) ; aucun indicateur
   n'est modifié.
 
+#### 📄 Paginateur dupliqué en haut et en bas (95)
+
+La barre de pagination de la liste des dossiers (5 dates par page,
+`page_evenements` dans `src/kpi/web/routes.py`) s'affiche désormais
+**en haut et en bas** de la liste. Le bloc `<nav class="pagination">`
+vit dans une **macro Jinja2** (`paginateur()`) définie dans
+`evenements.html` et appelée deux fois — une copie HTML dupliquée à la
+main finirait par diverger :
+
+```mermaid
+flowchart LR
+    C["contexte de page_evenements<br/>page, total_pages, URLs"] --> M["macro paginateur(position, …)<br/>evenements.html"]
+    M -->|position = haut| N1["&lt;nav aria-label=&quot;Pagination des dossiers — haut&quot;&gt;<br/>avant le premier groupe de dates"]
+    M -->|position = bas| N2["&lt;nav aria-label=&quot;Pagination des dossiers — bas&quot;&gt;<br/>après le dernier groupe"]
+```
+
+Points clés :
+
+- **Deux `<nav>` distincts pour l'accessibilité** : chaque appel reçoit
+  un `aria-label` différencié, sinon deux régions de navigation
+  identiques se confondent au lecteur d'écran ;
+- **Icônes vectorielles type lecteur multimédia (amendements du
+  test manuel)** : les glyphes Unicode ⏮ ◀ ▶ ⏭ sont remplacés par
+  des **SVG inline** (triangles seuls pour précédente/suivante,
+  triangle + barre pour première/dernière) sur des **boutons
+  ronds** — le glyphe Unicode varie selon l'OS (émojis colorés hors
+  charte sur certains systèmes), le SVG est identique partout.
+  Couleur par `currentColor` (`--accent`), aucune police ni
+  dépendance externe. Le **texte reste le fallback
+  systématique** : `aria-label` + `title` sur le `<a>`, SVG
+  `aria-hidden="true"` — l'icône n'est jamais seule porteuse du
+  sens. Les `<a>` gardent la sémantique de liens (navigation GET,
+  pas de JavaScript) ;
+- **Liens « première / dernière page » (amendement du test
+  manuel)** : la route fournit `url_page_premiere`
+  (`_url_page(_requete, 1)`) et `url_page_derniere`
+  (`_url_page(_requete, _total_pages)`), calculées par le même
+  `_url_page()` (filtres conservés) ;
+- **Boutons toujours visibles, grisés et inertes sans effet
+  (amendement du test manuel)** : les quatre boutons restent
+  rendus sur une liste multi-pages ; sans effet, le `<a>` devient
+  un `<span class="desactive" aria-disabled="true">` **sans
+  `href`** — inerte naturellement (non cliquable, non focusable,
+  aucun JavaScript), grisé avec la palette (bord `--bord`, icône
+  `--encre-doux`), sans survol. « Première page » et « Page
+  précédente » sont inertes en page 1, « Page suivante » et
+  « Dernière page » sur la dernière page ;
+- **Aucun changement de calcul** : pagination (clamp de la page,
+  conservation des filtres dans les URLs) inchangée côté Python, la
+  macro consomme les variables existantes du contexte ;
+- **Toujours conditionnés par `total_pages > 1`** et par la présence
+  de groupes : page unique ou liste vide ⇒ aucun paginateur.
+
 ### 📥 Tables Google Analytics
 
 | Table | Clé | Contenu |

@@ -158,7 +158,23 @@ Les dossiers sont **regroupés par date de dernier événement**, de la plus
 récente à la plus ancienne : chaque date s'affiche sous forme de titre suivi
 d'une ligne horizontale, puis des cartes de dossiers (4 à 5 par ligne selon la
 largeur de la fenêtre).
-La liste est **paginée par dates** (5 dates par page).
+La liste est **paginée par dates** (5 dates par page). La barre de
+pagination apparaît **en haut et en bas** de la liste : inutile de
+faire défiler jusqu'en bas pour changer de page. Les liens y sont
+des **boutons ronds à icônes**, dans l'esprit des boutons d'un
+lecteur multimédia :
+
+| Icône | Effet |
+|---|---|
+| barre + triangle vers la gauche | revenir à la **première page** |
+| triangle vers la gauche | page **précédente** |
+| triangle vers la droite | page **suivante** |
+| triangle + barre vers la droite | aller à la **dernière page** |
+
+Les quatre boutons sont **toujours visibles** ; ceux qui n'auraient
+pas d'effet sur la page affichée (« première page » en page 1, par
+exemple) sont **grisés et inactifs** — la barre entière disparaît
+seulement quand tout tient sur une seule page.
 
 Chaque carte affiche le nom de la personne, la prestation (nom et détail),
 l'état du dossier, et le **type de la personne sous forme d'étiquette
