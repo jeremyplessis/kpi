@@ -802,13 +802,13 @@ class TestPaginationDossiers(unittest.TestCase):
         _reponse = self._client.get("/")
         self.assertEqual(_reponse.status_code, 200)
         self.assertEqual(len(self._groupes(_reponse)), 5)
-        self.assertIn("Suivant →", _reponse.text)
+        self.assertIn('aria-label="Page suivante"', _reponse.text)
 
     def test_page_2_affiche_la_date_restante(self) -> None:
         """La deuxième page affiche la sixième date."""
         _reponse = self._client.get("/?page=2")
         self.assertEqual(len(self._groupes(_reponse)), 1)
-        self.assertIn("← Précédent", _reponse.text)
+        self.assertIn('aria-label="Page précédente"', _reponse.text)
 
     def test_page_invalide_retombe_sur_1(self) -> None:
         """Une page illisible ou nulle retombe sur la première ; une
@@ -823,6 +823,112 @@ class TestPaginationDossiers(unittest.TestCase):
         """Le lien de page suivant conserve le filtre personne actif."""
         _reponse = self._client.get("/?filtre_personne=personne&page=1")
         self.assertIn("filtre_personne=personne", _reponse.text)
+
+    def test_paginateur_duplique_en_haut_et_en_bas(self) -> None:
+        """Le paginateur apparaît en haut et en bas, à l'identique (R7).
+
+        Valeur témoin : six dossiers sur six dates distinctes donnent
+        deux pages ; chaque barre affiche « Page 1 / 2 » et un seul
+        bouton « Page suivante » (ni « précédente » ni « Première »
+        en page 1).
+        """
+        _reponse = self._client.get("/")
+        self.assertEqual(_reponse.status_code, 200)
+        _navs = re.findall(r'<nav class="pagination"', _reponse.text)
+        self.assertEqual(len(_navs), 2)
+        self.assertIn('aria-label="Pagination des dossiers — haut"',
+                      _reponse.text)
+        self.assertIn('aria-label="Pagination des dossiers — bas"',
+                      _reponse.text)
+        # Le paginateur du haut précède le premier groupe de dates.
+        _premier_groupe = _reponse.text.index('<h3 class="date-groupe">')
+        self.assertLess(
+            _reponse.text.index('Pagination des dossiers — haut'),
+            _premier_groupe,
+        )
+        # Les deux barres portent les mêmes boutons, tous visibles
+        # (les boutons sans effet sont grisés et inertes), et le
+        # même indicateur.
+        self.assertEqual(_reponse.text.count("Page 1 / 2"), 2)
+        for _libelle in ("Page suivante", "Dernière page"):
+            self.assertEqual(
+                _reponse.text.count(f'aria-label="{_libelle}"'), 2)
+            self.assertEqual(
+                _reponse.text.count(f'title="{_libelle}"'), 2)
+        # Boutons inutilisables en page 1 : grisés, inertes, sans href.
+        self.assertEqual(_reponse.text.count('aria-disabled="true"'), 4)
+        self.assertNotIn('aria-label="Première page"', _reponse.text)
+        self.assertNotIn('aria-label="Page précédente"', _reponse.text)
+        # Chaque bouton porte une icône SVG décorative (fallback texte).
+        self.assertEqual(_reponse.text.count("<svg"), 8)
+
+    def test_liens_premiere_et_derniere_page(self) -> None:
+        """Les boutons « Première » et « Dernière » sautent aux bornes.
+
+        Valeur témoin : six dates donnent deux pages. En page 2,
+        « Première page » et « Page précédente » sont actifs (×2) ;
+        « Page suivante » et « Dernière page » sont grisés et
+        inertes (×2, sans href).
+        """
+        _reponse = self._client.get("/?page=2")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(
+            _reponse.text.count('aria-label="Première page"'), 2)
+        # Boutons inutilisables en dernière page : inertes, sans href.
+        self.assertEqual(_reponse.text.count('aria-disabled="true"'), 4)
+        self.assertNotIn('aria-label="Dernière page"', _reponse.text)
+        self.assertNotIn('aria-label="Page suivante"', _reponse.text)
+        # Le bouton « Première » pointe vers la page 1 en conservant
+        # les filtres actifs (valeur témoin : filtre personne + page 2).
+        _reponse = self._client.get(
+            "/?filtre_personne=personne&page=2"
+        )
+        self.assertEqual(
+            re.findall(
+                r'href="([^"]*page=1[^"]*)"[^>]*aria-label="Première page"',
+                _reponse.text),
+            ["/?filtre_personne=personne&amp;page=1",
+             "/?filtre_personne=personne&amp;page=1"],
+        )
+
+    def test_liens_premiere_derniere_page_intermediaire(self) -> None:
+        """En page intermédiaire, les quatre boutons sont présents.
+
+        Valeur témoin : onze dossiers sur des dates distinctes donnent
+        trois pages ; en page 2, chaque barre affiche à la fois
+        « Première page » et « Dernière page » (et les adjacentes).
+        """
+        for _jour in range(7, 12):
+            self._client.post(
+                "/evenements",
+                data={
+                    "date": f"2025-01-{_jour:02d}",
+                    "personne": f"Personne {_jour}",
+                    "action_public": "Demande",
+                },
+            )
+        _reponse = self._client.get("/?page=2")
+        for _libelle in ("Première page", "Page précédente",
+                         "Page suivante", "Dernière page"):
+            self.assertEqual(
+                _reponse.text.count(f'aria-label="{_libelle}"'), 2)
+        # En page intermédiaire, aucun bouton n'est grisé.
+        self.assertNotIn('aria-disabled="true"', _reponse.text)
+        # Quatre boutons par barre, chacun avec son icône SVG.
+        self.assertEqual(_reponse.text.count("<svg"), 8)
+        self.assertIn("Page 2 / 3", _reponse.text)
+
+    def test_page_unique_sans_paginateur(self) -> None:
+        """Une liste tenant sur une seule page n'affiche aucun paginateur.
+
+        Valeur témoin : le filtre « Personne 1 » ne retient qu'un
+        dossier, donc une seule date et une seule page.
+        """
+        _reponse = self._client.get(
+            "/", params={"filtre_personne": "Personne 1"}
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertNotIn('<nav class="pagination"', _reponse.text)
 
 
 class TestGestionListes(unittest.TestCase):
