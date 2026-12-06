@@ -1,0 +1,53 @@
+# Delta: dupliquer le paginateur en haut de la liste des dossiers
+
+## MODIFIED Requirements
+
+### Requirement: Liste des dossiers (R7)
+
+La route « / » affiche la liste des dossiers, groupée par date de dernier
+événement en ordre décroissant. Chaque groupe affiche la date, une ligne
+horizontale, puis les cartes de dossiers de ce groupe, au maximum 3 par
+ligne. La pagination limite l'affichage à 5 dates distinctes par page.
+La barre de pagination apparaît **en haut et en bas** de la liste,
+immédiatement au-dessus du premier groupe de dates et après le
+dernier ; les deux barres sont identiques (mêmes liens, mêmes
+libellés, même indicateur « Page X / Y ») et sont absentes lorsque
+la liste tient sur une seule page. Chaque carte affiche : nom de la
+personne, statut de la personne sous forme d'étiquette colorée, type
+et détail de la prestation, état du dossier. Un clic sur une carte
+ouvre l'écran du dossier avec la liste de ses événements, où chaque
+événement peut être ajouté, modifié ou supprimé.
+
+#### Scenario: Groupement et tri
+
+- **WHEN** la liste est affichée
+- **THEN** les dates de dernier événement apparaissent en ordre
+  décroissant, chacune suivie d'une ligne horizontale puis des cartes des
+  dossiers de cette date
+
+#### Scenario: Contenu de la carte
+
+- **WHEN** un dossier est affiché
+- **THEN** sa carte contient le nom de la personne, son statut sous forme
+  d'étiquette colorée, le type et le détail de la prestation et l'état du
+  dossier, et ouvre l'écran du dossier au clic
+
+#### Scenario: Pagination par dates
+
+- **WHEN** plus de 5 dates distinctes correspondent aux filtres
+- **THEN** seules 5 dates sont affichées par page, avec la pagination
+  existante
+
+#### Scenario: Pagination en haut et en bas
+
+- **WHEN** la liste des dossiers s'étend sur plusieurs pages
+- **THEN** la barre de pagination apparaît en haut de la liste (entre
+  les filtres et le premier groupe de dates) et en bas de la liste
+  (après le dernier groupe), à l'identique : mêmes liens
+  « ← Précédent » / « Suivant → », même indicateur « Page X / Y »
+
+#### Scenario: Page unique
+
+- **WHEN** la liste tient sur une seule page (au plus 5 dates
+  distinctes)
+- **THEN** aucune barre de pagination n'apparaît, ni en haut ni en bas
