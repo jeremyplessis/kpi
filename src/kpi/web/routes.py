@@ -385,6 +385,8 @@ class ApplicationWeb:
                 "total_pages": _total_pages,
                 "url_page_precedente": self._url_page(_requete, _page - 1),
                 "url_page_suivante": self._url_page(_requete, _page + 1),
+                "url_page_premiere": self._url_page(_requete, 1),
+                "url_page_derniere": self._url_page(_requete, _total_pages),
                 "filtres": _filtres,
                 "filtres_avances": _filtres_avances,
                 "alerte_active": _filtres.get("alerte", ""),
