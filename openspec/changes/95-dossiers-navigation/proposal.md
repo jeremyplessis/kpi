@@ -12,9 +12,17 @@ immédiat.
 
 ## What Changes
 
-- **Nouveau** : le paginateur (liens « ← Précédent », indicateur
-  « Page X / Y », « Suivant → ») est affiché **en haut** de la liste,
-  juste après les filtres et avant le premier groupe de dates.
+- **Nouveau** : le paginateur (liens « ← Première », « ← Précédent »,
+  indicateur « Page X / Y », « Suivant → », « Dernière → ») est
+  affiché **en haut** de la liste, juste après les filtres et avant le
+  premier groupe de dates.
+- **Nouveau** : chaque barre permet aussi de revenir directement à la
+  **première page** (« ← Première ») et d'atteindre la **dernière
+  page** (« Dernière → »). Le lien « Première » n'apparaît que si la
+  page affichée n'est pas la première, le lien « Dernière » que si
+  elle n'est pas la dernière — même logique de masquage que
+  « Précédent » / « Suivant », et les liens conservent les filtres
+  actifs (amendement demandé au test manuel).
 - **Conservé** : le paginateur existant en bas de liste reste en
   place ; les deux paginateurs sont identiques (mêmes liens,
   mêmes libellés, même apparence) et mènent aux mêmes pages.

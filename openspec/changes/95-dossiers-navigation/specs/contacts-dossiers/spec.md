@@ -12,7 +12,12 @@ La barre de pagination apparaît **en haut et en bas** de la liste,
 immédiatement au-dessus du premier groupe de dates et après le
 dernier ; les deux barres sont identiques (mêmes liens, mêmes
 libellés, même indicateur « Page X / Y ») et sont absentes lorsque
-la liste tient sur une seule page. Chaque carte affiche : nom de la
+la liste tient sur une seule page. Chaque barre offre, outre
+« ← Précédent » et « Suivant → », un lien « ← Première » vers la
+première page — affiché seulement si la page courante n'est pas la
+première — et un lien « Dernière → » vers la dernière page —
+affiché seulement si la page courante n'est pas la dernière ;
+ces liens conservent les filtres actifs. Chaque carte affiche : nom de la
 personne, statut de la personne sous forme d'étiquette colorée, type
 et détail de la prestation, état du dossier. Un clic sur une carte
 ouvre l'écran du dossier avec la liste de ses événements, où chaque
@@ -44,7 +49,21 @@ ouvre l'écran du dossier avec la liste de ses événements, où chaque
 - **THEN** la barre de pagination apparaît en haut de la liste (entre
   les filtres et le premier groupe de dates) et en bas de la liste
   (après le dernier groupe), à l'identique : mêmes liens
-  « ← Précédent » / « Suivant → », même indicateur « Page X / Y »
+  « ← Première » / « ← Précédent » / « Suivant → » / « Dernière → »,
+  même indicateur « Page X / Y »
+
+#### Scenario: Liens première et dernière page
+
+- **WHEN** la liste des dossiers s'étend sur plusieurs pages et que
+  la page affichée n'est ni la première ni la dernière
+- **THEN** chaque barre affiche un lien « ← Première » pointant vers
+  la page 1 et un lien « Dernière → » pointant vers la dernière page
+- **AND** ces liens conservent les filtres actifs, comme les liens
+  « Précédent » et « Suivant »
+- **WHEN** la page affichée est la première
+- **THEN** le lien « ← Première » est absent de chaque barre
+- **WHEN** la page affichée est la dernière
+- **THEN** le lien « Dernière → » est absent de chaque barre
 
 #### Scenario: Page unique
 

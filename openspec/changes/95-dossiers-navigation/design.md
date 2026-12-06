@@ -42,6 +42,16 @@ templates accessibles).
 Les variables de contexte existantes suffisent ; pas de nouvelle
 route, pas de paramètre d'URL supplémentaire.
 
+**D4 — Liens « première / dernière page » masqués aux extrêmes.**
+Chaque barre ajoute « ← Première » (page 1) et « Dernière → »
+(page `total_pages`), avec deux URLs supplémentaires calculées par
+le même `_url_page()` (filtres conservés). Le lien « Première »
+n'est rendu que si `page > 1`, le lien « Dernière » que si
+`page < total_pages` — cohérent avec le masquage existant de
+« Précédent » / « Suivant ». *Alternative rejetée* : liens
+« désactivés » (grisés) aux extrêmes — les paginateurs existants
+masquent déjà, ne pas introduire un second comportement.
+
 ## Risks / Trade-offs
 
 - [Deux paginateurs augmentent légèrement le HTML de la page]
