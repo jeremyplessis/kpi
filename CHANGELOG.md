@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Navigation entre les pages de dossiers** : La barre de pagination de la liste des dossiers apparaît désormais en haut **et** en bas de la liste, avec des boutons fléchés dans l'esprit d'un lecteur multimédia 🎬
+  *Plus besoin de faire défiler toute la liste pour changer de page : les boutons « première page », « page précédente », « page suivante » et « dernière page » sont toujours visibles — grisés et inactifs quand ils n'auraient pas d'effet — et conservent les filtres actifs. Une infobulle rappelle le rôle de chaque bouton, et la barre disparaît quand la liste tient sur une seule page*
+
 - **Remontée automatique des informations d'une personne connue** : Dans le formulaire « + Dossier », dès que le nom saisi correspond à une personne connue — même sans les majuscules ni les accents — son téléphone, son email et son statut (prospect ou client) remontent automatiquement à l'écran 🔄
   *Les champs restent modifiables : un téléphone ou un email corrigé met à jour la fiche du contact à l'enregistrement, un champ laissé vide ne change rien, et un téléphone déjà porté par un autre contact est refusé avec un message clair. Auparavant, les coordonnées saisies pour une personne existante étaient ignorées en silence : elles sont désormais prises en compte*
 
@@ -60,7 +63,7 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 📚 Documentation
 
-- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts, alertes, étiquettes prospect/client, suppression d'un dossier) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, paramètres) 📖
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, paramètres, paginateur de la liste des dossiers) 📖
 
 - **Versionnement du package** : nouvelle fiche technique « Versionnement du package » expliquant comment la version est dérivée des tags git jusqu'à l'affichage dans l'interface 📖
   *À destination des personnes qui maintiennent l'application : schémas de version, chaîne de résolution et piège du tiret à éviter*
