@@ -350,17 +350,21 @@ class PersonneRepository:
 
     def enregistrer_passage_client(
         self, _identifiant: int, _date: str
-    ) -> None:
+    ) -> bool:
         """Renseigne la date de passage client si elle ne l'est pas déjà.
 
         La première date l'emporte : un appel ultérieur ne modifie rien
         (demande D2, la personne ne devient cliente qu'une fois).
+
+        :returns: True si la date a été inscrite, False si elle l'était
+            déjà.
         """
-        self._base.connexion.execute(
+        _curseur = self._base.connexion.execute(
             "UPDATE personne SET date_passage_client = ? "
             "WHERE id = ? AND date_passage_client IS NULL",
             (_date, _identifiant),
         )
+        return bool(_curseur.rowcount)
 
     def lister(self) -> list[str]:
         """Retourne les noms des personnes actives, triés par nom."""
@@ -629,7 +633,19 @@ class DossierRepository:
         return (_dossiers_crees, _evenements_rattaches)
 
     def statut_derive(self, _personne_id: int) -> str:
-        """Statut d'une personne : dernier statut connu de ses événements."""
+        """Statut d'une personne, définitif une fois cliente (demande 89).
+
+        Une personne dont la date de passage client est renseignée reste
+        « client » quel que soit le statut saisi sur ses événements
+        ultérieurs (cycle de vie prospect → client). Sinon, le statut
+        est celui du dernier événement connu.
+        """
+        _ligne_client = self._base.connexion.execute(
+            "SELECT date_passage_client FROM personne WHERE id = ?",
+            (_personne_id,),
+        ).fetchone()
+        if _ligne_client is not None and _ligne_client["date_passage_client"]:
+            return "client"
         _ligne = self._base.connexion.execute(
             """
             SELECT sc.nom AS statut
@@ -662,6 +678,11 @@ class DossierRepository:
 
     #: Motifs de fermeture valides (Ghost = fermeture manuelle seule).
     MOTIFS_FERMETURE = ("Confirmation", "Refus", "Ghost")
+
+    #: Actions photographe qui aboutissent un dossier (demande 89) : le
+    #: dossier fermé contenant un de ces événements fait passer la
+    #: personne en statut « client ».
+    ACTIONS_ABOUTISSANTES = ("Confirmation", "Paiement")
 
     def fermer(
         self, _dossier_id: int, _motif: str, _date: str
@@ -702,6 +723,119 @@ class DossierRepository:
             (_dossier_id,),
         )
         return bool(_curseur.rowcount)
+
+    def est_abouti(self, _dossier_id: int) -> bool:
+        """Dit si un dossier a abouti à une prestation (demande 89).
+
+        Un dossier est abouti s'il est fermé et contient au moins un
+        événement avec action photographe « Confirmation » ou
+        « Paiement » : la personne suit alors le cycle de vie
+        prospect → client.
+
+        :param _dossier_id: identifiant du dossier examiné.
+        :returns: True si le dossier est abouti.
+        """
+        _ligne = self._base.connexion.execute(
+            """
+            SELECT 1
+            FROM dossier d
+            JOIN suivi_activite s ON s.dossier_id = d.id
+            JOIN action aph ON aph.id = s.action_photographe_id
+            WHERE d.id = ? AND d.fermeture_motif IS NOT NULL
+              AND aph.nom IN (?, ?)
+            LIMIT 1
+            """,
+            (_dossier_id, *self.ACTIONS_ABOUTISSANTES),
+        ).fetchone()
+        return _ligne is not None
+
+    def _fermer_premier_aboutissant(self, _dossier_id: int) -> None:
+        """Ferme un dossier ouvert sur son premier événement aboutissant.
+
+        La date de fermeture retenue est celle du premier événement avec
+        action photographe « Confirmation » ou « Paiement » (par date,
+        puis ordre de saisie), le même dateur que le déclencheur en
+        direct (demande 89).
+        """
+        _ligne = self._base.connexion.execute(
+            """
+            SELECT s.date AS date
+            FROM suivi_activite s
+            JOIN action aph ON aph.id = s.action_photographe_id
+            WHERE s.dossier_id = ? AND aph.nom IN (?, ?)
+            ORDER BY s.date, s.ordre_saisie
+            LIMIT 1
+            """,
+            (_dossier_id, *self.ACTIONS_ABOUTISSANTES),
+        ).fetchone()
+        if _ligne is not None:
+            self.fermer(_dossier_id, "Confirmation", str(_ligne["date"]))
+
+    def reprendre_dossiers_aboutis(self) -> tuple[int, int]:
+        """Rejoue les règles du cycle de vie sur les données existantes.
+
+        Reprise rétroactive idempotente (demande 89) :
+        1. tout dossier ouvert contenant un événement avec action
+           photographe « Confirmation » ou « Paiement » est fermé avec
+           le motif « Confirmation », daté du premier de ces
+           événements ;
+        2. toute personne d'un dossier abouti reçoit la date de
+           fermeture du dossier comme date de passage client, si elle
+           n'est pas déjà renseignée.
+
+        La passe ne modifie jamais une fermeture ni une date déjà
+        posées : rejouée, elle ne change rien.
+
+        :returns: (nombre de dossiers fermés rétroactivement, nombre
+            de personnes passées clientes).
+        """
+        _curseur = self._base.connexion.execute(
+            """
+            SELECT d.id AS dossier_id
+            FROM dossier d
+            WHERE d.fermeture_motif IS NULL
+              AND EXISTS (
+                SELECT 1 FROM suivi_activite s
+                JOIN action aph ON aph.id = s.action_photographe_id
+                WHERE s.dossier_id = d.id AND aph.nom IN (?, ?)
+              )
+            ORDER BY d.id
+            """,
+            self.ACTIONS_ABOUTISSANTES,
+        )
+        _dossiers_fermes = 0
+        for _ligne in _curseur.fetchall():
+            self._fermer_premier_aboutissant(int(_ligne["dossier_id"]))
+            _dossiers_fermes += 1
+        _personnes = PersonneRepository(self._base)
+        _curseur = self._base.connexion.execute(
+            """
+            SELECT d.personne_id AS personne_id,
+                   d.fermeture_date AS fermeture_date
+            FROM dossier d
+            WHERE d.fermeture_motif IS NOT NULL
+              AND d.fermeture_date IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM suivi_activite s
+                JOIN action aph ON aph.id = s.action_photographe_id
+                WHERE s.dossier_id = d.id AND aph.nom IN (?, ?)
+              )
+              AND EXISTS (
+                SELECT 1 FROM personne p
+                WHERE p.id = d.personne_id
+                  AND p.date_passage_client IS NULL
+              )
+            ORDER BY d.personne_id, d.fermeture_date
+            """,
+            self.ACTIONS_ABOUTISSANTES,
+        )
+        _clients = 0
+        for _ligne in _curseur.fetchall():
+            if _personnes.enregistrer_passage_client(
+                int(_ligne["personne_id"]), str(_ligne["fermeture_date"])
+            ):
+                _clients += 1
+        return (_dossiers_fermes, _clients)
 
     def supprimer(self, _identifiant: int) -> None:
         """Supprime définitivement un dossier et ses événements.
@@ -951,6 +1085,7 @@ class SuiviRepository:
         )
         self._maj_passage_client(_personne_id, _evenement)
         self._maj_fermeture_dossier(_dossier_id, _evenement)
+        self._maj_passage_client_dossier(_dossier_id)
         return int(_curseur.lastrowid)
 
     def _maj_fermeture_dossier(
@@ -958,9 +1093,10 @@ class SuiviRepository:
     ) -> None:
         """Applique les règles de fermeture du dossier (amendement R1-R7).
 
-        Un refus du contact ou une confirmation de la photographe ferme le
-        dossier (colonnes explicites) ; tout autre événement ajouté à un
-        dossier fermé le réouvre.
+        Un refus du contact ou une action photographe aboutissante
+        (« Confirmation » ou « Paiement », demande 89) ferme le dossier
+        (colonnes explicites) ; tout autre événement ajouté à un dossier
+        fermé le réouvre.
         """
         if _dossier_id is None:
             return
@@ -968,12 +1104,37 @@ class SuiviRepository:
             self._dossiers.fermer(
                 _dossier_id, "Refus", _evenement.date.isoformat()
             )
-        elif _evenement.action_photographe == "Confirmation":
+        elif _evenement.action_photographe in (
+            self._dossiers.ACTIONS_ABOUTISSANTES
+        ):
             self._dossiers.fermer(
                 _dossier_id, "Confirmation", _evenement.date.isoformat()
             )
         else:
             self._dossiers.rouvrir_si_ferme(_dossier_id)
+
+    def _maj_passage_client_dossier(
+        self, _dossier_id: int | None
+    ) -> None:
+        """Fait passer la personne du dossier en « client » s'il est abouti.
+
+        Un dossier abouti (fermé + action photographe « Confirmation »
+        ou « Paiement », demande 89) marque la personne comme cliente
+        pour de bon : sa date de passage client reçoit la date de
+        fermeture du dossier si elle n'est pas déjà renseignée.
+        """
+        if _dossier_id is None:
+            return
+        _dossier = self._dossiers.obtenir(_dossier_id)
+        if (
+            _dossier is None
+            or not _dossier.fermeture_date
+            or not self._dossiers.est_abouti(_dossier_id)
+        ):
+            return
+        self._personnes.enregistrer_passage_client(
+            _dossier.personne_id, _dossier.fermeture_date
+        )
 
     def _resoudre_dossier(
         self, _personne_id: int, _evenement: EvenementSuivi
@@ -1126,8 +1287,9 @@ class SuiviRepository:
             ),
         )
         self._maj_passage_client(_personne_id, _evenement)
-        # Une modification qui introduit un refus ou une confirmation
-        # ferme le dossier visé (amendement R1-R7) ; elle ne rouvre pas
+        # Une modification qui introduit un refus ou une action
+        # photographe aboutissante ferme le dossier visé (amendement
+        # R1-R7, Paiement ajouté par la demande 89) ; elle ne rouvre pas
         # un dossier fermé — seule l'ajout d'un événement le fait.
         if _evenement.dossier_id is not None:
             if _evenement.action_public == "Refus":
@@ -1136,12 +1298,15 @@ class SuiviRepository:
                     "Refus",
                     _evenement.date.isoformat(),
                 )
-            elif _evenement.action_photographe == "Confirmation":
+            elif _evenement.action_photographe in (
+                self._dossiers.ACTIONS_ABOUTISSANTES
+            ):
                 self._dossiers.fermer(
                     _evenement.dossier_id,
                     "Confirmation",
                     _evenement.date.isoformat(),
                 )
+        self._maj_passage_client_dossier(_evenement.dossier_id)
 
     def supprimer(self, _identifiant: int) -> None:
         """Supprime définitivement un événement.

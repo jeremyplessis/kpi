@@ -1035,6 +1035,283 @@ class TestFermetureDossiers(unittest.TestCase):
             _base2.fermer()
 
 
+class TestCycleVieProspects(unittest.TestCase):
+    """Tests du cycle de vie prospect → client (demande 89).
+
+    Un dossier abouti (fermé + action photographe « Confirmation » ou
+    « Paiement ») fait passer sa personne en statut « client » pour de
+    bon ; la reprise des données existantes rejoue la règle au
+    démarrage.
+    """
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire pour chaque test."""
+        self._dossier_tmp = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier_tmp.name) / "test.sqlite3")
+        self._personnes = PersonneRepository(self._base)
+        self._suivi = SuiviRepository(self._base)
+        self._dossiers = DossierRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier_tmp.cleanup()
+
+    def _ajouter(self, _personne: str, _date: str = "2026-06-28",
+                 **_champs) -> int:
+        """Enregistre un événement synthétique et retourne son id."""
+        return self._suivi.ajouter(
+            EvenementSuivi(
+                date=date.fromisoformat(_date), personne=_personne, **_champs
+            )
+        )
+
+    def _dossier_unique(self, _personne: str,
+                        _date: str = "2026-06-28") -> int:
+        """Ouvre un dossier par une Demande et retourne son identifiant."""
+        _id = self._ajouter(_personne, action_public="Demande", _date=_date,
+                            statut_contact="prospect")
+        _evenement = self._suivi.obtenir(_id)
+        assert _evenement is not None and _evenement.dossier_id is not None
+        return _evenement.dossier_id
+
+    def _lire_date_passage(self, _nom: str) -> str | None:
+        """Retourne la date de passage client d'une personne."""
+        _pid = self._personnes.trouver_par_nom(_nom)
+        assert _pid is not None
+        _personne = self._personnes.obtenir(_pid)
+        assert _personne is not None
+        return _personne.date_passage_client
+
+    def _id_personne(self, _nom: str) -> int:
+        """Retourne l'identifiant d'une personne connue."""
+        _pid = self._personnes.trouver_par_nom(_nom)
+        assert _pid is not None
+        return _pid
+
+    def test_paiement_ferme_le_dossier(self) -> None:
+        """Un Paiement (photographe) ferme le dossier, motif Confirmation.
+
+        Valeurs témoins : Demande le 2026-06-28, Paiement le
+        2026-07-05 → fermeture_motif = "Confirmation" et
+        fermeture_date = "2026-07-05", comme pour « Confirmation ».
+        """
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_photographe="Paiement",
+                      _date="2026-07-05", statut_contact="prospect")
+        _dossier = self._dossiers.obtenir(_id_dossier)
+        assert _dossier is not None
+        self.assertEqual(_dossier.fermeture_motif, "Confirmation")
+        self.assertEqual(_dossier.fermeture_date, "2026-07-05")
+
+    def test_dossier_abouti_passe_client(self) -> None:
+        """Un dossier abouti fait passer la personne en client sans
+        événement « client ».
+
+        Valeurs témoins : fermeture le 2026-07-05 → date_passage_client
+        = 2026-07-05 et statut dérivé « client ».
+        """
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_photographe="Confirmation",
+                      _date="2026-07-05", statut_contact="prospect")
+        self.assertTrue(self._dossiers.est_abouti(_id_dossier))
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-05")
+        self.assertEqual(
+            self._dossiers.statut_derive(self._id_personne("Alice Martin")),
+            "client",
+        )
+
+    def test_paiement_fait_passer_client(self) -> None:
+        """Un dossier abouti par le seul Paiement suffit au passage client."""
+        self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_photographe="Paiement",
+                      _date="2026-07-05", statut_contact="prospect")
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-05")
+
+    def test_cliente_deja_ne_change_pas(self) -> None:
+        """Une cliente antérieure garde sa première date de passage.
+
+        Valeurs témoins : événement client le 2026-06-28, dossier
+        abouti fermé le 2026-07-05 → date conservée 2026-06-28.
+        """
+        self._ajouter("Alice Martin", statut_contact="client",
+                      _date="2026-06-28")
+        self._dossier_unique("Alice Martin", _date="2026-07-01")
+        self._ajouter("Alice Martin", action_photographe="Confirmation",
+                      _date="2026-07-05", statut_contact="prospect")
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-06-28")
+
+    def test_refus_seul_ne_fait_pas_client(self) -> None:
+        """Un dossier fermé par Refus sans aboutissement reste prospect."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_public="Refus",
+                      _date="2026-07-05", statut_contact="prospect")
+        self.assertFalse(self._dossiers.est_abouti(_id_dossier))
+        self.assertIsNone(self._lire_date_passage("Alice Martin"))
+
+    def test_est_abouti_faux_si_ouvert(self) -> None:
+        """Un dossier ouvert contenant un Paiement n'est pas abouti."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_photographe="Paiement",
+                      _date="2026-07-05", statut_contact="prospect",
+                      dossier_id=_id_dossier)
+        self._dossiers.rouvrir_si_ferme(_id_dossier)
+        self.assertFalse(self._dossiers.est_abouti(_id_dossier))
+
+    def test_paiement_sur_dossier_ghost_passe_client(self) -> None:
+        """Un Paiement sur un dossier fermé Ghost le rend abouti.
+
+        Valeurs témoins : Ghost le 2026-07-01, Paiement le 2026-07-10 →
+        date_passage_client = 2026-07-01 (date de fermeture du dossier).
+        """
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._dossiers.fermer_ghost(_id_dossier, "2026-07-01")
+        self._ajouter("Alice Martin", action_photographe="Paiement",
+                      _date="2026-07-10", statut_contact="prospect",
+                      dossier_id=_id_dossier)
+        self.assertTrue(self._dossiers.est_abouti(_id_dossier))
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-01")
+
+    def test_rouvert_client_reste_client(self) -> None:
+        """La réouverture d'un dossier abouti ne revient pas sur le client.
+
+        Valeurs témoins : abouti le 2026-07-05, réouverture par un
+        événement le 2026-07-20 → date conservée, statut « client ».
+        """
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_photographe="Confirmation",
+                      _date="2026-07-05", statut_contact="prospect")
+        self._ajouter("Alice Martin", action_photographe="Relance",
+                      _date="2026-07-20", statut_contact="prospect",
+                      dossier_id=_id_dossier)
+        _dossier = self._dossiers.obtenir(_id_dossier)
+        assert _dossier is not None
+        self.assertIsNone(_dossier.fermeture_motif)
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-05")
+        self.assertEqual(
+            self._dossiers.statut_derive(self._id_personne("Alice Martin")),
+            "client",
+        )
+
+    def test_statut_derive_sticky(self) -> None:
+        """Un événement « prospect » ultérieur ne déclasse pas une cliente.
+
+        Valeurs témoins : événement client le 2026-06-28, événement
+        prospect le 2026-10-01 → statut dérivé « client ».
+        """
+        self._ajouter("Alice Martin", statut_contact="client",
+                      _date="2026-06-28")
+        self._ajouter("Alice Martin", statut_contact="prospect",
+                      _date="2026-10-01")
+        self.assertEqual(
+            self._dossiers.statut_derive(self._id_personne("Alice Martin")),
+            "client",
+        )
+
+    def test_statut_derive_prospect_sinon(self) -> None:
+        """Sans passage client, le statut reste le dernier événement."""
+        self._ajouter("Alice Martin", statut_contact="prospect",
+                      _date="2026-06-28")
+        self.assertEqual(
+            self._dossiers.statut_derive(self._id_personne("Alice Martin")),
+            "prospect",
+        )
+
+    def test_mise_a_jour_paiement_ferme_et_passe_client(self) -> None:
+        """Corriger un événement en « Paiement » ferme le dossier et
+        fait passer la personne en client."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        _id = self._ajouter("Alice Martin", _date="2026-07-05",
+                            statut_contact="prospect",
+                            dossier_id=_id_dossier)
+        self._suivi.mettre_a_jour(
+            _id,
+            EvenementSuivi(
+                date=date.fromisoformat("2026-07-05"),
+                personne="Alice Martin",
+                statut_contact="prospect",
+                action_photographe="Paiement",
+                dossier_id=_id_dossier,
+            ),
+        )
+        _dossier = self._dossiers.obtenir(_id_dossier)
+        assert _dossier is not None
+        self.assertEqual(_dossier.fermeture_motif, "Confirmation")
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-05")
+
+    def test_reprise_ferme_et_passe_client(self) -> None:
+        """La reprise ferme un dossier payé resté ouvert (données
+        d'avant la demande 89) et fait passer la personne en client.
+
+        Valeurs témoins : Demande le 2026-03-01, Paiement le
+        2026-03-10, dossier rouvert et date effacée → reprise
+        (1, 1) : fermeture « Confirmation » le 2026-03-10, personne
+        cliente le 2026-03-10.
+        """
+        _id_dossier = self._dossier_unique("Alice Martin", _date="2026-03-01")
+        self._ajouter("Alice Martin", action_photographe="Paiement",
+                      _date="2026-03-10", statut_contact="prospect",
+                      dossier_id=_id_dossier)
+        self._dossiers.rouvrir_si_ferme(_id_dossier)
+        self._base.connexion.execute(
+            "UPDATE personne SET date_passage_client = NULL WHERE id = ?",
+            (self._id_personne("Alice Martin"),),
+        )
+        self.assertEqual(self._dossiers.reprendre_dossiers_aboutis(), (1, 1))
+        _dossier = self._dossiers.obtenir(_id_dossier)
+        assert _dossier is not None
+        self.assertEqual(_dossier.fermeture_motif, "Confirmation")
+        self.assertEqual(_dossier.fermeture_date, "2026-03-10")
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-03-10")
+
+    def test_reprise_idempotente(self) -> None:
+        """Une seconde passe ne ferme rien ni ne redouble les clientes."""
+        _id_dossier = self._dossier_unique("Alice Martin")
+        self._ajouter("Alice Martin", action_photographe="Confirmation",
+                      _date="2026-07-05", statut_contact="prospect")
+        self._dossiers.rouvrir_si_ferme(_id_dossier)
+        self._base.connexion.execute(
+            "UPDATE personne SET date_passage_client = NULL WHERE id = ?",
+            (self._id_personne("Alice Martin"),),
+        )
+        self._dossiers.reprendre_dossiers_aboutis()
+        self.assertEqual(self._dossiers.reprendre_dossiers_aboutis(), (0, 0))
+
+    def test_reprise_ignore_les_dossiers_non_aboutis(self) -> None:
+        """Refus ou simple dossier ouvert : la reprise ne touche à rien.
+
+        Valeurs témoins : dossier fermé par Refus (Bruno) et dossier
+        ouvert sans aboutissement (Chloé) → reprise (0, 0), aucune
+        date de passage client.
+        """
+        self._dossier_unique("Bruno Durand")
+        self._ajouter("Bruno Durand", action_public="Refus",
+                      _date="2026-07-05", statut_contact="prospect")
+        _id_ouvert = self._dossier_unique("Chloé Petit")
+        self._ajouter("Chloé Petit", action_photographe="Relance",
+                      _date="2026-07-05", statut_contact="prospect",
+                      dossier_id=_id_ouvert)
+        self.assertEqual(self._dossiers.reprendre_dossiers_aboutis(), (0, 0))
+        self.assertIsNone(self._lire_date_passage("Bruno Durand"))
+        self.assertIsNone(self._lire_date_passage("Chloé Petit"))
+
+    def test_reprise_conserve_premiere_date(self) -> None:
+        """La reprise ne change pas la date d'une cliente antérieure.
+
+        Valeurs témoins : cliente le 2026-01-15, dossier abouti le
+        2026-03-10 rouvert à la main → reprise (1, 0), date conservée
+        2026-01-15.
+        """
+        self._ajouter("Alice Martin", statut_contact="client",
+                      _date="2026-01-15")
+        _id_dossier = self._dossier_unique("Alice Martin", _date="2026-03-01")
+        self._ajouter("Alice Martin", action_photographe="Confirmation",
+                      _date="2026-03-10", statut_contact="prospect")
+        self._dossiers.rouvrir_si_ferme(_id_dossier)
+        self.assertEqual(self._dossiers.reprendre_dossiers_aboutis(), (1, 0))
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-01-15")
+
+
 class TestParametres(unittest.TestCase):
     """Tests de la table parametre et des seuils (amendement R1-R7)."""
 

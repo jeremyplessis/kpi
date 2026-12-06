@@ -217,6 +217,7 @@ class ApplicationWeb:
             "/static", StaticFiles(directory=str(_dossier_statique)), name="static"
         )
         self._rattacher_orphelins()
+        self._reprendre_cycle_vie()
         self._configurer_routes()
 
     def _rattacher_orphelins(self) -> None:
@@ -233,6 +234,23 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             DossierRepository(_base).rattacher_orphelins()
+            _base.valider()
+        finally:
+            _base.fermer()
+
+    def _reprendre_cycle_vie(self) -> None:
+        """Reprend le cycle de vie prospect → client au démarrage (89).
+
+        La migration rétroactive est intégrée : les dossiers existants
+        contenant une action photographe « Confirmation » ou « Paiement »
+        sont fermés s'ils ne le sont pas, et leurs personnes passent en
+        statut « client » (date de fermeture du dossier). La passe est
+        idempotente et rapide, rejouée à chaque démarrage sans effet
+        sur les données déjà traitées.
+        """
+        _base = self._ouvrir_base()
+        try:
+            DossierRepository(_base).reprendre_dossiers_aboutis()
             _base.valider()
         finally:
             _base.fermer()

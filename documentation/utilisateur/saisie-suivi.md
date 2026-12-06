@@ -98,9 +98,44 @@ L'écran d'un dossier récapitule tout ce qui concerne la demande :
   événement le **réouvre** automatiquement ;
 - le lien « **← Tous les dossiers** » pour revenir à la liste.
 
-Un dossier se ferme de trois façons : un **Refus** du contact, une
-**Confirmation** de la photographe (toutes deux automatiques à l'enregistrement
-de l'événement), ou un **Ghost** manuel.
+Un dossier se ferme de quatre façons : un **Refus** du contact, une
+**Confirmation** ou un **Paiement** de la photographe (toutes trois
+automatiques à l'enregistrement de l'événement), ou un **Ghost** manuel.
+
+## 🔄 Le cycle de vie prospect → client (automatique)
+
+Dès qu'un dossier **aboutit à une prestation** — c'est-à-dire dès qu'il est
+fermé et contient un événement avec action de la photographe
+« Confirmation » ou « Paiement » — la personne passe **automatiquement**
+en statut « client ». Rien à saisir : l'étiquette 🟢 verte remplace la 🟡
+jaune sur ses dossiers, et sa **date de passage client** est inscrite avec
+la date de fermeture du dossier.
+
+**Exemple concret** : Léa (prospect) règle son acompte : vous enregistrez
+l'événement avec l'action de la photographe « Paiement ». Le dossier se
+ferme automatiquement (motif « Confirmation ») et Léa devient cliente,
+datée du jour du paiement.
+
+Ce passage est **définitif** : une cliente reste cliente, même si un
+événement ultérieur est saisi avec le statut « prospect », ou si le
+dossier abouti est rouvert par un nouvel événement. La première date de
+passage client l'emporte toujours.
+
+**Les données existantes sont reprises automatiquement** : au démarrage de
+l'application, une passe vérifie les dossiers déjà enregistrés — les
+dossiers payés ou confirmés restés ouverts sont fermés, et leurs personnes
+passent en client. Cette passe ne modifie jamais ce qui a déjà été traité.
+
+> Un dossier fermé par **Refus** ou **Ghost**, sans Confirmation ni
+> Paiement, ne fait pas passer la personne en client : un refus ou un
+> contact perdu n'est pas une prestation aboutie.
+
+```mermaid
+flowchart LR
+    A["🟡 Prospect"] -->|"Dossier abouti<br/>(fermé + Confirmation ou Paiement)"| B["🟢 Client<br/>(définitif)"]
+    A -->|"Refus ou Ghost<br/>sans aboutissement"| C["🟡 Prospect"]
+    B -->|"Événement « prospect »<br/>ou dossier rouvert"| B
+```
 
 ## 📋 La liste des dossiers
 
@@ -118,6 +153,9 @@ colorée** :
 - 🟡 étiquette **jaune** = **prospect** (à transformer !) ;
 - étiquette grise = « statut inconnu » (aucun événement ne porte encore de
   statut pour cette personne).
+
+Le passage de 🟡 à 🟢 est **automatique et définitif** dès qu'un dossier
+aboutit (voir « 🔄 Le cycle de vie prospect → client » plus haut).
 
 **Cliquer sur une carte ouvre l'écran du dossier.**
 
