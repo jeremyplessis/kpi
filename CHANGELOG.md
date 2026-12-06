@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Remontée automatique des informations d'une personne connue** : Dans le formulaire « + Dossier », dès que le nom saisi correspond à une personne connue — même sans les majuscules ni les accents — son téléphone, son email et son statut (prospect ou client) remontent automatiquement à l'écran 🔄
+  *Les champs restent modifiables : un téléphone ou un email corrigé met à jour la fiche du contact à l'enregistrement, un champ laissé vide ne change rien, et un téléphone déjà porté par un autre contact est refusé avec un message clair. Auparavant, les coordonnées saisies pour une personne existante étaient ignorées en silence : elles sont désormais prises en compte*
+
 - **Cycle de vie prospect → client automatique** : Dès qu'un dossier aboutit à une prestation — fermé avec une action photographe « Confirmation » ou « Paiement » — la personne passe toute seule en statut « client » 🟢
   *Plus besoin d'y penser : l'étiquette passe du jaune 🟡 au vert 🟢, la date de passage client est inscrite (celle de la fermeture du dossier) et le changement est définitif — un événement ultérieur saisi « prospect » ou la réouverture du dossier ne reviennent pas dessus. L'action photographe « Paiement » ferme désormais aussi le dossier, comme « Confirmation ». Vos données existantes sont reprises au lancement : les dossiers déjà payés ou confirmés encore ouverts sont fermés et leurs personnes deviennent clientes. En revanche, un refus ou un ghost sans paiement ni confirmation ne transforme personne en client*
 
@@ -57,7 +60,7 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 📚 Documentation
 
-- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, onglet « Dossiers », code couleur des statuts, alertes, étiquettes prospect/client, suppression d'un dossier) et la documentation technique (architecture, fermeture des dossiers, paramètres) 📖
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts, alertes, étiquettes prospect/client, suppression d'un dossier) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, paramètres) 📖
 
 - **Versionnement du package** : nouvelle fiche technique « Versionnement du package » expliquant comment la version est dérivée des tags git jusqu'à l'affichage dans l'interface 📖
   *À destination des personnes qui maintiennent l'application : schémas de version, chaîne de résolution et piège du tiret à éviter*

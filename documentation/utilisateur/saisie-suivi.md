@@ -64,11 +64,16 @@ Le bouton « **+ Dossier** » ouvre un formulaire en trois blocs :
 
 Points importants :
 
-- **Personne** : le champ propose les noms déjà connus pendant la frappe ; une
-  personne existante est réutilisée telle quelle (ses coordonnées ne sont
-  jamais écrasées). Un nom inconnu est créé automatiquement avec le téléphone
-  et l'email saisis ; un téléphone déjà porté par un autre contact est refusé
-  avec un message ;
+- **Personne** : le champ propose les noms déjà connus pendant la frappe ;
+  dès que le nom correspond à une personne connue (même sans les accents
+  ni les majuscules), son **téléphone**, son **email** et son **statut**
+  (prospect ou client, selon son parcours) remontent automatiquement
+  dans les champs — plus besoin de les chercher ailleurs. Les champs
+  restent modifiables : un téléphone ou un email corrigé met à jour la
+  fiche à l'enregistrement, un champ laissé vide ne change rien. Un nom
+  inconnu est créé automatiquement avec le téléphone et l'email saisis ;
+  un téléphone déjà porté par un autre contact est refusé avec un
+  message ;
 - **Prestation** : le nom et le détail se choisissent dans les listes ; une
   valeur absente est créée automatiquement — la saisie n'est jamais bloquée
   par une liste incomplète ;

@@ -598,6 +598,63 @@ Un test web (`tests/test_web.py`, `TestEcranSaisie`) garantit
 l'anti-régression : le rendu ne doit plus contenir les classes
 `disposition` ni `colonne-saisie`.
 
+### 🔎 Remontée automatique des informations d'une personne connue (94)
+
+Le formulaire « + Dossier » (`nouveau_dossier.html`, routes
+`page_nouveau_dossier` et `creer_dossier`) fait remonter sans
+rechargement le téléphone, l'email et le statut d'une personne dès que
+le nom saisi la reconnaît. La correspondance se fait par **nom
+normalisé** (minuscules, sans accents, sans espaces), exactement la
+même clé que l'anti-doublon `PersonneRepository.normaliser_nom()` :
+taper « justine tetu » reconnaît « Justine Têtu ».
+
+Le principe : **les données voyagent avec la page, pas par requête**.
+L'application est locale et le référentiel des personnes tient en
+quelques centaines de lignes — embarquer les données évite une route
+supplémentaire et l'ajout d'une dépendance (HTMX n'est pas utilisé par
+les gabarits). `ApplicationWeb._personnes_connues()` construit, pour
+chaque personne active, `{nom, cle, telephone, email, statut}` où
+`cle` est calculée côté serveur et `statut` est le statut dérivé
+(`DossierRepository.statut_derive()` : « client » définitif dès que la
+date de passage client est renseignée, sinon statut du dernier
+événement). Ces données ne sont embarquées que par les écrans
+« + Dossier » (pas par `_contexte_formulaire`, partagé avec le
+formulaire d'événement).
+
+```mermaid
+flowchart LR
+    A["page_nouveau_dossier"] --> B["_personnes_connues()<br/>nom, cle, telephone, email, statut"]
+    B --> C["script application/json<br/>embarqué dans la page"]
+    C --> D["JS inline : écoute 'input' du champ nom"]
+    D --> E{"cle normalisée<br/>dans les données ?"}
+    E -->|oui| F["remplit #telephone, #email,<br/>#statut_contact (statut dérivé)"]
+    E -->|non| G["vide les trois champs<br/>(nouvelle personne)"]
+```
+
+Le script inline recalcule la clé du nom frappé (NFKD sans accents,
+minuscules, sans espaces — miroir exact de `normaliser_nom()`) et ne
+fait que comparer des chaînes : toute évolution de la règle reste
+côté Python. Sans JavaScript, le formulaire fonctionne comme avant :
+saisie manuelle, validations serveur identiques.
+
+À l'enregistrement (`creer_dossier`), les coordonnées sont
+**désormais prises en compte aussi pour une personne existante** :
+un téléphone ou un email non vide met à jour la fiche
+(`PersonneRepository.definir_coordonnees()`), un champ vide laisse la
+coordonnée enregistrée inchangée — sans cette règle, une soumission
+sans JavaScript effacerait des coordonnées légitimes. Le contrôle
+d'unicité est étendu dans ce cas : `_verifier_coordonnees(...,
+_personne_existante=True)` refuse un téléphone porté par une
+**autre** personne (`PersonneRepository.telephone_utilise_par_autre()`,
+exclusion de la personne visée : son propre téléphone resoumis reste
+valide). Le formulaire d'événement garde le comportement historique
+(coordonnées ignorées pour une personne existante).
+
+Un test web (`tests/test_web.py`, `TestBoutonDossier`) couvre les
+données embarquées (clés normalisées, statuts dérivés), la mise à
+jour des coordonnées, l'inchangé sur champ vide et le refus du
+téléphone d'une autre personne.
+
 ## 📄 Écrans de restitution et export PDF
 
 - Un écran « Tableau de bord » : sélecteur de période (année, mois, personnalisé),
