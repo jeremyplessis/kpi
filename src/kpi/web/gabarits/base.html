@@ -124,17 +124,6 @@
       margin-bottom: .75rem;
     }
     .entete-formulaire h2.section { margin-bottom: 0; }
-    /* Saisie à gauche, liste des événements à droite. */
-    .disposition {
-      display: grid; grid-template-columns: minmax(300px, 4fr) minmax(0, 10fr);
-      gap: 1.25rem; align-items: start;
-    }
-    /* Sans formulaire affiché, la liste occupe toute la largeur. */
-    .disposition.sans-formulaire { grid-template-columns: 1fr; }
-    /* min-width: 0 évite que le contenu d'une colonne (formulaire,
-       tableau) n'impose sa largeur minimale à toute la grille. */
-    .colonne-saisie, .colonne-liste { min-width: 0; }
-    .colonne-saisie > .carte, .colonne-liste > .carte { margin-bottom: 0; }
     .visuellement-cache {
       position: absolute; width: 1px; height: 1px; overflow: hidden;
       clip: rect(0, 0, 0, 0); white-space: nowrap;
@@ -205,9 +194,6 @@
       text-decoration: none; margin-bottom: .75rem; font-size: .95rem;
     }
     .bouton-ajouter:hover { background: var(--sapin-fonce); }
-    @media (max-width: 1100px) {
-      .disposition { grid-template-columns: 1fr; }
-    }
     .pied-de-page {
       margin-top: 2.5rem; padding-top: 1.25rem;
       border-top: 1px solid var(--bord); text-align: center;

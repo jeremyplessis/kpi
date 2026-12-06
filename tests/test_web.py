@@ -101,6 +101,36 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertIn("Qui et quand", _reponse.text)
         self.assertIn("Nouvel événement", _reponse.text)
 
+    def test_formulaire_en_pleine_largeur(self) -> None:
+        """Ajout et modification occupent toute la largeur (D90).
+
+        L'ancienne disposition à deux colonnes (colonne de saisie
+        étroite) a été retirée : le gabarit ne doit plus contenir
+        les habillages ``disposition`` / ``colonne-saisie``.
+        """
+        # Écran d'ajout.
+        _reponse = self._client.get("/evenements/nouveau")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertNotIn("disposition", _reponse.text)
+        self.assertNotIn("colonne-saisie", _reponse.text)
+
+        # Écran de modification.
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "personne": "Alice Martin",
+                  "action_public": "Demande"},
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _identifiant = SuiviRepository(_base).lister()[0].id
+        finally:
+            _base.fermer()
+        _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("Modifier un événement", _reponse.text)
+        self.assertNotIn("disposition", _reponse.text)
+        self.assertNotIn("colonne-saisie", _reponse.text)
+
     def test_lien_ajouter_conserve_filtres_et_page(self) -> None:
         """« + Dossier » est toujours accessible depuis la liste (R1)."""
         _reponse = self._client.get("/?filtre_personne=alice&page=2")

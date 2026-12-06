@@ -98,6 +98,16 @@ L'écran d'un dossier récapitule tout ce qui concerne la demande :
   événement le **réouvre** automatiquement ;
 - le lien « **← Tous les dossiers** » pour revenir à la liste.
 
+### ✍️ Le formulaire d'événement
+
+Que vous **ajoutiez** un événement ou **corrigiez** un événement existant
+(lien « Modifier » d'une ligne), le formulaire occupe **toute la largeur
+de l'écran** : les champs s'y répartissent sur plusieurs colonnes (la
+date à côté de la personne, les listes déroulantes côte à côte) pour une
+lecture plus confortable. En cas d'erreur d'enregistrement, le formulaire
+réapparaît à l'identique, avec la saisie conservée et les champs à
+corriger signalés.
+
 Un dossier se ferme de quatre façons : un **Refus** du contact, une
 **Confirmation** ou un **Paiement** de la photographe (toutes trois
 automatiques à l'enregistrement de l'événement), ou un **Ghost** manuel.

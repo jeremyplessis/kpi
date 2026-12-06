@@ -573,6 +573,31 @@ Confort prévu : les listes déroulantes proposent les valeurs actives en premie
 recherche incrémentale sur les personnes, bouton « nouvelle ligne pour la même
 personne » après enregistrement, correction immédiate d'une ligne récente.
 
+### 📐 Mise en page du formulaire (90)
+
+Le gabarit `saisie.html` sert les trois écrans du formulaire d'événement :
+l'ajout (`/evenements/nouveau`), la modification
+(`/evenements/{id}/modifier`) et le ré-affichage après erreur (400).
+Depuis la refonte des dossiers (R1-R7) il n'affiche plus que le formulaire :
+l'ancienne grille CSS à deux colonnes (`.disposition` avec
+`.colonne-saisie` à gauche, `.colonne-liste` à droite) a été retirée
+(demande 90) et ses habillages supprimés de `base.html`. La carte du
+formulaire est donc un enfant direct du conteneur de page (largeur
+maximale 1240 px) et la grille des champs (`.grille`,
+`repeat(auto-fit, minmax(210px, 1fr))`) répartit les champs sur
+plusieurs colonnes selon la largeur disponible.
+
+```mermaid
+flowchart LR
+    A["saisie.html<br/>(ajout, modification, erreur)"] --> B["conteneur de page<br/>max 1240 px"]
+    B --> C["carte du formulaire<br/>pleine largeur"]
+    C --> D["grille auto-fit<br/>champs sur plusieurs colonnes"]
+```
+
+Un test web (`tests/test_web.py`, `TestEcranSaisie`) garantit
+l'anti-régression : le rendu ne doit plus contenir les classes
+`disposition` ni `colonne-saisie`.
+
 ## 📄 Écrans de restitution et export PDF
 
 - Un écran « Tableau de bord » : sélecteur de période (année, mois, personnalisé),
