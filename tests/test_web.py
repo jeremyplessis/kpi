@@ -2311,7 +2311,13 @@ class TestBoutonDossier(unittest.TestCase):
             _base.fermer()
 
     def test_creation_personne_existante_reutilisee(self) -> None:
-        """Une personne existante est réutilisée, coordonnées intactes."""
+        """Une personne existante est réutilisée, une seule fiche.
+
+        Valeurs témoins : Alice (06 11 11 11 11) puis un second
+        dossier avec « alice martin » (nom normalisé identique) et un
+        nouveau téléphone 06 99 99 99 99 → une seule personne, son
+        téléphone est mis à jour (94).
+        """
         self._client.post(
             "/dossier",
             data={
@@ -2322,7 +2328,8 @@ class TestBoutonDossier(unittest.TestCase):
                 "action_public": "Demande",
             },
         )
-        # Second dossier pour la même personne : coordonnées non écrasées.
+        # Second dossier pour la même personne (nom normalisé) : le
+        # téléphone soumis, non vide, met à jour la fiche (94).
         _reponse = self._client.post(
             "/dossier",
             data={
@@ -2340,7 +2347,7 @@ class TestBoutonDossier(unittest.TestCase):
                 PersonneRepository(_base).lister(), ["Alice Martin"]
             )
             _personne = PersonneRepository(_base).obtenir(1)
-            self.assertEqual(_personne.telephone, "06 11 11 11 11")
+            self.assertEqual(_personne.telephone, "06 99 99 99 99")
             self.assertEqual(SuiviRepository(_base).compter(), 2)
         finally:
             _base.fermer()
@@ -2393,6 +2400,166 @@ class TestBoutonDossier(unittest.TestCase):
             self.assertEqual(SuiviRepository(_base).compter(), 1)
         finally:
             _base.fermer()
+
+    def test_page_nouveau_dossier_embarque_les_donnees(self) -> None:
+        """La page « + Dossier » embarque les données de remontée (94).
+
+        Valeurs témoins : dossier pour Alice Martin (06 11 11 11 11,
+        alice@exemple.fr, statut prospect du premier événement) puis
+        dossier pour Justine Têtu (statut client) → le JSON embarqué
+        porte les clés normalisées, les coordonnées et les statuts
+        dérivés.
+        """
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "telephone": "06 11 11 11 11",
+                "email": "alice@exemple.fr",
+                "statut_contact": "prospect",
+                "prestation": "Mariage",
+                "date": "2025-01-14",
+                "action_public": "Demande",
+            },
+        )
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Justine Têtu",
+                "statut_contact": "client",
+                "prestation": "Séances",
+                "date": "2025-01-20",
+                "action_public": "Demande",
+            },
+        )
+        _reponse = self._client.get("/nouveau-dossier")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('id="personnes-connues"', _reponse.text)
+        # Clés normalisées : minuscules, sans accents ni espaces.
+        self.assertIn('"cle": "alicemartin"', _reponse.text)
+        self.assertIn('"cle": "justinetetu"', _reponse.text)
+        # Coordonnées et statut dérivé du premier événement.
+        self.assertIn('"telephone": "06 11 11 11 11"', _reponse.text)
+        self.assertIn('"email": "alice@exemple.fr"', _reponse.text)
+        self.assertIn('"statut": "prospect"', _reponse.text)
+        # Statut dérivé « client », définitif une fois cliente.
+        self.assertIn('"statut": "client"', _reponse.text)
+
+    def test_coordonnees_personne_existante_mises_a_jour(self) -> None:
+        """Téléphone et email non vides mettent à jour la fiche (94)."""
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "telephone": "06 11 11 11 11",
+                "email": "ancien@exemple.fr",
+                "prestation": "Mariage",
+                "date": "2025-01-14",
+                "action_public": "Demande",
+            },
+        )
+        _reponse = self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "telephone": "06 22 22 22 22",
+                "email": "nouveau@exemple.fr",
+                "prestation": "Séances",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _personne = PersonneRepository(_base).obtenir(1)
+            self.assertEqual(_personne.telephone, "06 22 22 22 22")
+            self.assertEqual(_personne.email, "nouveau@exemple.fr")
+        finally:
+            _base.fermer()
+
+    def test_coordonnees_vides_laissent_la_fiche_intacte(self) -> None:
+        """Champs vides : les coordonnées enregistrées restent (94)."""
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "telephone": "06 11 11 11 11",
+                "email": "alice@exemple.fr",
+                "prestation": "Mariage",
+                "date": "2025-01-14",
+                "action_public": "Demande",
+            },
+        )
+        _reponse = self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "prestation": "Séances",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _personne = PersonneRepository(_base).obtenir(1)
+            self.assertEqual(_personne.telephone, "06 11 11 11 11")
+            self.assertEqual(_personne.email, "alice@exemple.fr")
+        finally:
+            _base.fermer()
+
+    def test_telephone_d_une_autre_personne_refuse(self) -> None:
+        """Le téléphone d'une autre personne est refusé (400, 94).
+
+        Le téléphone de la personne visée reste en revanche valide.
+        """
+        for _personne, _telephone in (
+            ("Alice Martin", "06 11 11 11 11"),
+            ("Bob Dupont", "06 22 22 22 22"),
+        ):
+            self._client.post(
+                "/dossier",
+                data={
+                    "personne": _personne,
+                    "telephone": _telephone,
+                    "prestation": "Mariage",
+                    "date": "2025-01-14",
+                    "action_public": "Demande",
+                },
+            )
+        # Téléphone de Bob pour un dossier d'Alice : refus.
+        _reponse = self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "telephone": "06 22 22 22 22",
+                "prestation": "Séances",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertIn("déjà celui de « Bob Dupont »", _reponse.text)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            self.assertEqual(SuiviRepository(_base).compter(), 2)
+            _personne = PersonneRepository(_base).obtenir(1)
+            self.assertEqual(_personne.telephone, "06 11 11 11 11")
+        finally:
+            _base.fermer()
+        # Son propre téléphone reste valide : création acceptée.
+        _reponse = self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "telephone": "06 11 11 11 11",
+                "prestation": "Séances",
+                "date": "2025-02-02",
+                "action_public": "Demande",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
 
 
 class TestEcranDossier(unittest.TestCase):

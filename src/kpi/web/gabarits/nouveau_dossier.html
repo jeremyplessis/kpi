@@ -48,7 +48,7 @@
             <option value="{{ _personne }}"></option>
             {% endfor %}
           </datalist>
-          <p class="aide">Une personne existante sera réutilisée telle quelle.</p>
+          <p class="aide">Une personne connue sera reconnue et ses informations remontent automatiquement.</p>
           {% if erreurs is defined and erreurs.get('personne') %}
           <p class="message-erreur">{{ erreurs.personne }}</p>
           {% endif %}
@@ -57,7 +57,7 @@
           <label for="telephone">Téléphone</label>
           <input type="tel" id="telephone" name="telephone"
                  value="{{ valeurs.telephone }}" autocomplete="off">
-          <p class="aide">Enregistré uniquement si la personne est nouvelle.</p>
+          <p class="aide">Remontent automatiquement pour une personne connue ; pris en compte à l'enregistrement.</p>
           {% if erreurs is defined and erreurs.get('telephone') %}
           <p class="message-erreur">{{ erreurs.telephone }}</p>
           {% endif %}
@@ -66,9 +66,10 @@
           <label for="email">Email</label>
           <input type="email" id="email" name="email"
                  value="{{ valeurs.email }}" autocomplete="off">
-          <p class="aide">Enregistré uniquement si la personne est nouvelle.</p>
+          <p class="aide">Remontent automatiquement pour une personne connue ; pris en compte à l'enregistrement.</p>
         </div>
         {{ champ_select('statut_contact', 'Statut', referentiels.statut_contact, valeurs.statut_contact) }}
+        <p class="aide">Remonte automatiquement (statut dérivé) pour une personne connue ; alimente le premier événement.</p>
       </div>
     </fieldset>
 
@@ -108,4 +109,58 @@
   </form>
 </div>
 
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="personnes-connues">{{ personnes_connues | tojson }}</script>
+<script>
+  (function () {
+    "use strict";
+    var donnees = JSON.parse(
+      document.getElementById("personnes-connues").textContent
+    );
+    var cle = function (valeur) {
+      return valeur.normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, "");
+    };
+    var champNom = document.getElementById("personne");
+    var champTelephone = document.getElementById("telephone");
+    var champEmail = document.getElementById("email");
+    var champStatut = document.getElementById("statut_contact");
+    var remonte = function () {
+      var _cle = cle(champNom.value);
+      var _personne = null;
+      for (var _i = 0; _i < donnees.length; _i++) {
+        if (donnees[_i].cle === _cle) {
+          _personne = donnees[_i];
+          break;
+        }
+      }
+      if (_personne) {
+        champTelephone.value = _personne.telephone;
+        champEmail.value = _personne.email;
+        if (_personne.statut) {
+          if (!champStatut.querySelector(
+            'option[value="' + _personne.statut + '"]'
+          )) {
+            var _option = document.createElement("option");
+            _option.value = _personne.statut;
+            _option.textContent = _personne.statut;
+            champStatut.appendChild(_option);
+          }
+          champStatut.value = _personne.statut;
+        } else {
+          champStatut.value = "";
+        }
+      } else {
+        champTelephone.value = "";
+        champEmail.value = "";
+        champStatut.value = "";
+      }
+    };
+    champNom.addEventListener("input", remonte);
+  })();
+</script>
 {% endblock %}

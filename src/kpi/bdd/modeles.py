@@ -348,6 +348,25 @@ class PersonneRepository:
         ).fetchone()
         return _ligne is not None
 
+    def telephone_utilise_par_autre(
+        self, _telephone: str, _personne_id: int
+    ) -> str | None:
+        """Retourne le nom de l'autre porteur du téléphone, sinon None.
+
+        Le contrôle d'unicité partielle (D2) exclut la personne visée
+        : son propre téléphone reste valide. Utilisé par la mise à
+        jour des coordonnées d'une personne existante (94).
+        """
+        _tel = _telephone.strip()
+        if not _tel:
+            return None
+        _ligne = self._base.connexion.execute(
+            "SELECT nom FROM personne "
+            "WHERE telephone = ? AND telephone != '' AND id != ?",
+            (_tel, _personne_id),
+        ).fetchone()
+        return str(_ligne["nom"]) if _ligne else None
+
     def enregistrer_passage_client(
         self, _identifiant: int, _date: str
     ) -> bool:
@@ -372,6 +391,28 @@ class PersonneRepository:
             "SELECT nom FROM personne WHERE actif = 1 ORDER BY nom"
         )
         return [_ligne["nom"] for _ligne in _curseur.fetchall()]
+
+    def lister_actives(self) -> list[Personne]:
+        """Retourne les personnes actives avec leurs coordonnées (94).
+
+        Sert à la remontée automatique des informations dans le
+        formulaire « + Dossier » : nom, téléphone, email et statut
+        dérivé de chaque personne active.
+        """
+        _curseur = self._base.connexion.execute(
+            "SELECT id, nom, telephone, email, date_passage_client "
+            "FROM personne WHERE actif = 1 ORDER BY nom"
+        )
+        return [
+            Personne(
+                id=_ligne["id"],
+                nom=_ligne["nom"],
+                telephone=_ligne["telephone"],
+                email=_ligne["email"],
+                date_passage_client=_ligne["date_passage_client"],
+            )
+            for _ligne in _curseur.fetchall()
+        ]
 
     def trouver_par_nom(self, _nom: str) -> int | None:
         """Retourne l'identifiant d'une personne active par son nom exact."""

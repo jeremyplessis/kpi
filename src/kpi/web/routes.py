@@ -564,6 +564,7 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _contexte = self._contexte_formulaire(_requete, _base)
+            _contexte["personnes_connues"] = self._personnes_connues(_base)
             _contexte["valeurs"] = self._valeurs_nouveau_dossier()
             _contexte["erreurs"] = {}
         finally:
@@ -609,7 +610,11 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
-            _erreurs.update(self._verifier_coordonnees(_base, _valeurs))
+            _erreurs.update(
+                self._verifier_coordonnees(
+                    _base, _valeurs, _personne_existante=True
+                )
+            )
         finally:
             _base.fermer()
         if _erreurs:
@@ -632,6 +637,20 @@ class ApplicationWeb:
                 ).fetchone()
                 if _ligne and _ligne["nom"] != _nom:
                     _nom = str(_ligne["nom"])
+                # Coordonnées : seuls les champs non vides mettent à
+                # jour la fiche, un champ vide laisse la coordonnée
+                # enregistrée inchangée (94).
+                _telephone = _optionnel(_valeurs["telephone"])
+                _email = _optionnel(_valeurs["email"])
+                if _telephone or _email:
+                    _existante = _personnes.obtenir(_pid)
+                    _personnes.definir_coordonnees(
+                        _pid,
+                        _telephone
+                        or (_existante.telephone if _existante else None),
+                        _email
+                        or (_existante.email if _existante else None),
+                    )
             else:
                 _personnes.obtenir_ou_creer(
                     _nom,
@@ -703,6 +722,7 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _contexte = self._contexte_formulaire(_requete, _base)
+            _contexte["personnes_connues"] = self._personnes_connues(_base)
             _contexte["valeurs"] = _valeurs
             _contexte["erreurs"] = _erreurs
         finally:
@@ -983,6 +1003,28 @@ class ApplicationWeb:
             },
             "personnes": PersonneRepository(_base).lister(),
         }
+
+    @staticmethod
+    def _personnes_connues(_base: BaseDonnees) -> list[dict[str, str]]:
+        """Données des personnes actives pour la remontée (94).
+
+        Chaque entrée porte le nom, sa clé normalisée (même règle que
+        l'anti-doublon), les coordonnées enregistrées et le statut
+        dérivé. Réservé aux écrans « + Dossier » : le formulaire
+        d'événement n'embarque pas ces données.
+        """
+        _personnes = PersonneRepository(_base).lister_actives()
+        _dossiers = DossierRepository(_base)
+        return [
+            {
+                "nom": _personne.nom,
+                "cle": PersonneRepository.normaliser_nom(_personne.nom),
+                "telephone": _personne.telephone or "",
+                "email": _personne.email or "",
+                "statut": _dossiers.statut_derive(_personne.id),
+            }
+            for _personne in _personnes
+        ]
 
     async def enregistrer_evenement(self, _requete: Request):
         """Enregistre un nouvel événement saisi dans le formulaire.
@@ -1872,12 +1914,20 @@ class ApplicationWeb:
         return _erreurs
 
     def _verifier_coordonnees(
-        self, _base: BaseDonnees, _valeurs: dict
+        self,
+        _base: BaseDonnees,
+        _valeurs: dict,
+        _personne_existante: bool = False,
     ) -> dict[str, str]:
         """Vérifie que le téléphone saisi ne crée pas de doublon (D2).
 
-        Une personne existante garde ses coordonnées : le contrôle ne
-        porte que sur une personne qui serait créée par cette saisie.
+        Pour une personne qui serait créée par cette saisie, le
+        téléphone doit être inutilisé. Pour une personne existante
+        (« + Dossier », 94), seul le téléphone d'une **autre**
+        personne est refusé : celui de la personne visée reste
+        valide. Les autres formulaires (événement) ignorent les
+        coordonnées d'une personne existante et gardent le
+        comportement historique.
 
         :returns: dictionnaire champ -> message d'erreur (vide si OK).
         """
@@ -1886,9 +1936,20 @@ class ApplicationWeb:
         if not _telephone:
             return _erreurs
         _personnes = PersonneRepository(_base)
-        if _personnes.trouver_par_nom_normalise(
+        _pid = _personnes.trouver_par_nom_normalise(
             _valeurs["personne"].strip()
-        ) is not None:
+        )
+        if _pid is not None:
+            if not _personne_existante:
+                return _erreurs
+            _proprietaire = _personnes.telephone_utilise_par_autre(
+                _telephone, _pid
+            )
+            if _proprietaire:
+                _erreurs["telephone"] = (
+                    f"Le téléphone « {_telephone} » est déjà "
+                    f"celui de « {_proprietaire} »."
+                )
             return _erreurs
         if _personnes.telephone_utilise(_telephone):
             _erreurs["telephone"] = (
