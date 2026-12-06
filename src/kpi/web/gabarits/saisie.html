@@ -22,9 +22,6 @@
 
 {% block contenu %}
 
-<div class="disposition">
-<div class="colonne-saisie">
-
 {% if message_enregistrement %}
 <div class="bandeau bandeau-succes">
   Événement enregistré.
@@ -145,9 +142,6 @@
       <a class="discret" href="{% if dossier_actif is defined and dossier_actif %}/dossier/{{ dossier_actif.id }}{% else %}/{% endif %}">Tout effacer</a>
     </div>
   </form>
-</div>
-
-</div>
 </div>
 
 {% endblock %}
