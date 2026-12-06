@@ -52,6 +52,42 @@ n'est rendu que si `page > 1`, le lien « Dernière » que si
 « désactivés » (grisés) aux extrêmes — les paginateurs existants
 masquent déjà, ne pas introduire un second comportement.
 
+**D5 — Pictogrammes média ⏮ ◀ ▶ ⏭ en boutons (amendement du test
+manuel).** Choix de l'utilisatrice. Les `<a>` restent des liens
+(navigation GET, pas de JavaScript ni de formulaire) mais prennent
+l'apparence de boutons via le CSS de la charte (`.pagination a`).
+Chaque pictogramme porte un `aria-label` **et** un `title`
+identiques — un bouton muet est inutilisable au lecteur d'écran et
+l'infobulle guide la souris. Les symboles média (⏮ ◀ ▶ ⏭) sont
+reconnaissables sans texte, y compris sur clavier étroit.
+*Alternative rejetée* : conserver du texte (« ← Première »…) —
+demande explicite de l'utilisatrice.
+
+**D6 — Icônes vectorielles type lecteur multimédia (amendement du
+test manuel).** Remplacement des glyphes ⏮ ◀ ▶ ⏭ par des **SVG
+inline** (triangles, barres) sur des **boutons ronds**, à la
+manière des jeux de boutons de lecteur multimédia : le glyphe
+Unicode varie selon l'OS (certains systèmes le rendent en émoji
+coloré hors charte), le SVG est identique partout et net à toutes
+les tailles. Couleur via `currentColor` (donc `--accent`), aucune
+police ni fichier externe, aucun JavaScript. Le **texte reste le
+fallback systématique** : `aria-label` + `title` sur le `<a>`, SVG
+`aria-hidden="true"` — l'icône n'est jamais seule porteuse du sens.
+*Alternative rejetée* : police d'icônes — dépendance externe pour
+quatre formes.
+
+**D7 — Boutons grisés et inertes au lieu de masqués (amendement du
+test manuel).** Les quatre boutons restent toujours visibles sur
+une liste multi-pages ; un bouton sans effet devient un `<span
+class="desactive">` **sans `href`** — inerte naturellement (non
+cliquable, non focusable au clavier, aucun JavaScript) — avec
+`aria-disabled="true"`. Grisage avec la palette : bord `--bord`,
+icône `--encre-doux`, sans survol. *Alternative rejetée* : garder
+`<a href>` grisé et bloquer le clic en JS — complexité inutile et
+le lien resterait focusable ; *alternative rejetée* : `aria-
+disabled` sur un `<a href>` — un lien désactivé mais activable
+reste piégeux.
+
 ## Risks / Trade-offs
 
 - [Deux paginateurs augmentent légèrement le HTML de la page]

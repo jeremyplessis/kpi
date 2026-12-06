@@ -16,13 +16,23 @@ immédiat.
   indicateur « Page X / Y », « Suivant → », « Dernière → ») est
   affiché **en haut** de la liste, juste après les filtres et avant le
   premier groupe de dates.
-- **Nouveau** : chaque barre permet aussi de revenir directement à la
-  **première page** (« ← Première ») et d'atteindre la **dernière
-  page** (« Dernière → »). Le lien « Première » n'apparaît que si la
-  page affichée n'est pas la première, le lien « Dernière » que si
-  elle n'est pas la dernière — même logique de masquage que
-  « Précédent » / « Suivant », et les liens conservent les filtres
-  actifs (amendement demandé au test manuel).
+- **Amendement (test manuel)** : chaque lien devient un **bouton
+  rond à icône vectorielle**, inspiré des boutons de lecteur
+  multimédia — barre + triangle à gauche (première page), triangle
+  seul vers la gauche (page précédente), triangle seul vers la
+  droite (page suivante), triangle + barre à droite (dernière
+  page) — dessiné en SVG inline coloré par la charte. Le texte reste
+  le **fallback systématique** : `aria-label` + `title` sur chaque
+  bouton, icône purement décorative (`aria-hidden`) ; les `<a>`
+  restent des liens (pas de JavaScript). Conservation des filtres
+  inchangée.
+- **Amendement (test manuel)** : les quatre boutons sont
+  **toujours visibles** sur une liste multi-pages ; un bouton sans
+  effet (première/précédente en page 1, suivante/dernière sur la
+  dernière page) est **grisé et inerte** : sans `href` (non
+  cliquable, non focusable), `aria-disabled="true"`, icône et bord
+  en gris discret de la charte. La barre entière reste absente
+  quand la liste tient sur une seule page.
 - **Conservé** : le paginateur existant en bas de liste reste en
   place ; les deux paginateurs sont identiques (mêmes liens,
   mêmes libellés, même apparence) et mènent aux mêmes pages.
