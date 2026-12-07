@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Sauvegarde horodatée de la base de données** : Avant chaque modification automatique de votre base — mise à jour du schéma ou correction de données au lancement — une copie horodatée est créée à côté du fichier `kpi.sqlite3` 💾
+  *Une seule photo par lancement, prise juste avant la première modification : elle reflète l'état de vos données avant la mise à jour, même si l'application enchaîne plusieurs corrections d'un coup. Au maximum 7 copies sont conservées — au-delà, la plus ancienne est supprimée automatiquement — et rien n'apparaît quand la base est déjà à jour. Chaque sauvegarde est une base complète et autonome : pour revenir en arrière, remplacez `kpi.sqlite3` par la copie choisie, application fermée (le guide « Sauvegardes automatiques » de la documentation explique la manipulation pas à pas)*
+
 - **Couleur des demandes distincte de l'étiquette client** : Les dossiers en cours — les demandes — s'affichent désormais en nuances de vert de la charte graphique, différents de l'étiquette « client » 🎨
   *Les cartes des demandes de la liste et le liseré de l'en-tête d'un dossier adoptent un fond vert clair et un liseré vert foncé, tandis que l'étiquette « client » conserve ses nuances de vert clair d'origine : elle ressort maintenant d'un coup d'œil sur les demandes, ce qui améliore la lisibilité de l'écran. Les autres statuts (sans mouvement, candidat au ghosting, ghosté, fermé) ne changent pas*
 

@@ -831,6 +831,72 @@ class DossierRepository:
             })
         return _cartes
 
+    def compter_orphelins(self) -> int:
+        """Compte les événements orphelins, sans écrire (110).
+
+        La passe :meth:`rattacher_orphelins` n'écrit que si ce compte
+        est non nul : ce comptage en lecture seule conditionne la
+        sauvegarde préalable de la base.
+
+        :returns: nombre d'événements sans dossier.
+        """
+        _ligne = self._base.connexion.execute(
+            "SELECT COUNT(*) AS total FROM suivi_activite "
+            "WHERE dossier_id IS NULL"
+        ).fetchone()
+        return int(_ligne["total"])
+
+    def compter_reprises_cycle_vie(self) -> int:
+        """Compte les écritures prévues par la reprise du cycle de vie.
+
+        Mêmes critères que :meth:`reprendre_dossiers_aboutis`, en
+        lecture seule (110) : dossiers ouverts aboutissants à fermer
+        (action photographe « Confirmation » ou « Paiement »), et
+        personnes de dossiers aboutis à dater comme clientes. La passe
+        n'écrit que si ce compte est non nul.
+
+        :returns: nombre total d'écritures prévues par la passe.
+        """
+        _dossiers = int(
+            self._base.connexion.execute(
+                """
+                SELECT COUNT(*) AS total
+                FROM dossier d
+                WHERE d.fermeture_motif IS NULL
+                  AND EXISTS (
+                    SELECT 1 FROM suivi_activite s
+                    JOIN action aph ON aph.id = s.action_photographe_id
+                    WHERE s.dossier_id = d.id
+                      AND aph.nom IN (?, ?)
+                  )
+                """,
+                self.ACTIONS_ABOUTISSANTES,
+            ).fetchone()["total"]
+        )
+        _personnes = int(
+            self._base.connexion.execute(
+                """
+                SELECT COUNT(*) AS total
+                FROM dossier d
+                WHERE d.fermeture_motif IS NOT NULL
+                  AND d.fermeture_date IS NOT NULL
+                  AND EXISTS (
+                    SELECT 1 FROM suivi_activite s
+                    JOIN action aph ON aph.id = s.action_photographe_id
+                    WHERE s.dossier_id = d.id
+                      AND aph.nom IN (?, ?)
+                  )
+                  AND EXISTS (
+                    SELECT 1 FROM personne p
+                    WHERE p.id = d.personne_id
+                      AND p.date_passage_client IS NULL
+                  )
+                """,
+                self.ACTIONS_ABOUTISSANTES,
+            ).fetchone()["total"]
+        )
+        return _dossiers + _personnes
+
     def rattacher_orphelins(self) -> tuple[int, int]:
         """Rattache les événements orphelins à des dossiers reconstruits.
 

@@ -617,7 +617,10 @@ de la base (`BaseDonnees._migrer_schema()`), idempotente :
    même que la table `detail_prestation`.
 
 Un second démarrage ne modifie rien. Le retour arrière reste la
-restauration d'une copie du fichier `kpi.sqlite3`. L'import initial
+restauration d'une copie du fichier `kpi.sqlite3` — depuis la demande
+110, une sauvegarde horodatée est créée automatiquement avant toute
+modification effective (voir
+[sauvegarde-bdd.md](sauvegarde-bdd.md)). L'import initial
 est aligné : les couples sont créés pour les événements importés, le
 statut de chaque personne reçoit le **dernier statut saisi** de ses
 lignes (les lignes sans statut ne l'effacent pas), la colonne

@@ -239,13 +239,18 @@ class ApplicationWeb:
         orphelins sont trouvés via l'index ``idx_suivi_dossier``), seuls
         les événements sans dossier sont traités — les événements
         hérités du classeur comme les événements récents sans dossier
-        ouvert. L'outil ``outils/rattacher_dossiers.py`` reste
-        disponible pour un rapport sans écriture (``--dry-run``).
+        ouvert. Si la passe va écrire, une sauvegarde horodatée de la
+        base est prise au préalable (110). L'outil
+        ``outils/rattacher_dossiers.py`` reste disponible pour un
+        rapport sans écriture (``--dry-run``).
         """
         _base = self._ouvrir_base()
         try:
-            DossierRepository(_base).rattacher_orphelins()
-            _base.valider()
+            _depot = DossierRepository(_base)
+            if _depot.compter_orphelins() > 0:
+                _base.sauvegarder_une_fois()
+                _depot.rattacher_orphelins()
+                _base.valider()
         finally:
             _base.fermer()
 
@@ -257,12 +262,16 @@ class ApplicationWeb:
         sont fermés s'ils ne le sont pas, et leurs personnes passent en
         statut « client » (date de fermeture du dossier). La passe est
         idempotente et rapide, rejouée à chaque démarrage sans effet
-        sur les données déjà traitées.
+        sur les données déjà traitées. Si la passe va écrire, une
+        sauvegarde horodatée de la base est prise au préalable (110).
         """
         _base = self._ouvrir_base()
         try:
-            DossierRepository(_base).reprendre_dossiers_aboutis()
-            _base.valider()
+            _depot = DossierRepository(_base)
+            if _depot.compter_reprises_cycle_vie() > 0:
+                _base.sauvegarder_une_fois()
+                _depot.reprendre_dossiers_aboutis()
+                _base.valider()
         finally:
             _base.fermer()
 
