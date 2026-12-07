@@ -58,6 +58,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 🐛 Corrections de bugs
 
+- **Tout effacer de l'écran Événement** : Le bouton « Tout effacer » du formulaire d'événement vide désormais les champs sans quitter l'écran 🧹
+  *D'un clic, les champs « Action du contact », « Canal du contact », « Provenance », « Action de la photographe », « Canal de réponse » et « Commentaire » se vident, à l'ajout comme en modification. Auparavant le lien ramenait à la liste des événements (à l'ajout depuis un dossier) ou à la liste des dossiers (en modification), perdant le fil sans prévenir. La date, la personne, le téléphone, l'email, la prestation et le détail restent en place, le rattachement au dossier est conservé, et le lien « Fermer » ramène toujours d'où vous venez*
+
 - **Retour à la liste des événements depuis la modification d'un événement** : Le lien « Fermer » du formulaire de correction d'un événement ramène désormais à la liste des événements du dossier, d'où la correction avait été ouverte 🧭
   *Auparavant il ramenait à la liste des dossiers, perdant le fil du dossier consulté. Le lien « Tout effacer » suit le même retour, qui est conservé après un enregistrement refusé ; si l'événement n'est rattaché à aucun dossier, l'abandon revient à la liste des dossiers comme avant*
 
@@ -81,7 +84,7 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 📚 Documentation
 
-- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts — demandes en vert, distinctes de l'étiquette « client » —, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages, visibilité des filtres avancés, formulaire d'événement sans champ dossier, retour de « Fermer » et « Tout effacer » vers la liste des événements) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, rattachement des événements hors formulaire, paramètres, paginateur de la liste des dossiers, retour contextuel de l'abandon du formulaire d'événement) 📖
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts — demandes en vert, distinctes de l'étiquette « client » —, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages, visibilité des filtres avancés, formulaire d'événement sans champ dossier, retour de « Fermer » vers la liste des événements, « Tout effacer » qui vide les champs sans quitter le formulaire) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, rattachement des événements hors formulaire, paramètres, paginateur de la liste des dossiers, retour contextuel de l'abandon du formulaire d'événement, effacement local de « Tout effacer ») 📖
 
 - **Versionnement du package** : nouvelle fiche technique « Versionnement du package » expliquant comment la version est dérivée des tags git jusqu'à l'affichage dans l'interface 📖
   *À destination des personnes qui maintiennent l'application : schémas de version, chaîne de résolution et piège du tiret à éviter*
