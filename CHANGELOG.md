@@ -58,6 +58,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 🐛 Corrections de bugs
 
+- **Retrait du dossier du formulaire d'événement** : Le formulaire d'ajout ou de correction d'un événement n'affiche plus la liste déroulante « Dossier » 📇
+  *Un événement est déjà lié au dossier qui le contient : cette information ne se choisit plus et ne peut plus être changée par erreur. Depuis l'écran d'un dossier, le nouvel événement rejoint son dossier automatiquement — même pour une demande — ; depuis la liste, une demande ou une réservation ouvre un dossier et les autres actions complètent le dossier en cours. La correction d'un événement ne déplace jamais son rattachement*
+
 - **Formulaire en pleine largeur** : l'écran d'ajout ou de modification d'un événement occupe désormais toute la largeur de la fenêtre 🌐
   *Auparavant le formulaire restait coincé dans une colonne étroite sur le côté de l'écran, héritage de l'ancienne présentation en deux colonnes. Les champs s'affichent maintenant côte à côte sur plusieurs colonnes : la date à côté de la personne, les listes déroulantes alignées — plus de place pour tout lire et corriger confortablement*
 
@@ -75,7 +78,7 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 📚 Documentation
 
-- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts — demandes en vert, distinctes de l'étiquette « client » —, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages, visibilité des filtres avancés) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, paramètres, paginateur de la liste des dossiers) 📖
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts — demandes en vert, distinctes de l'étiquette « client » —, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages, visibilité des filtres avancés, formulaire d'événement sans champ dossier) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, rattachement des événements hors formulaire, paramètres, paginateur de la liste des dossiers) 📖
 
 - **Versionnement du package** : nouvelle fiche technique « Versionnement du package » expliquant comment la version est dérivée des tags git jusqu'à l'affichage dans l'interface 📖
   *À destination des personnes qui maintiennent l'application : schémas de version, chaîne de résolution et piège du tiret à éviter*
