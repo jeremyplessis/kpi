@@ -458,6 +458,45 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertEqual(_reponse.status_code, 200)
         self.assertEqual(self._compter(), 0)
 
+    def test_refus_suppression_ramene_au_dossier(self) -> None:
+        """« Non » en confirmation ramène aux événements du dossier (108).
+
+        Valeur témoin : événement rattaché au dossier 1 via l'action
+        « Demande » — le lien de refus vise ``/dossier/1``, pas « / ».
+        """
+        _identifiant, _dossier_id = self._evenement_attache()
+        _reponse = self._client.get(f"/evenements/{_identifiant}/supprimer")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(
+            f'<a class="discret" href="/dossier/{_dossier_id}">'
+            "Non, revenir aux événements du dossier</a>",
+            _reponse.text,
+        )
+
+    def test_refus_suppression_sans_dossier_repli_liste(self) -> None:
+        """Événement détaché : le refus reste sur la liste des dossiers.
+
+        Valeur témoin : événement sans dossier (action « Relance ») —
+        le lien de refus vise « / ».
+        """
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "personne": "Alice Martin",
+                  "action_photographe": "Relance"},
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _identifiant = SuiviRepository(_base).lister()[0].id
+        finally:
+            _base.fermer()
+        _reponse = self._client.get(f"/evenements/{_identifiant}/supprimer")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(
+            '<a class="discret" href="/">Non, revenir à la saisie</a>',
+            _reponse.text,
+        )
+        self.assertNotIn("revenir aux événements du dossier", _reponse.text)
+
     def test_ecriture_interdite_depuis_un_autre_site(self) -> None:
         """Une requête POST avec une origine externe est refusée (403)."""
         _reponse = self._client.post(

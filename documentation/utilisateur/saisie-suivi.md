@@ -368,6 +368,24 @@ Points importants :
 > reste), ouvrez l'écran du dossier et utilisez le lien « Supprimer » de
 > cet événement.
 
+La page de confirmation de suppression d'un événement rappelle sa date et
+sa personne. Deux choix s'offrent à vous :
+
+- « **Oui, supprimer** » : l'événement disparaît définitivement (la
+  suppression est irréversible) et vous revenez à l'écran du dossier ;
+- « **Non, revenir aux événements du dossier** » : rien n'est supprimé et
+  vous revenez à la **liste des événements du dossier**, d'où vous veniez.
+
+> 💡 Si l'événement n'est rattaché à aucun dossier, le lien de refus se
+> lit « Non, revenir à la saisie » et ramène à la liste des dossiers.
+
+```mermaid
+flowchart LR
+    A[\"🗑️ Lien « Supprimer »<br/>d'un événement\"] --> B[\"⚠️ Page de confirmation<br/>date et personne\"]
+    B -- \"Oui, supprimer\" --> C[\"💥 Événement supprimé<br/>retour à l'écran du dossier\"]
+    B -- \"Non, revenir aux événements du dossier\" --> D[\"📂 Liste des événements<br/>du dossier\"]
+```
+
 ## 🎛️ Paramétrer les listes
 
 La page « Listes » (lien « Listes » dans la barre de navigation en haut de page)
