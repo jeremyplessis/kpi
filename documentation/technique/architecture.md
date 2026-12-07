@@ -731,6 +731,17 @@ Un test web (`tests/test_web.py`, `TestEcranSaisie`) garantit
 l'anti-régression : le rendu ne doit plus contenir les classes
 `disposition` ni `colonne-saisie`.
 
+**Retour contextuel de l'abandon (106)** : « Fermer » (en-tête) et
+« Tout effacer » (actions) partagent la même URL d'abandon, dérivée de
+la clé de contexte `dossier_actif` posée par les routes — à l'ajout
+depuis `?dossier=N` (95), en modification depuis le `dossier_id` stocké
+de l'événement (chargé par `page_modifier` et conservé par
+`_reafficher_formulaire` après une erreur, 106). L'abandon ramène donc
+à l'écran du dossier d'où vient le formulaire — la liste des
+événements pour une correction — avec repli sur la liste des dossiers
+quand aucun dossier n'est en contexte ; le gabarit n'a pas eu à
+changer, seule la route alimente la clé.
+
 ### 🔎 Remontée automatique des informations d'une personne connue (94)
 
 Le formulaire « + Dossier » (`nouveau_dossier.html`, routes
