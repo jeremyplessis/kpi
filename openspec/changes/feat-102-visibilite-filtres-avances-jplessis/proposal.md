@@ -20,6 +20,10 @@ recherche et doit redéplier la zone à chaque filtrage.
 - Le comportement est rendu robuste côté serveur : la présence d'au
   moins un filtre avancé actif dans l'URL déploie aussi la zone, pour
   que l'état ne dépende pas uniquement de JavaScript.
+- Le bouton « Filtres avancés » qui replie la zone la masque et
+  **efface toutes les valeurs saisies** dans les filtres avancés :
+  la liste n'est plus filtrée par eux, seule la recherche
+  « Personne » subsiste.
 - Aucun changement de rupture ; le paramètre d'URL `filtres_avances=1`
   reste le témoin de l'état déplié.
 

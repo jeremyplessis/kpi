@@ -36,6 +36,10 @@ Les filtres avancés possibles sont décrits par le tuple
    dépliée si `filtres_avances=1` **ou** si au moins un champ du tuple
    `FILTRES_AVANCES` est non vide dans les paramètres d'URL. Les tests
    HTTP existants (sans JS) couvrent ainsi le comportement réel.
+   Cette règle rend le repliage impossible tant qu'une valeur est
+   active : le bouton « Filtres avancés » qui replie retire donc aussi
+   du formulaire tous les champs de filtres avancés avant de
+   soumettre — replier masque la zone **et** efface les valeurs.
    Alternative rejetée : ne corriger que le JavaScript ; l'état
    dépendrait de l'exécution du script et resterait fragile (URL
    partagée, favori, JS désactivé).
@@ -58,7 +62,8 @@ Les filtres avancés possibles sont décrits par le tuple
 
 - [Un filtre avancé rempli puis vidé garde la zone dépliée] → Comportement
   voulu : l'utilisateurice voit encore les filtres de sa recherche ;
-  « Effacer les filtres » repart de zéro.
+  « Effacer les filtres » repart de zéro et le repliage de la zone
+  efface toutes les valeurs des filtres avancés.
 - [Soumission JS et champ caché en double (`filtres_avances=1&filtres_avances=1`)]
   → Le retrait du champ existant avant l'ajout dans l'écouteur `submit`
   évite le doublon ; côté serveur, seule la valeur `"1"` est testée.

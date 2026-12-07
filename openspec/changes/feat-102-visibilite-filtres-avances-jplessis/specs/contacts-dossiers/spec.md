@@ -20,6 +20,9 @@ d'alertes. L'état replié reste replié après « Filtrer » si la zone était
 repliée. Enfin, la présence d'au moins un filtre avancé actif déploie la
 zone, même sans le paramètre d'URL de dépliage : l'utilisateurice ne
 perd jamais de vue les filtres qui produisent le résultat affiché.
+Replier la zone (nouveau clic sur « Filtres avancés ») la masque et
+efface toutes les valeurs saisies dans les filtres avancés : la liste
+n'est plus filtrée par eux, seule la recherche « Personne » subsiste.
 
 #### Scenario: Filtres de base visibles seuls
 
@@ -45,6 +48,15 @@ perd jamais de vue les filtres qui produisent le résultat affiché.
 - **WHEN** la zone des filtres avancés est repliée et l'utilisateurice
   clique sur « Filtrer »
 - **THEN** la page rechargée affiche la zone repliée
+
+#### Scenario: Replier masque la zone et efface les filtres avancés
+
+- **WHEN** les filtres avancés sont dépliés, avec des valeurs saisies
+  dans un ou plusieurs de leurs champs, et l'utilisateurice reclique
+  sur « Filtres avancés » pour replier la zone
+- **THEN** la page rechargée affiche la zone repliée, tous les champs
+  de filtres avancés sont vides, et la liste n'est plus filtrée par
+  ces valeurs (la recherche « Personne », elle, est conservée)
 
 #### Scenario: Filtre avancé actif sans paramètre de dépliage
 
