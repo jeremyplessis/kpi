@@ -10,7 +10,7 @@ Deux indicateurs mesurent la conversion des demandes en séances (prestation ré
 
 L'application compte les événements `action_photographe = "Confirmation"` dans la période filtrée de l'écran KPI, avec une hiérarchie dépliable à 3 niveaux : **année → statut → canal**. Les dimensions de l'indicateur sont `("année", "statut", "canal")`.
 
-Au niveau 2 (statut), on trouve le statut fictif **« Tous »** (cumul de tous les statuts par canal) suivi des vrais statuts (client, prospect).
+Au niveau 2 (statut), on trouve le statut fictif **« Tous »** (cumul de tous les statuts par canal) suivi des vrais statuts (client, prospect). Le statut d'une conversion est le **statut stocké de la personne** (capability `contacts-dossiers`) ; une personne sans statut stocké vaut « prospect ».
 
 #### Scenario: Hiérarchie année → Tous/statut → canal
 
@@ -47,7 +47,7 @@ Au niveau 2 (statut), on trouve le statut fictif **« Tous »** (cumul de tous l
 
 - **WHEN** l'utilisatrice déplie une ligne de statut sous une année
 - **THEN** les sous-lignes par canal apparaissent avec le nombre de conversions
-- **AND** le statut est celui de la première demande de la personne (chronologiquement)
+- **AND** le statut est le statut stocké de la personne de l'événement
 
 #### Scenario: Période sur une seule année
 
@@ -82,7 +82,7 @@ taux_global           = nb_confirmations_dans_P / nb_demandeurs_ouverts × 100
 taux_année_A_statut_S_canal_C = confirmations_{A,S,C} / demandeurs_{A,S,C} × 100
 ```
 
-L'année d'une conversion est celle de l'événement Confirmation ; l'année d'un demandeur est celle de sa première demande.
+L'année d'une conversion est celle de l'événement Confirmation ; l'année d'un demandeur est celle de sa première demande. Le statut d'un demandeur ou d'une conversion est le **statut stocké de la personne** ; une personne sans statut stocké vaut « prospect ».
 
 #### Scenario: Hiérarchie année → Tous/statut → canal
 
@@ -124,8 +124,8 @@ L'année d'une conversion est celle de l'événement Confirmation ; l'année d'u
 
 #### Scenario: Statut vide = prospect
 
-- **WHEN** une personne a une Demande avec `statut_contact = None` (vide)
-- **THEN** son statut est « prospect »
+- **WHEN** une personne n'a pas de statut stocké (colonne de statut de la personne vide)
+- **THEN** son statut vaut « prospect » pour l'indicateur
 - **AND** elle apparaît dans la composante « prospect » du dépliement
 
 #### Scenario: Taux borné entre 0 et 100 %

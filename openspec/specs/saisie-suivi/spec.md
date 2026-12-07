@@ -42,14 +42,35 @@ Les valeurs du référentiel `action` utilisées par un seul événement et mani
 - **THEN** la valeur passe à `actif = 0` et n'apparaît plus dans les listes déroulantes
 - **AND** les événements qui la référencent l'affichent toujours
 
+### Requirement: Champ Statut absent du formulaire d'événement
+
+Le formulaire d'événement — ajout (`/evenements`), modification
+(`/evenements/{id}/modifier`) et ré-affichage après erreur — ne comporte
+pas de champ « Statut » : les événements ne portent plus de statut. Le
+statut d'une personne se gère sur la personne (formulaire « + Dossier »
+à la création, formulaire de modification du dossier ensuite — voir la
+capability `contacts-dossiers`).
+
+#### Scenario: Ajout d'un événement
+
+- **WHEN** l'écran « Nouvel événement » est affiché
+- **THEN** aucun champ statut n'apparaît dans le formulaire et
+  l'événement enregistré ne porte aucun statut
+
+#### Scenario: Modification d'un événement
+
+- **WHEN** l'écran « Modifier un événement » est affiché
+- **THEN** aucun champ statut n'apparaît dans le formulaire et
+  l'événement modifié ne porte aucun statut
+
 ### Requirement: Pré-remplissage du formulaire pour une personne existante
 
-Quand la page de saisie est ouverte avec `?personne=<nom>` (cas du bouton « nouvelle ligne pour la même personne »), les champs statut, prestation, détail de prestation, canal et provenance sont pré-remplis avec les valeurs du **dernier événement** de cette personne (dernier au sens date puis ordre de saisie). La date vaut aujourd'hui, les actions et le commentaire sont vides.
+Quand la page de saisie est ouverte avec `?personne=<nom>` (cas du bouton « nouvelle ligne pour la même personne »), les champs prestation (nom et détail du couple), canal et provenance sont pré-remplis avec les valeurs du **dernier événement** de cette personne (dernier au sens date puis ordre de saisie). La date vaut aujourd'hui, les actions et le commentaire sont vides. Aucun champ statut n'est pré-rempli : les événements ne portent plus de statut.
 
 #### Scenario: Enchaînement sur la même personne
 
 - **WHEN** l'utilisatrice enregistre un événement pour « Alice Grare » puis clique sur « nouvelle ligne pour la même personne »
-- **THEN** le formulaire s'ouvre avec `personne=Alice Grare`, et statut/prestation/canal/provenance égaux à ceux du dernier événement d'Alice Grare
+- **THEN** le formulaire s'ouvre avec `personne=Alice Grare`, et prestation (nom et détail)/canal/provenance égaux à ceux du dernier événement d'Alice Grare
 
 #### Scenario: Personne sans événement
 
@@ -78,7 +99,7 @@ Deux noms qui ne diffèrent que par la casse, les accents ou les espaces sont co
 
 ### Requirement: Index sur les colonnes de filtre de `suivi_activite`
 
-La table `suivi_activite` comporte des index sur `statut_contact_id`, `prestation_id`, `detail_prestation_id`, `canal_id`, `canal2_id`, `provenance_id`, `action_public_id` et `action_photographe_id`. La création est idempotente (réouverture de la base ne recrée rien).
+La table `suivi_activite` comporte des index sur `prestation_id`, `canal_id`, `canal2_id`, `provenance_id`, `action_public_id` et `action_photographe_id`. Les colonnes `statut_contact_id` et `detail_prestation_id` n'existent plus (le statut migre vers `personne`, le détail vers la prestation). La création est idempotente (réouverture de la base ne recrée rien).
 
 #### Scenario: Ouverture d'une base existante
 

@@ -36,7 +36,6 @@ from kpi.web.routes import (  # noqa: E402 - chemin ajusté pour les tests
 REFERENTIELS_TEST = {
     "statut_contact": ["prospect", "client"],
     "prestation": ["Mariage", "Séances"],
-    "detail_prestation": ["Famille", "Portrait"],
     "action": [
         "Demande",
         "Paiement",
@@ -176,7 +175,7 @@ class TestEcranSaisie(unittest.TestCase):
             data={
                 "date": "2025-01-14",
                 "personne": "Alice Martin",
-                "statut_contact": "prospect",
+
                 "action_public": "Demande",
                 "canal": "mail",
                 "provenance": "Google",
@@ -487,13 +486,13 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertIn("ne figure pas dans la liste des actions", _reponse.text)
 
     def test_pre_remplissage_depuis_dernier_evenement(self) -> None:
-        """?personne= pré-remplit statut/prestation/canal/provenance du dernier événement."""
+        """?personne= pré-remplit prestation/canal/provenance du dernier événement (98 : sans statut)."""
         self._client.post(
             "/evenements",
             data={
                 "date": "2025-01-14",
                 "personne": "Alice Martin",
-                "statut_contact": "prospect",
+
                 "prestation": "Mariage",
                 "detail_prestation": "Famille",
                 "canal": "mail",
@@ -503,11 +502,9 @@ class TestEcranSaisie(unittest.TestCase):
         )
         _reponse = self._client.get("/evenements/nouveau?dossier=1")
         self.assertEqual(_reponse.status_code, 200)
+        # Plus de champ statut dans le formulaire d'événement (98).
+        self.assertNotIn('id="statut_contact"', _reponse.text)
         # Les valeurs du dernier événement sont sélectionnées dans les listes.
-        self.assertRegex(
-            _reponse.text,
-            r'<option value="prospect" selected>prospect</option>',
-        )
         self.assertRegex(
             _reponse.text,
             r'<option value="Mariage" selected>Mariage</option>',
@@ -545,7 +542,7 @@ class TestEcranSaisie(unittest.TestCase):
             data={
                 "date": "2025-01-14",
                 "personne": "Alice Martin",
-                "statut_contact": "prospect",
+
                 "canal": "mail",
             },
         )
@@ -630,21 +627,37 @@ class TestListeDossiers(unittest.TestCase):
         self._client.post(
             "/evenements",
             data={"date": "2025-01-14", "personne": "Alice Martin",
-                  "action_public": "Demande", "statut_contact": "prospect",
+                  "action_public": "Demande",
                   "prestation": "Mariage", "detail_prestation": "Famille"},
         )
         self._client.post(
             "/evenements",
             data={"date": "2025-03-02", "personne": "Bob Dupont",
-                  "action_public": "Demande", "statut_contact": "client",
+                  "action_public": "Demande",
                   "prestation": "Séances"},
         )
         self._client.post(
             "/evenements",
             data={"date": "2025-02-10", "personne": "Chloé Bernard",
-                  "action_public": "Demande", "statut_contact": "prospect",
+                  "action_public": "Demande",
                   "prestation": "Mariage"},
         )
+        # Statuts stockés sur les personnes (98) : Alice prospect,
+        # Bob client (définitif), Chloé prospect.
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _personnes = PersonneRepository(_base)
+            for _nom, _statut in (
+                ("Alice Martin", "prospect"),
+                ("Bob Dupont", "client"),
+                ("Chloé Bernard", "prospect"),
+            ):
+                _pid = _personnes.trouver_par_nom(_nom)
+                assert _pid is not None
+                _personnes.definir_statut(_pid, _statut)
+            _base.valider()
+        finally:
+            _base.fermer()
 
     def tearDown(self) -> None:
         """Supprime le dossier temporaire."""
@@ -1103,39 +1116,32 @@ class TestPageKpiGhosting(unittest.TestCase):
             # Décembre 2025 : 1 demande, 1 réponse -> taux 0 %
             _suivi.ajouter(EvenementSuivi(
                 date=date(2025, 12, 3), personne="Chloe",
-                statut_contact="prospect",
                 action_public="Demande", canal="mail",
             ))
             _suivi.ajouter(EvenementSuivi(
                 date=date(2025, 12, 20), personne="Chloe",
-                statut_contact="prospect",
                 action_public="Réponse", canal="mail",
             ))
             # Janvier 2026 : 2 demandes, 1 réponse -> taux 50 %
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 1, 5), personne="Alice",
-                statut_contact="prospect",
                 action_public="Demande", canal="mail",
             ))
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 1, 10), personne="Bob",
-                statut_contact="prospect",
                 action_public="Demande", canal="instagram",
             ))
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 1, 12), personne="Alice",
-                statut_contact="prospect",
                 action_public="Réponse", canal="mail",
             ))
             # Février 2026 : 1 demande, 1 réponse -> taux 0 %
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 2, 2), personne="David",
-                statut_contact="prospect",
                 action_public="Demande", canal="téléphone",
             ))
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 2, 9), personne="David",
-                statut_contact="prospect",
                 action_public="Réponse", canal="téléphone",
             ))
             _base.valider()
@@ -1292,7 +1298,6 @@ class TestPageKpiConversion(unittest.TestCase):
             # -> 1/1 = 100 %
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 1, 5), personne="Alice",
-                statut_contact="prospect",
                 action_public="Demande", canal="mail",
             ))
             _suivi.ajouter(EvenementSuivi(
@@ -1307,7 +1312,6 @@ class TestPageKpiConversion(unittest.TestCase):
             # -> demande non ghostée, 0/1
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 1, 10), personne="Bob",
-                statut_contact="prospect",
                 action_public="Demande", canal="instagram",
             ))
             _suivi.ajouter(EvenementSuivi(
@@ -1318,7 +1322,6 @@ class TestPageKpiConversion(unittest.TestCase):
             # exclue du dénominateur
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 2, 2), personne="Chloe",
-                statut_contact="client",
                 action_public="Demande", canal="mail",
             ))
             _base.valider()
@@ -1334,8 +1337,10 @@ class TestPageKpiConversion(unittest.TestCase):
     def test_detail_confirmations_serialise(self) -> None:
         """Le détail demandes/confirmations par (année, statut, canal) est transmis.
 
-        Y compris la combinaison à 0 % (2026/prospect/instagram : 0 confirmation
-        sur 1 demande) : elle doit peser dans le dénominateur du statut.
+        Y compris la combinaison à 0 % (2026/prospect/instagram : 0
+        confirmation sur 1 demande) : elle doit peser dans le
+        dénominateur du statut. Alice, confirmée, est cliente (98 :
+        toute Confirmation de la photographe aboutit le dossier).
         """
         _reponse = self._client.get("/kpi?indicateur=TauxConversion")
         self.assertEqual(_reponse.status_code, 200)
@@ -1348,7 +1353,7 @@ class TestPageKpiConversion(unittest.TestCase):
         self.assertRegex(_reponse.text, _regex)
         self.assertRegex(
             _reponse.text,
-            r'"2026/prospect/mail":\s*\{\s*demandes:\s*1,\s*confirmations:\s*1',
+            r'"2026/client/mail":\s*\{\s*demandes:\s*1,\s*confirmations:\s*1',
         )
 
     def test_taux_conversion_graphique_dedie(self) -> None:
@@ -1485,26 +1490,22 @@ class TestPageKpiRdvParCanal(unittest.TestCase):
             # 2025 : 2 RDV par mail, 1 RDV par instagram
             _suivi.ajouter(EvenementSuivi(
                 date=date(2025, 6, 10), personne="Alice",
-                statut_contact="prospect",
                 action_public="Demande", canal="mail",
                 action_photographe="RDV", canal2="mail",
             ))
             _suivi.ajouter(EvenementSuivi(
                 date=date(2025, 9, 15), personne="Bob",
-                statut_contact="prospect",
                 action_public="Demande", canal="mail",
                 action_photographe="RDV", canal2="mail",
             ))
             _suivi.ajouter(EvenementSuivi(
                 date=date(2025, 11, 3), personne="Chloe",
-                statut_contact="prospect",
                 action_public="Demande", canal="instagram",
                 action_photographe="RDV", canal2="instagram",
             ))
             # 2026 : 1 RDV par téléphone
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 2, 14), personne="David",
-                statut_contact="client",
                 action_public="Demande", canal="téléphone",
                 action_photographe="RDV", canal2="téléphone",
             ))
@@ -1577,7 +1578,6 @@ class TestPageKpiNbConversionsCamemberts(unittest.TestCase):
             # 2025 : Alice (prospect, mail) confirmée, Bob (client, instagram) confirmé
             _suivi.ajouter(EvenementSuivi(
                 date=date(2025, 3, 10), personne="Alice",
-                statut_contact="prospect",
                 action_public="Demande", canal="mail",
             ))
             _suivi.ajouter(EvenementSuivi(
@@ -1586,7 +1586,6 @@ class TestPageKpiNbConversionsCamemberts(unittest.TestCase):
             ))
             _suivi.ajouter(EvenementSuivi(
                 date=date(2025, 7, 20), personne="Bob",
-                statut_contact="client",
                 action_public="Demande", canal="instagram",
             ))
             _suivi.ajouter(EvenementSuivi(
@@ -1596,7 +1595,6 @@ class TestPageKpiNbConversionsCamemberts(unittest.TestCase):
             # 2026 : Chloé (client, mail) confirmée
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 2, 14), personne="Chloe",
-                statut_contact="client",
                 action_public="Demande", canal="mail",
             ))
             _suivi.ajouter(EvenementSuivi(
@@ -1626,13 +1624,16 @@ class TestPageKpiNbConversionsCamemberts(unittest.TestCase):
         self.assertIn("camembert-titre", _reponse.text)
 
     def test_camemberts_labels_statut_canal(self) -> None:
-        """Les parts combinent statut et canal : « prospect — mail », etc."""
+        """Les parts combinent statut et canal : « client — mail », etc.
+
+        Toute conversion rend la personne cliente (98) : les parts de
+        ce jeu de données combinent « client » avec chaque canal.
+        """
         _reponse = self._client.get(
             "/kpi?indicateur=NbConversions&annee_debut=2025&mois_debut=1"
             "&annee_fin=2026&mois_fin=12"
         )
         self.assertEqual(_reponse.status_code, 200)
-        self.assertIn('labels.push("prospect — mail")', _reponse.text)
         self.assertIn('labels.push("client — instagram")', _reponse.text)
         self.assertIn('labels.push("client — mail")', _reponse.text)
         # Infobulle au format « statut — canal : n conversion(s) »
@@ -1740,24 +1741,20 @@ class TestBornesAnneesMois(unittest.TestCase):
             # Juin 2024 : 1 demande
             _suivi.ajouter(EvenementSuivi(
                 date=date(2024, 6, 10), personne="Alice",
-                statut_contact="prospect",
                 action_public="Demande", canal="mail",
             ))
             # Décembre 2025 : 1 demande, 1 réponse
             _suivi.ajouter(EvenementSuivi(
                 date=date(2025, 12, 3), personne="Bob",
-                statut_contact="prospect",
                 action_public="Demande", canal="mail",
             ))
             _suivi.ajouter(EvenementSuivi(
                 date=date(2025, 12, 20), personne="Bob",
-                statut_contact="prospect",
                 action_public="Réponse", canal="mail",
             ))
             # Janvier 2026 : 1 demande
             _suivi.ajouter(EvenementSuivi(
                 date=date(2026, 1, 5), personne="Chloe",
-                statut_contact="prospect",
                 action_public="Demande", canal="instagram",
             ))
             _base.valider()
@@ -2325,19 +2322,33 @@ class TestContactsDossiersWeb(unittest.TestCase):
         assert _evenement is not None
         self.assertEqual(_evenement.dossier_id, _dossier_id)
 
-    def test_passage_client_date_par_evenement(self) -> None:
-        """Le premier événement « client » date le passage client."""
+    def test_passage_client_par_dossier_abouti(self) -> None:
+        """Un dossier abouti date le passage client (98).
+
+        Valeurs témoins : Demande le 2026-06-28 puis Confirmation de la
+        photographe le 2026-06-28 → date_passage_client = 2026-06-28
+        et statut stocké « client ».
+        """
         self._client.post(
             "/evenements",
             data={
                 "date": "2026-06-28",
                 "personne": "Alice Martin",
-                "statut_contact": "client",
+                "action_public": "Demande",
+            },
+        )
+        self._client.post(
+            "/evenements",
+            data={
+                "date": "2026-06-28",
+                "personne": "Alice Martin",
+                "action_photographe": "Confirmation",
             },
         )
         _personne = self._lire_personne("Alice Martin")
         assert _personne is not None
         self.assertEqual(_personne.date_passage_client, "2026-06-28")
+        self.assertEqual(_personne.statut, "client")
 
 
 
@@ -2722,10 +2733,10 @@ class TestEcranDossier(unittest.TestCase):
     def test_entete_porte_etiquette_du_type_de_personne(self) -> None:
         """L'en-tête du dossier affiche le type en étiquette colorée.
 
-        Valeur témoin : Alice n'a aucun statut dérivé dans ce jeu de
+        Valeur témoin : Alice n'a aucun statut stocké dans ce jeu de
         données → étiquette neutre « statut inconnu », aux côtés de
-        l'étiquette « État ». Un événement « client » fait ensuite passer
-        l'étiquette en vert (``badge-client``).
+        l'étiquette « État ». Un paiement de la photographe fait ensuite
+        passer l'étiquette en vert (``badge-client``).
         """
         _reponse = self._client.get("/dossier/1")
         self.assertEqual(_reponse.status_code, 200)
@@ -2734,7 +2745,7 @@ class TestEcranDossier(unittest.TestCase):
         self._client.post(
             "/evenements",
             data={"date": "2025-01-25", "personne": "Alice Martin",
-                  "action_public": "Paiement", "statut_contact": "client"},
+                  "action_photographe": "Paiement"},
         )
         _reponse = self._client.get("/dossier/1")
         self.assertIn('class="badge badge-client">client<', _reponse.text)
@@ -3285,7 +3296,6 @@ class TestRepriseCycleVie(unittest.TestCase):
                 EvenementSuivi(
                     date=date.fromisoformat("2026-03-01"),
                     personne="Alice Martin",
-                    statut_contact="prospect",
                     action_public="Demande",
                     prestation="Mariage",
                 )
@@ -3297,7 +3307,6 @@ class TestRepriseCycleVie(unittest.TestCase):
                 EvenementSuivi(
                     date=date.fromisoformat("2026-03-10"),
                     personne="Alice Martin",
-                    statut_contact="prospect",
                     action_photographe="Paiement",
                     dossier_id=_evenement.dossier_id,
                 )
@@ -3378,3 +3387,452 @@ class TestRepriseCycleVie(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestModificationDossier(unittest.TestCase):
+    """Tests de la modification des informations d'un dossier (98)."""
+
+    def setUp(self) -> None:
+        """Prépare un dossier d'Alice avec prestation « Mariage »."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "telephone": "06 11 11 11 11",
+                "email": "alice@exemple.fr",
+                "statut_contact": "prospect",
+                "prestation": "Mariage",
+                "detail_prestation": "Famille",
+                "date": "2025-01-14",
+                "action_public": "Demande",
+            },
+        )
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire."""
+        self._dossier.cleanup()
+
+    def _lire_personne(self):
+        """Retourne la personne d'Alice avec une connexion indépendante."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _personnes = PersonneRepository(_base)
+            _pid = _personnes.trouver_par_nom("Alice Martin")
+            return _personnes.obtenir(_pid) if _pid else None
+        finally:
+            _base.fermer()
+
+    def _id_dossier(self) -> int:
+        """Retourne l'identifiant du premier dossier."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            return int(
+                _base.connexion.execute(
+                    "SELECT MIN(id) AS id FROM dossier"
+                ).fetchone()["id"]
+            )
+        finally:
+            _base.fermer()
+
+    def test_acces_et_pre_remplissage(self) -> None:
+        """Le formulaire affiche les valeurs actuelles, le nom figé."""
+        _reponse = self._client.get(f"/dossier/{self._id_dossier()}/modifier")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("Modifier le dossier", _reponse.text)
+        # Nom affiché mais non modifiable (disabled, pas de name).
+        self.assertIn('id="personne"', _reponse.text)
+        self.assertIn("Alice Martin", _reponse.text)
+        self.assertIn('disabled', _reponse.text)
+        # Valeurs actuelles pré-remplies.
+        self.assertIn('value="06 11 11 11 11"', _reponse.text)
+        self.assertIn('value="alice@exemple.fr"', _reponse.text)
+        self.assertRegex(
+            _reponse.text, r'<option value="prospect" selected>'
+        )
+        self.assertRegex(_reponse.text, r'<option value="Mariage" selected>')
+        self.assertRegex(_reponse.text, r'<option value="Famille" selected>')
+        # Aucun champ d'événement : la modification est hors événements.
+        self.assertNotIn('name="date"', _reponse.text)
+        self.assertNotIn('name="action_public"', _reponse.text)
+
+    def test_dossier_inconnu_404(self) -> None:
+        """Un identifiant inconnu renvoie 404 (GET et POST)."""
+        self.assertEqual(
+            self._client.get("/dossier/999/modifier").status_code, 404
+        )
+        self.assertEqual(
+            self._client.post("/dossier/999/modifier").status_code, 404
+        )
+
+    def test_enregistrement_valide(self) -> None:
+        """Coordonnées, statut et couple mis à jour, redirection bandeau."""
+        _id = self._id_dossier()
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "06 22 22 22 22",
+                "email": "nouveau@exemple.fr",
+                "statut_contact": "client",
+                "prestation": "Mariage",
+                "detail_prestation": "Château",
+            },
+        )
+        # Le client de test suit la redirection vers l'écran du dossier.
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(f"/dossier/{_id}", str(_reponse.url))
+        self.assertIn("Dossier modifié.", _reponse.text)
+        _personne = self._lire_personne()
+        assert _personne is not None
+        self.assertEqual(_personne.telephone, "06 22 22 22 22")
+        self.assertEqual(_personne.email, "nouveau@exemple.fr")
+        self.assertEqual(_personne.statut, "client")
+        # Le couple inconnu « Château » est créé et posé sur le dossier.
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _ligne = _base.connexion.execute(
+                """
+                SELECT pe.nom, pe.detail FROM dossier d
+                JOIN prestation pe ON pe.id = d.prestation_id
+                WHERE d.id = ?
+                """,
+                (_id,),
+            ).fetchone()
+            self.assertEqual(
+                (_ligne["nom"], _ligne["detail"]),
+                ("Mariage", "Château"),
+            )
+        finally:
+            _base.fermer()
+        # L'écran du dossier affiche le bandeau et le nouveau détail.
+        _ecran = self._client.get(
+            f"/dossier/{_id}?message_info=Dossier%20modifi%C3%A9."
+        )
+        self.assertIn("Dossier modifié.", _ecran.text)
+        self.assertIn("Château", _ecran.text)
+
+    def test_telephone_d_une_autre_personne_refuse(self) -> None:
+        """Un téléphone porté ailleurs est refusé, rien n'écrit."""
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Bob Dupont",
+                "telephone": "06 33 33 33 33",
+                "prestation": "Séances",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        _id = self._id_dossier()
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "06 33 33 33 33",
+                "email": "",
+                "statut_contact": "prospect",
+                "prestation": "Mariage",
+                "detail_prestation": "Famille",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertIn("déjà celui de", _reponse.text)
+        _personne = self._lire_personne()
+        assert _personne is not None
+        self.assertEqual(_personne.telephone, "06 11 11 11 11")
+
+    def test_retrogradation_cliente_refusee(self) -> None:
+        """Une cliente ne peut pas redevenir « prospect »."""
+        _id = self._id_dossier()
+        self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "",
+                "email": "",
+                "statut_contact": "client",
+                "prestation": "Mariage",
+                "detail_prestation": "Famille",
+            },
+        )
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "",
+                "email": "",
+                "statut_contact": "prospect",
+                "prestation": "Mariage",
+                "detail_prestation": "Famille",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertIn("définitif", _reponse.text)
+        _personne = self._lire_personne()
+        assert _personne is not None
+        self.assertEqual(_personne.statut, "client")
+
+    def test_prestation_vide_refusee(self) -> None:
+        """La prestation est obligatoire."""
+        _id = self._id_dossier()
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "",
+                "email": "",
+                "statut_contact": "",
+                "prestation": "",
+                "detail_prestation": "",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertIn("La prestation est obligatoire.", _reponse.text)
+
+    def test_bouton_modifier_sur_l_ecran_du_dossier(self) -> None:
+        """L'en-tête du dossier porte l'icône ✏️ vers le formulaire.
+
+        L'icône est identique à celle de la liste (classe, libellé),
+        à côté de la corbeille ; plus de bouton « Modifier » en toutes
+        lettres dans les actions.
+        """
+        _id = self._id_dossier()
+        _reponse = self._client.get(f"/dossier/{_id}")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(
+            f'href="/dossier/{_id}/modifier"', _reponse.text
+        )
+        self.assertIn('class="modifier-dossier"', _reponse.text)
+        self.assertIn(
+            'aria-label="Modifier les informations du dossier',
+            _reponse.text,
+        )
+        self.assertIn(">✏️</a>", _reponse.text)
+        # L'icône ✏️ précède la corbeille dans la ligne du nom.
+        _texte = _reponse.text
+        self.assertIn(">🗑️</a>", _texte)
+        self.assertLess(
+            _texte.index(">✏️</a>"), _texte.index(">🗑️</a>")
+        )
+        # Le bouton « Modifier » en toutes lettres a disparu.
+        self.assertNotIn(
+            f'class="secondaire" href="/dossier/{_id}/modifier"',
+            _reponse.text,
+        )
+
+    def test_icone_modification_sur_chaque_carte(self) -> None:
+        """Chaque carte de la liste porte l'icône ✏️ vers le formulaire.
+
+        L'icône n'altère ni le lien principal, ni la corbeille.
+        """
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Bob Dupont",
+                "prestation": "Séances",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        _reponse = self._client.get("/")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(_reponse.text.count('class="modifier-dossier"'), 2)
+        self.assertIn('aria-label="Modifier les informations du dossier', _reponse.text)
+        self.assertIn(">✏️</a>", _reponse.text)
+        # L'icône porte le retour contextuel : annuler depuis la liste
+        # ramène à la liste des dossiers.
+        _id = self._id_dossier()
+        self.assertIn(
+            f'href="/dossier/{_id}/modifier?retour=liste"', _reponse.text
+        )
+        # Le lien principal et la corbeille restent présents.
+        self.assertEqual(_reponse.text.count('class="carte-dossier'), 2)
+        self.assertEqual(_reponse.text.count('class="supprimer-dossier"'), 2)
+
+    def test_annuler_depuis_le_dossier_revient_au_dossier(self) -> None:
+        """Sans paramètre, « Annuler » et « Fermer » ramènent au dossier.
+
+        Valeur témoin : accès par le bouton « Modifier » de l'écran du
+        dossier → abandon vers l'écran du dossier.
+        """
+        _id = self._id_dossier()
+        _reponse = self._client.get(f"/dossier/{_id}/modifier")
+        self.assertEqual(_reponse.status_code, 200)
+        # « Fermer » et « Annuler » pointent vers l'écran du dossier
+        # (l'onglet « Dossiers » de la barre compte pour un « / »).
+        self.assertEqual(_reponse.text.count(f'href="/dossier/{_id}"'), 2)
+        self.assertEqual(_reponse.text.count('href="/"'), 1)
+
+    def test_annuler_depuis_la_liste_revient_aux_dossiers(self) -> None:
+        """Avec « retour=liste », l'abandon ramène à la liste.
+
+        Valeur témoin : accès par l'icône ✏️ d'une carte → « Annuler »
+        et « Fermer » pointent vers « / ».
+        """
+        _id = self._id_dossier()
+        _reponse = self._client.get(
+            f"/dossier/{_id}/modifier?retour=liste"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        # Onglet « Dossiers » + « Fermer » + « Annuler » pointent vers « / ».
+        self.assertEqual(_reponse.text.count('href="/"'), 3)
+        self.assertNotIn(f'href="/dossier/{_id}"', _reponse.text)
+
+    def test_annuler_conserve_le_retour_apres_erreur(self) -> None:
+        """Après un enregistrement refusé, l'abandon reste contextuel.
+
+        Valeur témoin : téléphone déjà porté par une autre personne,
+        avec « retour=liste » dans le formulaire → le formulaire
+        réaffiché (400) garde « Annuler » vers la liste.
+        """
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Bob Dupont",
+                "telephone": "06 33 33 33 33",
+                "prestation": "Séances",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        _id = self._id_dossier()
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "06 33 33 33 33",
+                "email": "",
+                "statut_contact": "prospect",
+                "prestation": "Mariage",
+                "detail_prestation": "Famille",
+                "retour": "liste",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        # Onglet « Dossiers » + « Fermer » + « Annuler » pointent vers « / ».
+        self.assertEqual(_reponse.text.count('href="/"'), 3)
+
+    def test_enregistrement_depuis_la_liste_revient_aux_dossiers(self) -> None:
+        """« Enregistrer » depuis la liste ramène à la liste (98).
+
+        Valeur témoin : formulaire ouvert par l'icône ✏️ d'une carte
+        (champ caché « retour=liste ») → redirection 303 vers « / »
+        avec le bandeau, et la modification est bien enregistrée.
+        """
+        _id = self._id_dossier()
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "06 44 44 44 44",
+                "email": "alice@exemple.fr",
+                "statut_contact": "prospect",
+                "prestation": "Mariage",
+                "detail_prestation": "Famille",
+                "retour": "liste",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(_reponse.status_code, 303)
+        self.assertEqual(
+            _reponse.headers["location"],
+            "/?message_info=Dossier%20modifi%C3%A9.",
+        )
+        # La modification est bien persistée malgré le retour à la liste.
+        _personne = self._lire_personne()
+        assert _personne is not None
+        self.assertEqual(_personne.telephone, "06 44 44 44 44")
+
+    def test_detail_affiche_le_detail_de_la_prestation_du_dossier(self) -> None:
+        """Le détail affiché vient de la prestation du dossier (98).
+
+        Valeur témoin : modification du détail en « Château » alors
+        qu'aucun événement ne porte ce détail → l'écran du dossier
+        affiche « Mariage — Château ».
+        """
+        _id = self._id_dossier()
+        self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "",
+                "email": "",
+                "statut_contact": "prospect",
+                "prestation": "Mariage",
+                "detail_prestation": "Château",
+            },
+        )
+        _reponse = self._client.get(f"/dossier/{_id}")
+        # Le gabarit insère un saut de ligne : le nom et le détail de la
+        # prestation du dossier sont affichés ensemble.
+        self.assertRegex(
+            _reponse.text, r"Mariage\s*—\s*Château"
+        )
+        # Le tableau des événements n'a plus de colonne Statut (98).
+        self.assertNotIn("<th scope=\"col\">Statut</th>", _reponse.text)
+
+    def test_filtres_statut_et_detail_lus_sur_le_dossier(self) -> None:
+        """Les filtres statut et détail lisent le dossier, pas l'événement.
+
+        Valeur témoin : Alice « client » (statut stocké) et prestation
+        « Mariage — Château » → le filtre statut=client + détail=Château
+        garde son dossier, le filtre détail=Famille l'exclut.
+        """
+        _id = self._id_dossier()
+        self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "",
+                "email": "",
+                "statut_contact": "client",
+                "prestation": "Mariage",
+                "detail_prestation": "Château",
+            },
+        )
+        _reponse = self._client.get(
+            "/?filtre_statut=client&filtre_detail=Château"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("Alice Martin", _reponse.text)
+        _reponse = self._client.get("/?filtre_detail=Famille")
+        self.assertNotIn('class="carte-personne">Alice Martin', _reponse.text)
+
+    def test_page_listes_sans_details_de_prestation(self) -> None:
+        """La page Listes n'affiche plus la liste « Détails » (98).
+
+        Les prestations apparaissent en couples « Nom — Détail ».
+        """
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Bob Dupont",
+                "prestation": "Séances",
+                "detail_prestation": "Portrait",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        _reponse = self._client.get("/listes")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertNotIn("Détails de prestation", _reponse.text)
+        self.assertIn("Prestations (nom — détail)", _reponse.text)
+        self.assertIn("Mariage — Famille", _reponse.text)
+        self.assertIn("Séances — Portrait", _reponse.text)
+        # Le couple utilisé est protégé : bouton Retirer désactivé.
+        self.assertGreaterEqual(_reponse.text.count('disabled'), 1)
+
+    def test_saisie_evenement_sans_champ_statut(self) -> None:
+        """Ajout et modification d'événement sans champ statut (98)."""
+        _reponse = self._client.get("/evenements/nouveau")
+        self.assertNotIn('id="statut_contact"', _reponse.text)
+        _id_evenement = 1
+        _reponse = self._client.get(
+            f"/evenements/{_id_evenement}/modifier"
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertNotIn('id="statut_contact"', _reponse.text)

@@ -36,24 +36,24 @@ from kpi.kpi.indicateurs import (
 )
 from kpi.suivi import EvenementSuivi
 
-#: Tables de référence proposées dans les listes déroulantes du formulaire.
+#: Tables de référence proposées sur la page « Listes » (98 : le détail
+# fait partie de la prestation, plus de référentiel detail_prestation).
 TABLES_FORMULAIRE = (
     "statut_contact",
     "prestation",
-    "detail_prestation",
     "action",
     "canal",
     "provenance",
 )
 
-#: Champs attendus dans le formulaire de saisie.
+#: Champs attendus dans le formulaire de saisie (98 : plus de statut,
+# porté par la personne).
 CHAMPS_FORMULAIRE = (
     "date",
     "personne",
     "telephone",
     "email",
     "dossier",
-    "statut_contact",
     "action_public",
     "canal",
     "provenance",
@@ -108,14 +108,23 @@ CHAMPS_FORMULAIRE_DOSSIER = (
     "commentaire",
 )
 
+#: Champs du formulaire de modification d'un dossier (98) : le nom de
+#: la personne est figé, les événements ne se modifient pas ici.
+CHAMPS_FORMULAIRE_MODIFICATION = (
+    "telephone",
+    "email",
+    "statut_contact",
+    "prestation",
+    "detail_prestation",
+)
+
 #: Clés d'URL des filtres de période sur la page KPI.
 CLES_PERIODE = ("annee_debut", "mois_debut", "annee_fin", "mois_fin")
 
 #: Libellés conviviaux des listes sur la page de paramétrage.
 LIBELLES_LISTES = {
     "statut_contact": "Statut du contact",
-    "prestation": "Prestations",
-    "detail_prestation": "Détails de prestation",
+    "prestation": "Prestations (nom — détail)",
     "action": "Actions (contact et photographe)",
     "canal": "Canaux",
     "provenance": "Provenances",
@@ -272,6 +281,12 @@ class ApplicationWeb:
         )
         _app.post("/dossier/{_identifiant}/supprimer")(
             self.supprimer_dossier
+        )
+        _app.get("/dossier/{_identifiant}/modifier")(
+            self.page_modifier_dossier
+        )
+        _app.post("/dossier/{_identifiant}/modifier")(
+            self.modifier_dossier
         )
         _app.get("/evenements/nouveau")(self.page_saisie)
         _app.post("/evenements")(self.enregistrer_evenement)
@@ -659,13 +674,20 @@ class ApplicationWeb:
                     _optionnel(_valeurs["telephone"]),
                     _optionnel(_valeurs["email"]),
                 )
-            _prestation_id = _referentiels.obtenir_ou_creer(
-                "prestation", _valeurs["prestation"].strip()
+            # Statut : alimente la personne, plus le premier événement
+            # (98) ; « client » est définitif (date de passage client).
+            _pid = _personnes.trouver_par_nom_normalise(_nom)
+            _statut = _optionnel(_valeurs["statut_contact"])
+            if _pid is not None and _statut:
+                _personnes.definir_statut(_pid, _statut)
+            # Prestation du dossier : le couple (nom, détail) (98).
+            _prestation_id = _referentiels.obtenir_ou_creer_couple(
+                _valeurs["prestation"].strip(),
+                _optionnel(_valeurs["detail_prestation"]),
             )
             _evenement = EvenementSuivi(
                 date=date.fromisoformat(_valeurs["date"]),
                 personne=_nom,
-                statut_contact=_optionnel(_valeurs["statut_contact"]),
                 action_public=_valeurs["action_public"].strip() or "Demande",
                 canal=_optionnel(_valeurs["canal"]),
                 provenance=_optionnel(_valeurs["provenance"]),
@@ -896,6 +918,201 @@ class ApplicationWeb:
         )
 
     # ------------------------------------------------------------------
+    # Modification des informations d'un dossier (98)
+    # ------------------------------------------------------------------
+
+    def page_modifier_dossier(self, _requete: Request, _identifiant: int):
+        """Affiche le formulaire de modification d'un dossier (98).
+
+        Deux blocs, sans événement : personne (nom figé, téléphone,
+        email, statut) et prestation (nom, détail), pré-remplis avec
+        les valeurs actuelles. L'abandon (« Annuler », « Fermer »)
+        ramène à l'écran du dossier, sauf quand l'icône ✏️ de la
+        liste portait ``retour=liste`` : il ramène alors à la liste.
+        """
+        _base = self._ouvrir_base()
+        try:
+            _dossier = self._dossier_ou_404(_base, _identifiant)
+            _personne = PersonneRepository(_base).obtenir(
+                _dossier.personne_id
+            )
+            _contexte = self._contexte_formulaire(_requete, _base)
+            _contexte.update(
+                {
+                    "dossier": _dossier,
+                    "personne": _personne,
+                    "identifiant": _identifiant,
+                    "valeurs": self._valeurs_modification(
+                        _dossier, _personne
+                    ),
+                    "erreurs": {},
+                    "retour_liste": self._est_retour_liste(
+                        _requete.query_params.get("retour", "")
+                    ),
+                }
+            )
+        finally:
+            _base.fermer()
+        return self.modeles.TemplateResponse(
+            _requete, "modifier_dossier.html", _contexte
+        )
+
+    @staticmethod
+    def _valeurs_modification(
+        _dossier, _personne
+    ) -> dict[str, str]:
+        """Valeurs actuelles du formulaire de modification d'un dossier."""
+        return {
+            "telephone": (_personne.telephone or "") if _personne else "",
+            "email": (_personne.email or "") if _personne else "",
+            "statut_contact": (_personne.statut or "") if _personne else "",
+            "prestation": _dossier.prestation or "",
+            "detail_prestation": _dossier.prestation_detail or "",
+        }
+
+    @staticmethod
+    def _est_retour_liste(_valeur: str) -> bool:
+        """L'abandon du formulaire ramène-t-il à la liste des dossiers ?
+
+        Seule la valeur « liste » (portée par l'icône ✏️ d'une carte)
+        vaut retour à la liste ; toute autre valeur, et notamment
+        l'absence de paramètre (accès par le bouton « Modifier » du
+        dossier), ramène à l'écran du dossier.
+        """
+        return _valeur.strip() == "liste"
+
+    async def modifier_dossier(
+        self, _requete: Request, _identifiant: int
+    ) -> RedirectResponse:
+        """Enregistre la modification des informations d'un dossier (98).
+
+        Les événements ne sont jamais touchés. Le nom de la personne
+        est figé (pas de réaffectation) ; le téléphone doit rester
+        unique hors personne courante ; le statut d'une cliente ne peut
+        pas être ramené à « prospect » (passage client définitif) ; la
+        prestation est obligatoire et devient le couple (nom, détail).
+
+        La redirection de succès est contextuelle : vers la liste des
+        dossiers quand le formulaire portait ``retour=liste`` (icône
+        ✏️ d'une carte), sinon vers l'écran du dossier ; le bandeau
+        « Dossier modifié. » accompagne les deux retours.
+        """
+        self._verifier_origine(_requete)
+        _formulaire = await _requete.form()
+        _retour_liste = self._est_retour_liste(
+            str(_formulaire.get("retour") or "")
+        )
+        _valeurs = {
+            _champ: str(_formulaire.get(_champ) or "")
+            for _champ in CHAMPS_FORMULAIRE_MODIFICATION
+        }
+        _base = self._ouvrir_base()
+        try:
+            _dossier = self._dossier_ou_404(_base, _identifiant)
+            _personnes = PersonneRepository(_base)
+            _personne = _personnes.obtenir(_dossier.personne_id)
+            _erreurs = self._verifier_modification(
+                _base, _dossier, _personne, _valeurs
+            )
+            if not _erreurs:
+                try:
+                    _personnes.definir_coordonnees(
+                        _dossier.personne_id,
+                        _optionnel(_valeurs["telephone"]),
+                        _optionnel(_valeurs["email"]),
+                    )
+                    _personnes.definir_statut(
+                        _dossier.personne_id,
+                        _optionnel(_valeurs["statut_contact"]),
+                    )
+                    DossierRepository(_base).definir_prestation(
+                        _identifiant,
+                        ReferentielRepository(
+                            _base
+                        ).obtenir_ou_creer_couple(
+                            _valeurs["prestation"].strip(),
+                            _optionnel(_valeurs["detail_prestation"]),
+                        ),
+                    )
+                    _base.valider()
+                except TelephoneUtiliseError as _erreur:
+                    _base.annuler()
+                    _erreurs["telephone"] = str(_erreur)
+                except Exception:
+                    _base.annuler()
+                    raise
+            if _erreurs:
+                _contexte = self._contexte_formulaire(_requete, _base)
+                _contexte.update(
+                    {
+                        "dossier": _dossier,
+                        "personne": _personne,
+                        "identifiant": _identifiant,
+                        "valeurs": _valeurs,
+                        "erreurs": _erreurs,
+                        "retour_liste": _retour_liste,
+                    }
+                )
+                return self.modeles.TemplateResponse(
+                    _requete,
+                    "modifier_dossier.html",
+                    _contexte,
+                    status_code=400,
+                )
+        except HTTPException:
+            raise
+        finally:
+            _base.fermer()
+        return RedirectResponse(
+            (
+                "/?message_info=Dossier%20modifi%C3%A9."
+                if _retour_liste
+                else f"/dossier/{_identifiant}"
+                "?message_info=Dossier%20modifi%C3%A9."
+            ),
+            status_code=303,
+        )
+
+    def _verifier_modification(
+        self,
+        _base: BaseDonnees,
+        _dossier,
+        _personne,
+        _valeurs: dict[str, str],
+    ) -> dict[str, str]:
+        """Vérifie le formulaire de modification d'un dossier (98).
+
+        :returns: dictionnaire champ -> message d'erreur (vide si tout
+            va bien).
+        """
+        _erreurs: dict[str, str] = {}
+        _telephone = _valeurs["telephone"].strip()
+        if _telephone:
+            _proprietaire = PersonneRepository(
+                _base
+            ).telephone_utilise_par_autre(
+                _telephone, _dossier.personne_id
+            )
+            if _proprietaire:
+                _erreurs["telephone"] = (
+                    f"Le téléphone « {_telephone} » est déjà "
+                    f"celui de « {_proprietaire} »."
+                )
+        _statut = (_valeurs["statut_contact"] or "").strip().lower()
+        if (
+            _personne is not None
+            and _personne.date_passage_client
+            and _statut != "client"
+        ):
+            _erreurs["statut_contact"] = (
+                "Cette personne est cliente : le statut « client » "
+                "est définitif."
+            )
+        if not _valeurs["prestation"].strip():
+            _erreurs["prestation"] = "La prestation est obligatoire."
+        return _erreurs
+
+    # ------------------------------------------------------------------
     # Formulaire d'événement (ajout, modification)
     # ------------------------------------------------------------------
 
@@ -933,7 +1150,6 @@ class ApplicationWeb:
                     ).dernier_evenement_personne(_dossier.personne_id)
                     if _dernier is not None:
                         _valeurs.update({
-                            "statut_contact": _dernier.statut_contact or "",
                             "canal": _dernier.canal or "",
                             "provenance": _dernier.provenance or "",
                             "prestation": _dernier.prestation or "",
@@ -974,14 +1190,13 @@ class ApplicationWeb:
 
     @staticmethod
     def _valeurs_formulaire_vierges() -> dict[str, str]:
-        """Valeurs par défaut du formulaire d'événement."""
+        """Valeurs par défaut du formulaire d'événement (98 : sans statut)."""
         return {
             "date": date.today().isoformat(),
             "personne": "",
             "telephone": "",
             "email": "",
             "dossier": "",
-            "statut_contact": "",
             "action_public": "",
             "canal": "",
             "provenance": "",
@@ -995,37 +1210,44 @@ class ApplicationWeb:
     def _contexte_formulaire(
         self, _requete: Request, _base: BaseDonnees
     ) -> dict:
-        """Contexte commun aux formulaires : référentiels et personnes."""
+        """Contexte commun aux formulaires : référentiels et personnes.
+
+        Les listes déroulantes de prestation proposent les noms et les
+        détails distincts ; le couple (nom, détail) est résolu à
+        l'enregistrement (98).
+        """
         _referentiels = ReferentielRepository(_base)
         return {
             "requete": _requete,
             "referentiels": {
-                _table: _referentiels.lister(_table)
-                for _table in TABLES_FORMULAIRE
+                "statut_contact": _referentiels.lister("statut_contact"),
+                "prestation": _referentiels.lister_noms_prestation(),
+                "detail_prestation": _referentiels.lister_details_prestation(),
+                "action": _referentiels.lister("action"),
+                "canal": _referentiels.lister("canal"),
+                "provenance": _referentiels.lister("provenance"),
             },
             "personnes": PersonneRepository(_base).lister(),
         }
 
     @staticmethod
     def _personnes_connues(_base: BaseDonnees) -> list[dict[str, str]]:
-        """Données des personnes actives pour la remontée (94).
+        """Données des personnes actives pour la remontée (94, 98).
 
         Chaque entrée porte le nom, sa clé normalisée (même règle que
         l'anti-doublon), les coordonnées enregistrées et le statut
-        dérivé. Réservé aux écrans « + Dossier » : le formulaire
+        stocké. Réservé aux écrans « + Dossier » : le formulaire
         d'événement n'embarque pas ces données.
         """
-        _personnes = PersonneRepository(_base).lister_actives()
-        _dossiers = DossierRepository(_base)
         return [
             {
                 "nom": _personne.nom,
                 "cle": PersonneRepository.normaliser_nom(_personne.nom),
                 "telephone": _personne.telephone or "",
                 "email": _personne.email or "",
-                "statut": _dossiers.statut_derive(_personne.id),
+                "statut": _personne.statut or "",
             }
-            for _personne in _personnes
+            for _personne in PersonneRepository(_base).lister_actives()
         ]
 
     async def enregistrer_evenement(self, _requete: Request):
@@ -1970,7 +2192,6 @@ class ApplicationWeb:
         return EvenementSuivi(
             date=date.fromisoformat(_valeurs["date"]),
             personne=_valeurs["personne"].strip(),
-            statut_contact=_optionnel(_valeurs["statut_contact"]),
             action_public=_optionnel(_valeurs["action_public"]),
             canal=_optionnel(_valeurs["canal"]),
             provenance=_optionnel(_valeurs["provenance"]),
@@ -2045,7 +2266,6 @@ class ApplicationWeb:
             "dossier": (
                 str(_evenement.dossier_id) if _evenement.dossier_id else ""
             ),
-            "statut_contact": _evenement.statut_contact or "",
             "action_public": _evenement.action_public or "",
             "canal": _evenement.canal or "",
             "provenance": _evenement.provenance or "",

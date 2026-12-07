@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Modification des informations d'un dossier** : Une icône ✏️ — à côté de la corbeille 🗑️ dans l'écran d'un dossier et sur chaque carte de la liste — permet de corriger les informations d'un dossier sans toucher à ses événements ✏️
+  *Le formulaire se pré-remplit avec les valeurs actuelles en deux blocs — Personne (téléphone, email, statut ; le nom est figé, un dossier ne change pas de personne) et Prestation (nom, détail ; un nom ou un détail absent des listes est créé automatiquement). Un téléphone déjà porté par un autre contact est refusé, et une cliente ne peut pas redevenir « prospect » (définitif 🟢). « Enregistrer » comme « Annuler » ramènent d'où vous venez : l'écran du dossier, ou la liste des dossiers si le formulaire a été ouvert par l'icône ✏️ d'une carte — avec le bandeau « Dossier modifié. » à l'enregistrement, même après un enregistrement refusé*
+
 - **Navigation entre les pages de dossiers** : La barre de pagination de la liste des dossiers apparaît désormais en haut **et** en bas de la liste, avec des boutons fléchés dans l'esprit d'un lecteur multimédia 🎬
   *Plus besoin de faire défiler toute la liste pour changer de page : les boutons « première page », « page précédente », « page suivante » et « dernière page » sont toujours visibles — grisés et inactifs quand ils n'auraient pas d'effet — et conservent les filtres actifs. Une infobulle rappelle le rôle de chaque bouton, et la barre disparaît quand la liste tient sur une seule page*
 

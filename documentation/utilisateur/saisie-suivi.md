@@ -98,6 +98,9 @@ L'écran d'un dossier récapitule tout ce qui concerne la demande :
   la suppression est définitive) ;
 - le bouton « **Ajouter un événement** » : le formulaire s'ouvre avec la
   personne et le dossier déjà présélectionnés ;
+- l'icône « **✏️** », à côté de la corbeille 🗑️ à droite du nom :
+  corrige les informations du dossier sans toucher aux événements
+  (voir ci-dessous) ;
 - le bouton « **Ghost 👻** » : ferme le dossier quand un contact ne répond
   plus. Un dossier fermé affiche son motif et sa date ; lui ajouter un
   événement le **réouvre** automatiquement ;
@@ -113,9 +116,46 @@ lecture plus confortable. En cas d'erreur d'enregistrement, le formulaire
 réapparaît à l'identique, avec la saisie conservée et les champs à
 corriger signalés.
 
+Le formulaire d'événement ne comporte **pas de champ statut** : le type
+prospect ou client appartient à la personne (il se règle à la création
+du dossier ou par l'icône ✏️ du dossier), pas aux
+événements.
+
 Un dossier se ferme de quatre façons : un **Refus** du contact, une
 **Confirmation** ou un **Paiement** de la photographe (toutes trois
 automatiques à l'enregistrement de l'événement), ou un **Ghost** manuel.
+
+### ✏️ Modifier les informations d'un dossier
+
+Deux accès identiques, sans toucher aux événements : l'icône « **✏️** »
+à côté de la corbeille 🗑️ à droite du nom dans l'écran d'un dossier,
+ou la même icône en haut à droite de chaque carte
+de la liste. Le formulaire se pré-remplit
+avec les valeurs actuelles :
+
+| Bloc | Champs modifiables | Règles |
+|---|---|---|
+| Personne | téléphone, email, statut | le **nom est figé** (un dossier ne change pas de personne) ; un téléphone déjà porté par un autre contact est refusé ; une cliente ne peut pas redevenir « prospect » (définitif 🟢) |
+| Prestation | nom, détail | le nom est obligatoire ; un nom ou un détail absent des listes est créé automatiquement |
+
+À l'enregistrement, un bandeau « **Dossier modifié.** » s'affiche et
+la correction est immédiate : la carte de la liste, l'étiquette de
+statut et la ligne « prestation — détail » reflètent la correction,
+même si aucun événement ne porte ces valeurs. L'écran qui réapparaît
+dépend d'où vous veniez, comme pour « Annuler » (voir ci-dessous) :
+l'écran du dossier après l'icône ✏️ de son en-tête, ou la liste des
+dossiers après l'icône ✏️ d'une carte.
+
+Le lien « **Annuler** » (comme « Fermer ») vous ramène d'où vous
+venez : à l'écran du dossier si le formulaire a été ouvert par son
+icône ✏️, ou à la liste des dossiers si vous l'avez ouvert
+par l'icône ✏️ d'une carte — même après un enregistrement refusé qui
+réaffiche le formulaire.
+
+**Exemple concret** : le détail d'un dossier affiché « Famille » alors
+que la séance était en extérieur s'ouvre en un clic sur ✏️, se corrige
+en « Château » et s'enregistre — sans créer ni modifier le moindre
+événement.
 
 ## 🔄 Le cycle de vie prospect → client (automatique)
 
@@ -131,10 +171,10 @@ l'événement avec l'action de la photographe « Paiement ». Le dossier se
 ferme automatiquement (motif « Confirmation ») et Léa devient cliente,
 datée du jour du paiement.
 
-Ce passage est **définitif** : une cliente reste cliente, même si un
-événement ultérieur est saisi avec le statut « prospect », ou si le
-dossier abouti est rouvert par un nouvel événement. La première date de
-passage client l'emporte toujours.
+Ce passage est **définitif** : une cliente reste cliente, même si le
+dossier abouti est rouvert par un nouvel événement, et le formulaire de
+modification du dossier refuse de la faire revenir en « prospect ». La
+première date de passage client l'emporte toujours.
 
 **Les données existantes sont reprises automatiquement** : au démarrage de
 l'application, une passe vérifie les dossiers déjà enregistrés — les
@@ -281,18 +321,24 @@ Points importants :
 
 La page « Listes » (lien « Listes » dans la barre de navigation en haut de page)
 permet de maintenir les valeurs des listes déroulantes : statuts, prestations,
-détails, actions, canaux, provenances.
+actions, canaux, provenances.
 
-- **Ajouter** : la valeur apparaît immédiatement dans les listes du formulaire ;
+Les **prestations** y sont affichées en couples « **Nom — Détail** »
+(ex. « Mariage — Famille », « Séances ») : le détail fait partie de la
+prestation, il n'y a plus de liste « Détails » séparée.
+
+- **Ajouter** : la valeur apparaît immédiatement dans les listes du formulaire
+  (pour une prestation, saisissez le libellé complet « Nom — Détail », ou le
+  nom seul) ;
 - **Renommer** : la nouvelle valeur remplace l'ancienne partout, y compris dans les
   événements déjà enregistrés (pratique pour corriger une faute de frappe) ;
-- **Retirer** : la valeur disparaît des listes — **sauf si des événements l'utilisent
-  encore** : dans ce cas le retrait est refusé et un message indique combien
-  d'événements sont concernés. Renommez-la d'abord si besoin, ou laissez-la en
-  place. Ré-ajouter plus tard le même nom remet la valeur dans la liste.
+- **Retirer** : la valeur disparaît des listes — **sauf si des événements ou des
+  dossiers l'utilisent encore** : dans ce cas le retrait est refusé et un message
+  indique le nombre d'utilisations. Renommez-la d'abord si besoin, ou laissez-la
+  en place. Ré-ajouter plus tard le même nom remet la valeur dans la liste.
 
-Chaque valeur affiche le nombre d'événements qui l'utilisent, pour décider en
-connaissance de cause.
+Chaque valeur affiche son nombre d'utilisations (événements et dossiers),
+pour décider en connaissance de cause.
 
 ## 🔒 Garanties et sécurité
 

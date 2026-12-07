@@ -126,14 +126,13 @@ Schéma relationnel complet (défini dans `src/kpi/bdd/connexion.py`, variable `
 erDiagram
     personne ||--o{ suivi_activite : "subit"
     personne ||--o{ dossier : "ouvre"
-    prestation ||--o{ dossier : "concerne"
+    statut_contact ||--o{ personne : "porte le statut (98)"
+    prestation ||--o{ dossier : "concerne (couple nom + détail)"
     dossier ||--o{ suivi_activite : "regroupe"
-    statut_contact ||--o{ suivi_activite : "a pour statut"
     canal ||--o{ suivi_activite : "canal entrant"
     canal ||--o{ suivi_activite : "canal de réponse"
     provenance ||--o{ suivi_activite : "vient de"
-    prestation ||--o{ suivi_activite : "porte sur"
-    detail_prestation ||--o{ suivi_activite : "détaille"
+    prestation ||--o{ suivi_activite : "porte sur (couple nom + détail)"
     action ||--o{ suivi_activite : "action public"
     action ||--o{ suivi_activite : "action photographe"
     personne {
@@ -141,13 +140,20 @@ erDiagram
         text nom
         text telephone
         text email
+        int statut_contact_id FK "statut stocké (98)"
         text date_passage_client
+        int actif
+    }
+    prestation {
+        int id PK
+        text nom
+        text detail "NULL = nom seul"
         int actif
     }
     dossier {
         int id PK
         int personne_id FK
-        int prestation_id FK
+        int prestation_id FK "couple (nom, détail)"
         text date_ouverture
         text libelle
     }
@@ -156,12 +162,10 @@ erDiagram
         text date
         int ordre_saisie
         int personne_id FK
-        int statut_contact_id FK
         int action_public_id FK
         int canal_id FK
         int provenance_id FK
-        int prestation_id FK
-        int detail_prestation_id FK
+        int prestation_id FK "couple (nom, détail)"
         int action_photographe_id FK
         int canal2_id FK
         int dossier_id FK
@@ -201,9 +205,8 @@ colonne `actif` pour désactiver une valeur sans perdre l'historique.
 |---|---|
 | `canal` | formulaire de contact, instagram, mail, téléphone, whatsapp, sms, calendly, mariages.net, studio, réservation site, réservation en ligne, formulaire + insta, autre |
 | `provenance` | Google, Instagram, FB, Bouche à oreille, Prestataires, photographe, Galerie/Expo, exposition, Crèche ?, fourmillart, autre |
-| `statut_contact` | prospect, client |
-| `prestation` | Mariage, Séances, Carte cadeau, Identité, Fêtes, EVJF, autre |
-| `detail_prestation` | Famille, Grossesse, Nouveau-né, Portrait, EVJF, Couple, Baptême, Duo, Mariage, autre |
+| `statut_contact` | prospect, client — référencé par la **personne** (98) |
+| `prestation` | entité (nom, détail) : chaque couple « Mariage — Famille », « Séances », … est une ligne unique (98) ; un nom sans détail reste une ligne valide |
 | `action` | Liste unique des actions (Demande, Paiement, RDV, Relance, Refus, Réservation, Réponse, Devis, Confirmation…), utilisée à la fois pour l'action du public et celle du photographe |
 | `personne` | Personnes créées automatiquement à la saisie (nom, téléphone et email facultatifs, date de passage client datée automatiquement — D2) |
 
@@ -217,12 +220,10 @@ colonne `actif` pour désactiver une valeur sans perdre l'historique.
 | date | DATE | obligatoire |
 | ordre_saisie | INTEGER | rang de saisie (défini par l'import), départage des égalités |
 | personne_id | FK | obligatoire |
-| statut_contact_id | FK | |
 | action_public_id | FK | peut être vide |
 | canal_id | FK | |
 | provenance_id | FK | |
-| prestation_id | FK | |
-| detail_prestation_id | FK | |
+| prestation_id | FK | couple (nom, détail) de la prestation (98) |
 | action_photographe_id | FK | |
 | canal2_id | FK vers canal | |
 | dossier_id | FK vers dossier, nullable | dossier regroupant la demande (D2) |
@@ -315,11 +316,16 @@ en statut « client » :
   désormais un booléen d'écriture). Il couvre aussi le cas d'un Paiement
   ajouté à un dossier **déjà fermé** (Ghost ou Refus) : le dossier devient
   abouti sans être refermé.
-- **Statut sticky** : `DossierRepository.statut_derive()` retourne
-  « client » dès que `date_passage_client` est renseignée, quel que soit
-  le statut saisi sur les événements ultérieurs ; sans date, le statut
-  reste celui du dernier événement. Les indicateurs ne sont pas touchés
-  (ils lisent le `statut_contact` des événements).
+- **Statut stocké (98)** : le statut vit sur la personne
+  (`personne.statut_contact_id`, lu par
+  `DossierRepository.statut_personne()`) ; les événements ne portent
+  plus de statut. Il évolue par le passage client automatique (la date
+  l'emporte et le statut devient « client », définitif) et par la
+  modification manuelle du dossier
+  (`PersonneRepository.definir_statut()`, qui refuse la rétrogradation
+  d'une cliente). Les indicateurs « par statut » lisent ce statut
+  stocké (jointure à la lecture, champ `statut_personne` des
+  événements, défaut « prospect »).
 - **Reprise des données existantes** :
   `DossierRepository.reprendre_dossiers_aboutis() -> (nb fermés, nb
   clientes)` est appelée au démarrage par
@@ -542,6 +548,74 @@ Points clés :
   macro consomme les variables existantes du contexte ;
 - **Toujours conditionnés par `total_pages > 1`** et par la présence
   de groupes : page unique ou liste vide ⇒ aucun paginateur.
+
+### ✏️ Modification des informations d'un dossier (98)
+
+Les informations d'un dossier **hors événements** se corrigent sans
+toucher à l'historique : une icône ✏️ à côté de l'icône de suppression
+dans l'en-tête de l'écran du dossier, et la même icône sur chaque carte
+de la liste, ouvrent
+le formulaire `/dossier/<id>/modifier` (gabarit
+`modifier_dossier.html`) :
+
+| Bloc | Champs | Règles |
+|---|---|---|
+| Personne | nom (**figé**, pas de réaffectation), téléphone, email, statut | téléphone unique hors personne courante ; une cliente ne peut pas redevenir « prospect » (passage client définitif) |
+| Prestation | nom, détail | obligatoires en nom ; le couple (nom, détail) inconnu est créé automatiquement (`ReferentielRepository.obtenir_ou_creer_couple()`) |
+
+L'enregistrement (`POST /dossier/<id>/modifier`, origine vérifiée)
+met à jour `personne` (coordonnées, statut stocké) et
+`dossier.prestation_id` (le couple), puis redirige avec un bandeau
+« Dossier modifié. » ; en cas d'erreur le
+formulaire est réaffiché avec les valeurs saisies (statut 400).
+
+**Retour contextuel** : « Enregistrer » (succès), « Annuler » et
+« Fermer » ramènent à l'écran
+du dossier, sauf quand le formulaire a été ouvert depuis l'icône ✏️
+d'une carte — son lien porte alors `retour=liste` (même convention que
+le `retour=dossier` de la suppression, 93) et le retour ramène à la
+liste. Le paramètre est propagé par un champ caché pour rester valable
+sur le formulaire réaffiché après une erreur ; toute autre valeur est
+ignorée (repli sur l'écran du dossier).
+
+```mermaid
+flowchart LR
+    L["Icône ✏️ d'une carte<br/>ou de l'en-tête du dossier"] --> F["Formulaire /dossier/id/modifier"]
+    F --> V{"Champs valides ?"}
+    V -- non --> F
+    V -- oui --> M["personne : coordonnées + statut stocké<br/>dossier : prestation = couple (nom, détail)"]
+    M --> R{"Ouvert depuis<br/>une carte (retour=liste) ?"}
+    R -- non --> D["Écran du dossier<br/>bandeau « Dossier modifié. »"]
+    R -- oui --> T["Liste des dossiers<br/>bandeau « Dossier modifié. »"]
+```
+
+### 🔄 Migration des données existantes (98)
+
+Trois entités — **Dossier**, **Personne** (porte le statut),
+**Prestation** (porte le détail). La migration s'exécute à l'ouverture
+de la base (`BaseDonnees._migrer_schema()`), idempotente :
+
+1. `personne.statut_contact_id` est ajoutée, puis remplie : statut du
+   **dernier événement porteur** de chaque personne, « client » si
+   `date_passage_client` est renseignée ;
+2. la table `prestation` est reconstruite en `(nom, detail)` — la
+   contrainte `nom UNIQUE` est levée par la procédure officielle
+   SQLite (clés étrangères désactivées, copie à identifiants
+   conservés), un index unique `(nom, COALESCE(detail, ''))` garantit
+   l'unicité des couples ;
+3. chaque événement reçoit le couple (sa prestation, son détail) ;
+   chaque dossier reçoit le couple (sa prestation, dernier détail
+   connu de ses événements) ;
+4. les colonnes `suivi_activite.statut_contact_id` et
+   `detail_prestation_id` sont supprimées (index retirés d'abord), de
+   même que la table `detail_prestation`.
+
+Un second démarrage ne modifie rien. Le retour arrière reste la
+restauration d'une copie du fichier `kpi.sqlite3`. L'import initial
+est aligné : les couples sont créés pour les événements importés, le
+statut de chaque personne reçoit le **dernier statut saisi** de ses
+lignes (les lignes sans statut ne l'effacent pas), la colonne
+« DetailPrestation » de l'onglet `Listes` est ignorée.
 
 ### 📥 Tables Google Analytics
 
