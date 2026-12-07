@@ -6,7 +6,12 @@ fichier. Voir ``documentation/technique/architecture.md`` pour
 le modèle de données complet.
 """
 
+import os
+import re
+import shutil
 import sqlite3
+import sys
+from datetime import datetime
 from pathlib import Path
 
 #: Schéma de la base : tables de référence, table principale et relevés GA.
@@ -121,6 +126,63 @@ CREATE TABLE IF NOT EXISTS ga_requetes (
 );
 """
 
+#: Nombre maximum de sauvegardes horodatées conservées pour une base.
+MAX_SAUVEGARDES = 7
+
+#: Colonnes ajoutées par les migrations : (table, colonne, définition).
+#: Source unique partagée entre la migration et la détection de
+#: modification effective (110) : toute nouvelle migration ajoute sa
+#: colonne ici.
+MIGRATIONS_COLONNES: tuple[tuple[str, str, str], ...] = (
+    ("suivi_activite", "ordre_saisie", "INTEGER NOT NULL DEFAULT 0"),
+    ("personne", "telephone", "TEXT"),
+    ("personne", "email", "TEXT"),
+    ("personne", "date_passage_client", "TEXT"),
+    (
+        "suivi_activite",
+        "dossier_id",
+        "INTEGER REFERENCES dossier(id)",
+    ),
+    ("dossier", "fermeture_motif", "TEXT"),
+    ("dossier", "fermeture_date", "TEXT"),
+    (
+        "personne",
+        "statut_contact_id",
+        "INTEGER REFERENCES statut_contact(id)",
+    ),
+)
+
+#: Index créés par les migrations : (nom, requête de création).
+#: Leur nom sert aussi à la détection de modification effective.
+MIGRATIONS_INDEX: tuple[tuple[str, str], ...] = (
+    (
+        "idx_suivi_ordre",
+        "CREATE INDEX IF NOT EXISTS idx_suivi_ordre "
+        "ON suivi_activite(ordre_saisie)",
+    ),
+    (
+        "idx_suivi_dossier",
+        "CREATE INDEX IF NOT EXISTS idx_suivi_dossier "
+        "ON suivi_activite(dossier_id)",
+    ),
+    (
+        "idx_personne_telephone",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_personne_telephone "
+        "ON personne(telephone) "
+        "WHERE telephone IS NOT NULL AND telephone != ''",
+    ),
+    (
+        "idx_personne_statut",
+        "CREATE INDEX IF NOT EXISTS idx_personne_statut "
+        "ON personne(statut_contact_id)",
+    ),
+    (
+        "idx_prestation_couple",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_prestation_couple "
+        "ON prestation(nom, COALESCE(detail, ''))",
+    ),
+)
+
 
 class BaseDonnees:
     """Gestion de la connexion à la base SQLite de l'application.
@@ -128,14 +190,158 @@ class BaseDonnees:
     :param _chemin: chemin du fichier de base (créé s'il n'existe pas).
     """
 
+    #: Chemins déjà sauvegardés dans ce processus : une seule
+    #: sauvegarde par lancement, quelle que soit la modification
+    #: effective qui la déclenche (110).
+    _SAUVEGARDES_PRIS: set[str] = set()
+
     def __init__(self, _chemin: str | Path = "kpi.sqlite3") -> None:
         """Ouvre la base, active les clés étrangères et crée le schéma."""
         self.chemin = Path(_chemin)
+        _existant = self.chemin.exists()
         self.connexion = sqlite3.connect(self.chemin)
         self.connexion.row_factory = sqlite3.Row
         self.connexion.execute("PRAGMA foreign_keys = ON")
+        if _existant and self._modification_schema_necessaire():
+            # Témoin de l'état antérieur avant toute écriture : la
+            # sauvegarde précède toujours la modification (110).
+            self.sauvegarder_une_fois()
         self._creer_schema()
         self._migrer_schema()
+
+    def sauvegarder_une_fois(self) -> bool:
+        """Sauvegarde la base une fois par lancement, pas deux.
+
+        Un lancement peut enchaîner plusieurs modifications
+        effectives (migration de schéma, rattachement des orphelins,
+        reprise du cycle de vie) : la première prend le témoin de
+        l'état antérieur au lancement, les suivantes n'en prennent
+        plus. Le registre vit dans le processus : un lancement
+        ultérieur repart à zéro.
+
+        :returns: ``True`` si une sauvegarde a été créée.
+        """
+        _cle = str(self.chemin.resolve())
+        if _cle in BaseDonnees._SAUVEGARDES_PRIS:
+            return False
+        self.sauvegarder()
+        BaseDonnees._SAUVEGARDES_PRIS.add(_cle)
+        return True
+
+    def sauvegarder(self) -> Path:
+        """Crée une copie horodatée de la base puis applique la rotation.
+
+        La copie est binaire (métadonnées comprises) et atomique :
+        l'écriture se fait vers un nom temporaire puis un renommage,
+        si bien qu'une sauvegarde visible est toujours complète. Un
+        échec de copie lève une exception explicite : l'appelante
+        (migration ou passe de correction) ne doit pas modifier la
+        base sans témoin de l'état antérieur.
+
+        :returns: chemin de la sauvegarde créée.
+        """
+        _horodatage = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+        _nom = f"{self.chemin.name}.sauvegarde-{_horodatage}"
+        _compteur = 1
+        while (self.chemin.parent / _nom).exists():
+            # Deux sauvegardes dans la même seconde : numéro de suite.
+            _nom = (
+                f"{self.chemin.name}.sauvegarde-"
+                f"{_horodatage}-{_compteur}"
+            )
+            _compteur += 1
+        _cible = self.chemin.parent / _nom
+        _temporaire = self.chemin.parent / f"{self.chemin.name}.sauvegarde-tmp"
+        try:
+            shutil.copy2(self.chemin, _temporaire)
+            os.replace(_temporaire, _cible)
+        except OSError as _erreur:
+            raise RuntimeError(
+                f"Sauvegarde impossible de {self.chemin} : {_erreur}"
+            ) from _erreur
+        self._faire_rotation()
+        return _cible
+
+    def _faire_rotation(self) -> None:
+        """Supprime les sauvegardes les plus anciennes au-delà du plafond.
+
+        L'ordre lexicographique des noms est l'ordre chronologique
+        (horodatage ISO tronqué). Un échec de suppression est signalé
+        sur la sortie d'erreur sans interrompre : la sauvegarde vient
+        d'être créée, elle est saine.
+        """
+        _sauvegardes = sorted(
+            _fichier
+            for _fichier in self.chemin.parent.glob(
+                f"{self.chemin.name}.sauvegarde-*"
+            )
+            if _fichier.name != f"{self.chemin.name}.sauvegarde-tmp"
+        )
+        _excédent = len(_sauvegardes) - MAX_SAUVEGARDES
+        for _ancienne in _sauvegardes[:max(0, _excédent)]:
+            try:
+                _ancienne.unlink()
+            except OSError as _erreur:
+                sys.stderr.write(
+                    f"Sauvegarde {_ancienne} non supprimable : {_erreur}\n"
+                )
+
+    def _colonnes_table(self, _table: str) -> set[str]:
+        """Retourne les noms de colonnes d'une table (lecture seule).
+
+        :param _table: nom de la table (littéral interne, jamais saisi).
+        """
+        return {
+            _ligne["name"]
+            for _ligne in self.connexion.execute(
+                f"PRAGMA table_info({_table})"
+            ).fetchall()
+        }
+
+    def _modification_schema_necessaire(self) -> bool:
+        """Détermine en lecture seule si l'ouverture va modifier la base.
+
+        Évalue, avant toute écriture, les mêmes conditions que les
+        migrations : objets du schéma de création absents, colonnes
+        manquantes (:data:`MIGRATIONS_COLONNES`), index manquants
+        (:data:`MIGRATIONS_INDEX`), reconstruction de ``prestation``
+        (colonne ``detail`` absente) et passe de données 98 (anciennes
+        colonnes ou référentiel ``detail_prestation`` encore présents).
+
+        :returns: ``True`` si une sauvegarde doit précéder l'ouverture.
+        """
+        _noms = {
+            _ligne["name"]
+            for _ligne in self.connexion.execute(
+                "SELECT name FROM sqlite_master "
+                "WHERE type IN ('table', 'index')"
+            ).fetchall()
+        }
+        for _nom in re.findall(
+            r"CREATE (?:TABLE|INDEX) IF NOT EXISTS (\w+)", SCHEMA
+        ):
+            if _nom not in _noms:
+                return True
+        for _table, _colonne, _ in MIGRATIONS_COLONNES:
+            if _table in _noms and _colonne not in self._colonnes_table(
+                _table
+            ):
+                return True
+        for _nom, _ in MIGRATIONS_INDEX:
+            if _nom not in _noms:
+                return True
+        if "prestation" in _noms and "detail" not in self._colonnes_table(
+            "prestation"
+        ):
+            return True
+        if "suivi_activite" in _noms:
+            _colonnes = self._colonnes_table("suivi_activite")
+            if (
+                "statut_contact_id" in _colonnes
+                or "detail_prestation_id" in _colonnes
+            ):
+                return True
+        return False
 
     def _creer_schema(self) -> None:
         """Crée les tables et index s'ils n'existent pas encore."""
@@ -145,20 +351,18 @@ class BaseDonnees:
     def _migrer_schema(self) -> None:
         """Applique les migrations idempotentes sur une base existante.
 
-        Ajoute la colonne ``ordre_saisie`` si elle manque, puis la renseigne
-        par ordre croissant de ``id`` (qui reflète l'ordre d'insertion).
-        Ajoute ensuite les colonnes de la demande D2 (coordonnées des
-        personnes, passage client, dossiers) si elles manquent, ainsi que
-        les index associés (la colonne doit exister avant l'index), puis
-        les colonnes de fermeture de l'amendement R1-R7.
+        Ajoute les colonnes manquantes (:data:`MIGRATIONS_COLONNES`) —
+        la colonne ``ordre_saisie`` est renseignée par ordre croissant
+        de ``id`` (qui reflète l'ordre d'insertion) — puis reconstruit
+        la table ``prestation`` en entité (nom, détail) si besoin,
+        crée les index manquants (:data:`MIGRATIONS_INDEX`) et joue la
+        passe de données de la demande 98. Les index portent sur des
+        colonnes ajoutées ou reconstruites ici : ils vivent dans la
+        migration, jamais dans le schéma de création (une base
+        ancienne n'a pas encore les colonnes quand le schéma
+        s'exécute).
         """
-        _colonnes = {
-            _ligne["name"]
-            for _ligne in self.connexion.execute(
-                "PRAGMA table_info(suivi_activite)"
-            ).fetchall()
-        }
-        if "ordre_saisie" not in _colonnes:
+        if "ordre_saisie" not in self._colonnes_table("suivi_activite"):
             self.connexion.execute(
                 "ALTER TABLE suivi_activite "
                 "ADD COLUMN ordre_saisie INTEGER NOT NULL DEFAULT 0"
@@ -174,56 +378,11 @@ class BaseDonnees:
                 """
             )
             self.connexion.commit()
-        self.connexion.execute(
-            "CREATE INDEX IF NOT EXISTS idx_suivi_ordre "
-            "ON suivi_activite(ordre_saisie)"
-        )
-        # --- D2 : contacts et dossiers (colonnes puis index) ---
-        self._ajouter_colonne_si_absente("personne", "telephone", "TEXT")
-        self._ajouter_colonne_si_absente("personne", "email", "TEXT")
-        self._ajouter_colonne_si_absente(
-            "personne", "date_passage_client", "TEXT"
-        )
-        self._ajouter_colonne_si_absente(
-            "suivi_activite", "dossier_id", "INTEGER REFERENCES dossier(id)"
-        )
-        self.connexion.execute(
-            "CREATE INDEX IF NOT EXISTS idx_suivi_dossier "
-            "ON suivi_activite(dossier_id)"
-        )
-        self.connexion.execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS idx_personne_telephone "
-            "ON personne(telephone) "
-            "WHERE telephone IS NOT NULL AND telephone != ''"
-        )
-        # --- Amendement R1-R7 : fermeture explicite des dossiers ---
-        self._ajouter_colonne_si_absente(
-            "dossier", "fermeture_motif", "TEXT"
-        )
-        self._ajouter_colonne_si_absente(
-            "dossier", "fermeture_date", "TEXT"
-        )
-        # --- 98 : modification des informations d'un dossier ---
-        # Statut stocké sur la personne (le champ quitte les événements).
-        self._ajouter_colonne_si_absente(
-            "personne",
-            "statut_contact_id",
-            "INTEGER REFERENCES statut_contact(id)",
-        )
-        self.connexion.execute(
-            "CREATE INDEX IF NOT EXISTS idx_personne_statut "
-            "ON personne(statut_contact_id)"
-        )
-        # Prestation : entité (nom, détail) puis données migrées.
-        # Les index nouveaux portent sur des colonnes ajoutées ou
-        # reconstruites ici : ils vivent dans la migration, jamais dans
-        # le schéma de création (une base ancienne n'a pas encore les
-        # colonnes quand le schéma s'exécute).
+        for _table, _colonne, _definition in MIGRATIONS_COLONNES:
+            self._ajouter_colonne_si_absente(_table, _colonne, _definition)
         self._migrer_prestation_couples()
-        self.connexion.execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS idx_prestation_couple "
-            "ON prestation(nom, COALESCE(detail, ''))"
-        )
+        for _, _requete in MIGRATIONS_INDEX:
+            self.connexion.execute(_requete)
         self._migrer_donnees_dossier()
         self.connexion.commit()
 
@@ -423,13 +582,7 @@ class BaseDonnees:
         :param _colonne: nom de la colonne à ajouter.
         :param _definition: type et contraintes de la colonne.
         """
-        _colonnes = {
-            _ligne["name"]
-            for _ligne in self.connexion.execute(
-                f"PRAGMA table_info({_table})"
-            ).fetchall()
-        }
-        if _colonne not in _colonnes:
+        if _colonne not in self._colonnes_table(_table):
             self.connexion.execute(
                 f"ALTER TABLE {_table} ADD COLUMN {_colonne} {_definition}"
             )

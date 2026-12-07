@@ -52,8 +52,10 @@ que les migrations :
   `personne`) ;
 - reconstruction `prestation` (colonne `detail` absente) ;
 - passe de données 98 (anciennes colonnes `statut_contact_id` /
-  `detail_prestation_id` encore présentes, table `detail_prestation`
-  existante).
+  `detail_prestation_id` encore présentes sur `suivi_activite` — la
+  table `detail_prestation` seule n'est pas une condition : la passe
+  ne s'exécuterait pas, une sauvegarde serait créée à chaque
+  ouverture).
 
 *Alternative rejetée* : sauvegarder à chaque construction de `BaseDonnees`
 — une sauvegarde par requête HTTP épuise la rotation en 7 requêtes.
@@ -105,7 +107,28 @@ complet de la base : une éventuelle seconde base dans le même dossier a sa
 propre rotation, et le fichier actif ne correspond jamais au motif (le
 suffixe `.sauvegarde-` ne peut pas apparaître dans son nom).
 
-### D5 — Échec de sauvegarde : bloquer la modification
+### D5 — Une seule sauvegarde par lancement (amendement test manuel)
+
+Le premier test manuel a montré le défaut : un lancement qui enchaîne
+migration de schéma, rattachement des orphelins puis reprise du cycle de
+vie crée trois sauvegardes rapprochées — trois témoins d'un même état
+antérieur, du bruit pour l'utilisatrice. La sauvegarde est donc
+**fusionnée par lancement** : `BaseDonnees.sauvegarder_une_fois()` garde
+un registre des chemins déjà sauvegardés **du processus** (attribut de
+classe, clé = chemin résolu) ; la première modification effective du
+lancement prend le témoin de l'état antérieur au lancement, les
+suivantes n'en prennent plus. Un lancement ultérieur (nouveau
+processus, registre vide) qui modifie à nouveau en prend une nouvelle.
+
+*Sûreté* : dans un même processus, le code ne change pas — aucune
+migration ne peut « apparaître » après le démarrage, et les passes de
+correction de données ne s'exécutent qu'au démarrage, avant que le
+serveur n'écoute. Le témoin unique reflète donc toujours l'état
+antérieur au lancement. Le registre est marqué **après** une copie
+réussie : un échec laisse la modification bloquée (D6) et le
+déclenchement possible à nouveau.
+
+### D6 — Échec de sauvegarde : bloquer la modification
 
 Si la copie échoue (disque plein, permissions), la modification
 automatique ne s'exécute pas : une exception explicite remonte et le

@@ -29,6 +29,9 @@ fichier.
   déclenchent aucune sauvegarde** : le mécanisme étant idempotent et rejoué à
   chaque ouverture de connexion, une sauvegarde systématique écraserait la
   rotation en quelques requêtes HTTP.
+- **Une seule sauvegarde par lancement** (amendement du test manuel) :
+  la première modification effective du lancement prend le témoin de
+  l'état antérieur, les suivantes n'en prennent plus.
 - Une base créée pour la première fois (fichier inexistant) n'est pas
   sauvegardée : il n'existe rien à préserver.
 

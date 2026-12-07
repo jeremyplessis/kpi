@@ -3,10 +3,11 @@
 ## Purpose
 
 La base SQLite est un fichier unique : sa sauvegarde se réduit à une copie du
-fichier. Cette capability garantit qu'avant toute modification effective du
-schéma ou toute correction automatique de données, une copie horodatée de
-l'état antérieur est conservée au même emplacement, en nombre borné, pour
-permettre une restauration manuelle.
+fichier. Cette capability garantit qu'avant la première modification
+effective d'un lancement — de schéma ou de correction automatique de
+données — une copie horodatée de l'état antérieur est conservée au même
+emplacement (au plus une par lancement, rotation à 7), pour permettre une
+restauration manuelle.
 
 ## ADDED Requirements
 
@@ -39,18 +40,42 @@ horodatage lisible et ordonné chronologiquement.
 - **THEN** aucune sauvegarde n'est créée (il n'existe aucun état antérieur
   à préserver) et le schéma est créé normalement
 
+### Requirement: Au plus une sauvegarde par lancement
+
+Le système SHALL créer au plus une sauvegarde par lancement de
+l'application : la première modification effective du lancement (schéma
+ou passe de correction de données) prend le témoin de l'état antérieur au
+lancement, et les modifications effectives suivantes du même lancement
+SHALL NOT créer de sauvegarde supplémentaire. Un lancement ultérieur qui
+modifie à nouveau la base SHALL pouvoir prendre une nouvelle sauvegarde.
+
+#### Scenario: Plusieurs modifications au même lancement
+
+- **WHEN** un lancement enchaîne une migration de schéma, puis un
+  rattachement d'événements orphelins, puis une reprise du cycle de vie
+  prospect → client
+- **THEN** exactement une sauvegarde est créée pour ce lancement
+- **AND** elle reflète l'état antérieur au lancement
+
+#### Scenario: Lancement suivant
+
+- **WHEN** l'application est relancée plus tard et qu'une nouvelle
+  modification effective doit être écrite
+- **THEN** une nouvelle sauvegarde est créée (la rotation s'applique)
+
 ### Requirement: Sauvegarde horodatée avant correction automatique de données
 
 Le système SHALL créer une copie horodatée du fichier de base, dans le même
 dossier, AVANT d'exécuter une passe de correction automatique de données au
 démarrage de l'application (rattachement des événements orphelins, reprise
 du cycle de vie prospect → client), si et seulement si la passe va
-réellement écrire au moins une ligne.
+réellement écrire au moins une ligne ET qu'aucune sauvegarde n'a déjà été
+prise pour ce lancement (voir « Au plus une sauvegarde par lancement »).
 
 #### Scenario: Orphelins présents au démarrage
 
 - **WHEN** l'application démarre alors que des événements orphelins seront
-  rattachés à un dossier
+  rattachés à un dossier, sans autre modification effective ce lancement
 - **THEN** une copie horodatée du fichier est créée avant le rattachement
 
 #### Scenario: Rien à corriger au démarrage
