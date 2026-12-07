@@ -2019,6 +2019,97 @@ class TestLienChangelog(unittest.TestCase):
         self.assertEqual(_reponse.status_code, 404)
 
 
+class TestLienDocumentation(unittest.TestCase):
+    """Tests du lien « documentation » vers la documentation utilisateurice.
+
+    Valeur témoin : l'URL est construite sur le même modèle que celle du
+    CHANGELOG (github.com, branche courante) mais vise la table des
+    matières du volet documentation/utilisateur/ du dépôt.
+    """
+
+    def setUp(self) -> None:
+        """Prépare une base temporaire et le client de test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire."""
+        self._dossier.cleanup()
+
+    def test_lien_documentation_nouvel_onglet(self) -> None:
+        """L'en-tête contient le lien « documentation » vers github.com."""
+        _reponse = self._client.get("/")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("changements", _reponse.text)
+        self.assertIn("documentation", _reponse.text)
+        self.assertIn("/documentation/utilisateur/README.md", _reponse.text)
+
+    def test_lien_documentation_attributs(self) -> None:
+        """Le lien porte target=_blank, rel=noopener, après « changements »."""
+        _url = self._application.modeles.env.globals["url_documentation"]
+        _attendu = (
+            f'<a href="{_url}" target="_blank" rel="noopener" '
+            'style="color: inherit;">documentation</a>'
+        )
+        _reponse = self._client.get("/")
+        self.assertIn(_attendu, _reponse.text)
+        self.assertLess(
+            _reponse.text.find(">changements</a>"),
+            _reponse.text.find(">documentation</a>"),
+            "« documentation » doit suivre « changements » dans l'en-tête",
+        )
+
+    def test_url_documentation_branche_courante(self) -> None:
+        """L'URL globale vise le README du volet utilisateur sur GitHub."""
+        _url = self._application.modeles.env.globals["url_documentation"]
+        self.assertTrue(
+            _url.endswith("/documentation/utilisateur/README.md"),
+            f"URL inattendue : {_url}",
+        )
+        self.assertIn("github.com/jeremyplessis/kpi/blob/", _url)
+
+    def test_url_documentation_repli_main(self) -> None:
+        """git indisponible → l'URL pointe vers la branche main."""
+        from unittest.mock import patch
+
+        with patch(
+            "kpi.web.routes._run_subprocess", side_effect=FileNotFoundError
+        ):
+            _url = self._application._url_documentation()
+        self.assertTrue(
+            _url.endswith("main/documentation/utilisateur/README.md"),
+            f"URL de repli inattendue : {_url}",
+        )
+
+    def test_version_absente_en_tete_nu(self) -> None:
+        """Sans version, ni lien « changements » ni lien « documentation »."""
+        _env = self._application.modeles.env
+        _version = _env.globals.pop("version")
+        try:
+            _html = _env.get_template("base.html").render()
+        finally:
+            _env.globals["version"] = _version
+        self.assertIn("Suivi d'activité", _html)
+        self.assertNotIn("changements", _html)
+        self.assertNotIn("documentation", _html)
+
+    def test_route_documentation_interne_absente(self) -> None:
+        """Pas de page interne /documentation : le lien est externe."""
+        _reponse = self._client.get("/documentation")
+        self.assertEqual(_reponse.status_code, 404)
+
+
 class TestOngletActif(unittest.TestCase):
     """Tests du soulignement de l'onglet de navigation de la page courante."""
 

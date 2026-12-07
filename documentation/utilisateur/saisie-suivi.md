@@ -15,6 +15,21 @@ puis ouvre automatiquement votre navigateur sur l'écran de saisie.
   sur Internet.
 - Pour arrêter l'application : fermez la fenêtre du Terminal.
 
+### 🧭 L'en-tête de chaque page
+
+Chaque page porte le même en-tête : le titre **Suivi d'activité**, suivi du
+numéro de version entre parenthèses — par exemple
+`(v1.2.3 - changements · documentation)`. Deux liens y sont attachés :
+
+- **changements** ouvre la liste des nouveautés de chaque version (le
+  `CHANGELOG.md` du projet), dans un nouvel onglet ;
+- **documentation** ouvre la table des matières de cette documentation
+  utilisateur, dans un nouvel onglet également.
+
+> **Exemple concret** : après une mise à jour, cliquez sur « changements »
+> pour découvrir les nouveautés ; en cas de doute sur une manipulation,
+> « documentation » vous ramène au bon guide sans chercher.
+
 > 💡 **Sauvegarde** : pour sauvegarder vos données, il suffit de copier le fichier
 > `kpi.sqlite3` (à la racine du projet) — il contient tout le suivi.
 
