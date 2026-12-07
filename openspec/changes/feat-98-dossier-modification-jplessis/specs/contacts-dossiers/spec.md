@@ -6,18 +6,18 @@
 
 Chaque dossier offre un accès direct à la modification de ses
 informations (hors événements) : l'écran de détail d'un dossier porte
-un bouton « Modifier », et chaque carte de dossier de la liste des
-dossiers porte une icône de modification, distincte de l'icône de
-suppression. Comme l'icône de suppression, l'icône de modification
-n'altère ni le lien principal de la carte vers l'écran du dossier, ni
-le liseré, ni les badges.
+une icône de modification ✏️ à côté de l'icône de suppression, et
+chaque carte de dossier de la liste des dossiers porte la même icône
+de modification, distincte de l'icône de suppression. Comme l'icône
+de suppression, l'icône de modification n'altère ni le lien principal
+de la carte vers l'écran du dossier, ni le liseré, ni les badges.
 
-#### Scenario: Bouton « Modifier » sur l'écran du dossier
+#### Scenario: Icône de modification sur l'écran du dossier
 
 - **WHEN** l'écran de détail d'un dossier est affiché
-- **THEN** un bouton « Modifier » est présent dans les actions de
-  l'en-tête du dossier et ouvre le formulaire de modification de ce
-  dossier
+- **THEN** une icône de modification ✏️ est présente à côté de
+  l'icône de suppression, dans la ligne du nom de l'en-tête du
+  dossier, et ouvre le formulaire de modification de ce dossier
 
 #### Scenario: Icône de modification sur chaque carte
 
@@ -25,6 +25,8 @@ le liseré, ni les badges.
 - **THEN** chaque carte de dossier porte une icône de modification
   qui est un lien distinct vers le formulaire de modification de ce
   dossier, aux côtés de l'icône de suppression
+- **AND** ce lien porte le paramètre `retour=liste` : l'abandon du
+  formulaire ramène à la liste des dossiers
 - **AND** le lien principal de la carte, son liseré et ses badges
   restent inchangés
 
@@ -46,9 +48,11 @@ autres personnes ; un nom ou un détail de prestation absent du
 référentiel est créé automatiquement (même règle que « + Dossier ») ;
 le statut d'une personne devenue cliente ne peut pas être ramené à
 « prospect » (passage client définitif). En cas de succès,
-l'utilisateurice est redirigée vers l'écran du dossier avec un bandeau
-de confirmation ; en cas d'erreur, le formulaire est réaffiché avec
-les valeurs saisies et des messages par champ.
+l'utilisateurice est redirigée avec un bandeau de confirmation vers
+l'écran du dossier, ou vers la liste des dossiers quand le formulaire
+a été ouvert depuis l'icône d'une carte (`retour=liste`) ; en cas
+d'erreur, le formulaire est réaffiché avec les valeurs saisies et des
+messages par champ.
 
 #### Scenario: Accès et pré-remplissage
 
@@ -67,6 +71,14 @@ les valeurs saisies et des messages par champ.
   jour, la prestation du dossier devient le couple (nom, détail) saisi,
   et la redirection mène à l'écran du dossier avec un bandeau
   confirmant l'enregistrement
+
+#### Scenario: Enregistrement depuis la liste des dossiers
+
+- **WHEN** le formulaire a été ouvert depuis l'icône de modification
+  d'une carte de la liste (`retour=liste`) et l'utilisateurice clique
+  « Enregistrer »
+- **THEN** la redirection mène à la liste des dossiers avec le bandeau
+  confirmant l'enregistrement, et les données sont bien enregistrées
 
 #### Scenario: Téléphone déjà utilisé
 
@@ -96,6 +108,22 @@ les valeurs saisies et des messages par champ.
   inconnue
 - **THEN** la requête est refusée comme toute écriture, sans
   modification des données
+
+#### Scenario: Annulation depuis l'écran du dossier
+
+- **WHEN** le formulaire a été ouvert depuis l'icône de modification
+  ✏️ de l'écran du dossier et l'utilisateurice clique « Annuler »
+  (ou « Fermer »)
+- **THEN** elle revient à l'écran du dossier
+
+#### Scenario: Annulation depuis la liste des dossiers
+
+- **WHEN** le formulaire a été ouvert depuis l'icône de modification
+  d'une carte de la liste et l'utilisateurice clique « Annuler »
+  (ou « Fermer »)
+- **THEN** elle revient à la liste des dossiers
+- **AND** le formulaire réaffiché après une erreur d'enregistrement
+  conserve ce retour contextuel
 
 ### Requirement: Prestation du dossier (entité nom + détail)
 

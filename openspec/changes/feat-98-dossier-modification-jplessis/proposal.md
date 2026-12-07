@@ -16,8 +16,9 @@ et le détail par la Prestation.
 ## What Changes
 
 - Ajout d'un accès à la modification d'un dossier **hors événements** :
-  - un bouton « Modifier » sur l'écran de détail d'un dossier ;
-  - une icône de modification sur chaque carte de dossier de la liste
+  - une icône de modification ✏️ sur l'écran de détail d'un dossier,
+    à côté de l'icône de suppression ;
+  - la même icône sur chaque carte de dossier de la liste
     des dossiers, à côté de l'icône de suppression existante.
 - Nouveau formulaire de modification du dossier (GET
   `/dossier/<id>/modifier`) et enregistrement (POST), avec les champs :

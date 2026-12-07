@@ -85,7 +85,10 @@ nombre de réponses et taux pour chaque mois, plus un graphique combiné
 
 ### 💼 Taux de conversion
 
-La page du « Taux de conversion » détaille, par année, statut et canal :
+La page du « Taux de conversion » détaille, par année, statut et canal
+(le **statut** est celui de la personne — prospect ou client —, tel
+qu'affiché sur ses dossiers ; une personne sans statut compte comme
+« prospect ») :
 le nombre de **demandes non ghostées** (le contact a répondu) et le nombre
 de **confirmations** conclues dans la période, d'où est recalculé le taux.
 La carte du tableau de bord affiche le taux global de la période, calculé

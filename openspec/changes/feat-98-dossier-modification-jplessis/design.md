@@ -27,8 +27,9 @@ Voir `proposal.md` pour la motivation. État actuel pertinent :
 
 **Goals :**
 
-- Bouton « Modifier » + formulaire de modification du dossier (hors
-  événements), accessible depuis le détail et chaque carte de la liste.
+- Icône ✏️ + formulaire de modification du dossier (hors
+  événements), accessible depuis le détail (à côté de la corbeille)
+  et chaque carte de la liste.
 - Modèle à trois entités : Dossier, Personne (porte le statut),
   Prestation (porte le détail).
 - Migration idempotente des bases existantes, sans perte de données.
@@ -141,13 +142,14 @@ avec prestation).
 - `POST /dossier/{id}/modifier` → vérification d'origine,
   validations (téléphone unique hors personne courante, statut non
   rétrogradable pour une cliente, résolution du couple), puis
-  redirection vers `/dossier/{id}` avec un bandeau
-  « Dossier modifié. » ; erreurs → réaffichage avec les valeurs
-  saisies (statut 400) ;
+  redirection contextuelle avec un bandeau « Dossier modifié. » :
+  vers `/` quand le formulaire portait `retour=liste` (icône ✏️
+  d'une carte), sinon vers `/dossier/{id}` ; erreurs → réaffichage
+  avec les valeurs saisies (statut 400) ;
 - icône ✏️ sur chaque carte (`evenements.html`, classe
-  `modifier-dossier`, à côté de l'icône de suppression) et bouton
-  « Modifier » dans les actions de l'en-tête
-  (`dossier_detail.html`).
+  `modifier-dossier`, à côté de l'icône de suppression) et la même
+  icône dans la ligne du nom de l'en-tête du dossier
+  (`dossier_detail.html`, à côté de la corbeille).
 
 ### D6 — Filtres, remontée et page « Listes »
 
