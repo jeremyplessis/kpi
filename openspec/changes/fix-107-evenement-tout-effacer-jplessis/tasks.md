@@ -2,11 +2,11 @@
 
 ## 1. Gabarit `saisie.html`
 
-- [ ] 1.1 Remplacer le lien `<a>` « Tout effacer » par un bouton
+- [x] 1.1 Remplacer le lien `<a>` « Tout effacer » par un bouton
   `type="button"` (classe `discret`, `id="tout-effacer"`) dans la barre
   d'actions du formulaire, et vérifier que le gabarit rendu ne contient
   plus de `href` sur « Tout effacer » (ajout ET modification)
-- [ ] 1.2 Ajouter le script inline qui vide les six champs
+- [x] 1.2 Ajouter le script inline qui vide les six champs
   `action_public`, `canal`, `provenance`, `action_photographe`, `canal2`,
   `commentaire` (selects → option vide, textarea → chaîne vide) au clic
   sur `#tout-effacer`, sans toucher aux autres champs ni au champ caché
@@ -14,21 +14,21 @@
 
 ## 2. Tests
 
-- [ ] 2.1 Ajouter dans `tests/test_web.py` un test vérifiant que le
+- [x] 2.1 Ajouter dans `tests/test_web.py` un test vérifiant que le
   formulaire d'ajout comme celui de modification servent un bouton
   « Tout effacer » sans `href`, avec le script visant les six `id`
   attendus, et que « Fermer » conserve son retour contextuel, puis
   vérifier que `.venv/bin/python -m unittest tests.test_web` passe
-- [ ] 2.2 Lancer la suite complète
+- [x] 2.2 Lancer la suite complète
   (`.venv/bin/python -m unittest discover -s tests`) et
   `.venv/bin/pycodestyle src/ tests/` et vérifier que tout passe
 
 ## 3. Documentation
 
-- [ ] 3.1 Mettre à jour `documentation/utilisateur/saisie-suivi.md` :
+- [x] 3.1 Mettre à jour `documentation/utilisateur/saisie-suivi.md` :
   « Tout effacer » vide les six champs sans quitter le formulaire, et
   vérifier que la page ne décrit plus une navigation
-- [ ] 3.2 Mettre à jour `documentation/technique/architecture.md`
+- [x] 3.2 Mettre à jour `documentation/technique/architecture.md`
   (section décrivant l'abandon du formulaire d'événement) : « Tout
   effacer » est un effacement local côté client, seul « Fermer »
   navigue, et vérifier la cohérence avec le delta spec
