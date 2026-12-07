@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Lien vers la documentation utilisateurice dans l'en-tête** : Chaque page de l'application gagne un lien « documentation » à côté du lien « changements », en haut de l'écran 📚
+  *Un clic ouvre la table des matières de la documentation utilisateur (guides de saisie du suivi et de consultation des KPI) dans un nouvel onglet, sans quitter l'application. Le lien pointe vers la version publiée en ligne de la documentation, toujours à jour avec le logiciel, et reste discret dans l'en-tête, héritant du style du lien « changements »*
+
 - **Modification des informations d'un dossier** : Une icône ✏️ — à côté de la corbeille 🗑️ dans l'écran d'un dossier et sur chaque carte de la liste — permet de corriger les informations d'un dossier sans toucher à ses événements ✏️
   *Le formulaire se pré-remplit avec les valeurs actuelles en deux blocs — Personne (téléphone, email, statut ; le nom est figé, un dossier ne change pas de personne) et Prestation (nom, détail ; un nom ou un détail absent des listes est créé automatiquement). Un téléphone déjà porté par un autre contact est refusé, et une cliente ne peut pas redevenir « prospect » (définitif 🟢). « Enregistrer » comme « Annuler » ramènent d'où vous venez : l'écran du dossier, ou la liste des dossiers si le formulaire a été ouvert par l'icône ✏️ d'une carte — avec le bandeau « Dossier modifié. » à l'enregistrement, même après un enregistrement refusé*
 

@@ -220,6 +220,8 @@ class ApplicationWeb:
         self.modeles.env.filters["classe_etat_dossier"] = classe_etat_dossier
         self.modeles.env.globals["version"] = __version__
         self.modeles.env.globals["url_changelog"] = self._url_changelog()
+        _url_documentation = self._url_documentation()
+        self.modeles.env.globals["url_documentation"] = _url_documentation
         self.application = FastAPI(title="Suivi d'activité")
         _dossier_statique = Path(__file__).parent / "static"
         self.application.mount(
@@ -328,6 +330,11 @@ class ApplicationWeb:
     def _url_changelog(self) -> str:
         """URL du CHANGELOG.md de la branche courante, sur github.com."""
         return f"{self._URL_GITHUB}/blob/{self._branche_courante()}/CHANGELOG.md"
+
+    def _url_documentation(self) -> str:
+        """URL de la documentation utilisateurice (README) sur github.com."""
+        _chemin = "documentation/utilisateur/README.md"
+        return f"{self._URL_GITHUB}/blob/{self._branche_courante()}/{_chemin}"
 
     # ------------------------------------------------------------------
     # Écran « Evénements » : liste des dossiers (R7)
