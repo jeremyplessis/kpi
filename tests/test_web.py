@@ -297,6 +297,96 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertEqual(_evenement.action_public, "Paiement")
         self.assertEqual(_evenement.date, date(2025, 1, 20))
 
+    def _href_fermer(self, _reponse) -> str:
+        """Extrait l'URL du lien « Fermer » de l'en-tête du formulaire."""
+        _m = re.search(
+            r'<a class="discret" href="([^"]+)">Fermer</a>',
+            _reponse.text,
+        )
+        if _m is None:
+            self.fail(
+                "Le lien « Fermer » doit être présent dans l'en-tête"
+            )
+        return _m.group(1)
+
+    def _evenement_attache(self) -> tuple[int, int]:
+        """Crée un événement rattaché, retourne (id, dossier)."""
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "personne": "Alice Martin",
+                  "action_public": "Demande"},
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenement = SuiviRepository(_base).lister()[0]
+        finally:
+            _base.fermer()
+        self.assertIsNotNone(_evenement.dossier_id)
+        return _evenement.id, _evenement.dossier_id
+
+    def test_fermer_modification_ramene_au_dossier(self) -> None:
+        """« Fermer » en modification ramène aux événements (106).
+
+        Le seul point d'entrée de la modification est la liste des
+        événements de l'écran d'un dossier : l'abandon doit y revenir.
+        """
+        _identifiant, _dossier_id = self._evenement_attache()
+        _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(
+            self._href_fermer(_reponse), f"/dossier/{_dossier_id}"
+        )
+        # « Tout effacer » partage le même retour contextuel.
+        self.assertIn(
+            f'<a class="discret" href="/dossier/{_dossier_id}">'
+            "Tout effacer</a>",
+            _reponse.text,
+        )
+
+    def test_fermer_modification_conserve_apres_erreur(self) -> None:
+        """Après une erreur, « Fermer » vise toujours le dossier.
+
+        Valeur témoin : POST sans date → le formulaire est réaffiché
+        (400) et « Fermer » pointe toujours vers l'écran du dossier.
+        """
+        _identifiant, _dossier_id = self._evenement_attache()
+        _reponse = self._client.post(
+            f"/evenements/{_identifiant}/modifier",
+            data={"date": "", "personne": "Alice Martin"},
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertEqual(
+            self._href_fermer(_reponse), f"/dossier/{_dossier_id}"
+        )
+
+    def test_fermer_modification_sans_dossier_repli_liste(self) -> None:
+        """Événement détaché : abandon sur la liste des dossiers."""
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "personne": "Alice Martin",
+                  "action_photographe": "Relance"},
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _identifiant = SuiviRepository(_base).lister()[0].id
+        finally:
+            _base.fermer()
+        _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(self._href_fermer(_reponse), "/")
+
+    def test_fermer_ajout_contextuel(self) -> None:
+        """Non-régression : l'abandon de l'ajout reste contextuel (95)."""
+        _, _dossier_id = self._evenement_attache()
+        _reponse = self._client.get(
+            f"/evenements/nouveau?dossier={_dossier_id}"
+        )
+        self.assertEqual(
+            self._href_fermer(_reponse), f"/dossier/{_dossier_id}"
+        )
+        _reponse = self._client.get("/evenements/nouveau")
+        self.assertEqual(self._href_fermer(_reponse), "/")
+
     def test_identifiant_inconnu_refuse(self) -> None:
         """Un identifiant inexistant renvoie 404, sans écrire en base."""
         self.assertEqual(self._client.get("/evenements/999/modifier").status_code, 404)

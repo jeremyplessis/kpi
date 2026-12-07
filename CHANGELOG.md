@@ -58,6 +58,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 🐛 Corrections de bugs
 
+- **Retour à la liste des événements depuis la modification d'un événement** : Le lien « Fermer » du formulaire de correction d'un événement ramène désormais à la liste des événements du dossier, d'où la correction avait été ouverte 🧭
+  *Auparavant il ramenait à la liste des dossiers, perdant le fil du dossier consulté. Le lien « Tout effacer » suit le même retour, qui est conservé après un enregistrement refusé ; si l'événement n'est rattaché à aucun dossier, l'abandon revient à la liste des dossiers comme avant*
+
 - **Retrait du dossier du formulaire d'événement** : Le formulaire d'ajout ou de correction d'un événement n'affiche plus la liste déroulante « Dossier » 📇
   *Un événement est déjà lié au dossier qui le contient : cette information ne se choisit plus et ne peut plus être changée par erreur. Depuis l'écran d'un dossier, le nouvel événement rejoint son dossier automatiquement — même pour une demande — ; depuis la liste, une demande ou une réservation ouvre un dossier et les autres actions complètent le dossier en cours. La correction d'un événement ne déplace jamais son rattachement*
 
@@ -78,7 +81,7 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 📚 Documentation
 
-- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts — demandes en vert, distinctes de l'étiquette « client » —, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages, visibilité des filtres avancés, formulaire d'événement sans champ dossier) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, rattachement des événements hors formulaire, paramètres, paginateur de la liste des dossiers) 📖
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts — demandes en vert, distinctes de l'étiquette « client » —, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages, visibilité des filtres avancés, formulaire d'événement sans champ dossier, retour de « Fermer » et « Tout effacer » vers la liste des événements) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, rattachement des événements hors formulaire, paramètres, paginateur de la liste des dossiers, retour contextuel de l'abandon du formulaire d'événement) 📖
 
 - **Versionnement du package** : nouvelle fiche technique « Versionnement du package » expliquant comment la version est dérivée des tags git jusqu'à l'affichage dans l'interface 📖
   *À destination des personnes qui maintiennent l'application : schémas de version, chaîne de résolution et piège du tiret à éviter*

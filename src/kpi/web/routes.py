@@ -1351,6 +1351,17 @@ class ApplicationWeb:
                     _valeurs["email"] = _personne.email or ""
             _contexte["valeurs"] = _valeurs
             _contexte["identifiant"] = _identifiant
+            # Retour contextuel de l'abandon (« Fermer », « Tout
+            # effacer ») : le seul point d'entrée de la modification
+            # est la liste des événements de l'écran d'un dossier,
+            # l'abandon y ramène (106). Sans dossier rattaché, la clé
+            # reste absente et le gabarit retombe sur la liste.
+            if _evenement.dossier_id:
+                _dossier = DossierRepository(_base).obtenir(
+                    _evenement.dossier_id
+                )
+                if _dossier is not None:
+                    _contexte["dossier_actif"] = _dossier
             # La modification exige toujours le formulaire visible.
             _contexte["afficher_formulaire"] = True
         finally:
@@ -2274,6 +2285,19 @@ class ApplicationWeb:
             _contexte["erreurs"] = _erreurs
             if _identifiant is not None:
                 _contexte["identifiant"] = _identifiant
+                # Le retour contextuel de l'abandon survit au
+                # ré-affichage après erreur (106) : le dossier stocké
+                # de l'événement a été replacé dans les valeurs par
+                # ``modifier_evenement`` avant la validation.
+                _dossier_id = self._optionnel_entier(
+                    _valeurs.get("dossier", "")
+                )
+                if _dossier_id:
+                    _dossier = DossierRepository(_base).obtenir(
+                        _dossier_id
+                    )
+                    if _dossier is not None:
+                        _contexte["dossier_actif"] = _dossier
             # En cas d'erreur, le formulaire reste visible.
             _contexte["afficher_formulaire"] = True
         finally:
