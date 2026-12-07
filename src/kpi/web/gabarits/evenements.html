@@ -131,6 +131,9 @@
       <a class="supprimer-dossier" href="/dossier/{{ _carte.id }}/supprimer"
          aria-label="Supprimer le dossier de {{ _carte.personne }}"
          title="Supprimer le dossier de {{ _carte.personne }}">🗑️</a>
+      <a class="modifier-dossier" href="/dossier/{{ _carte.id }}/modifier?retour=liste"
+         aria-label="Modifier les informations du dossier de {{ _carte.personne }}"
+         title="Modifier les informations du dossier de {{ _carte.personne }}">✏️</a>
     </article>
     {% endfor %}
   </div>

@@ -32,7 +32,7 @@ EVENEMENTS = [
     EvenementSuivi(
         date=date(2025, 1, 10),
         personne="Alice",
-        statut_contact="prospect",
+        statut_personne="prospect",
         action_public="Demande",
         canal="formulaire de contact",
     ),
@@ -45,21 +45,21 @@ EVENEMENTS = [
     EvenementSuivi(
         date=date(2025, 1, 10),
         personne="Bob",
-        statut_contact="prospect",
+        statut_personne="prospect",
         action_public="Demande",
         canal="instagram",
     ),
     EvenementSuivi(
         date=date(2025, 1, 12),
         personne="Chloé",
-        statut_contact="client",
+        statut_personne="client",
         action_public="Demande",
         canal="téléphone",
     ),
     EvenementSuivi(
         date=date(2025, 2, 3),
         personne="Dave",
-        statut_contact="prospect",
+        statut_personne="prospect",
         action_public="Réservation",
         canal="réservation site",
     ),
@@ -71,14 +71,14 @@ EVENEMENTS = [
     EvenementSuivi(
         date=date(2025, 3, 5),
         personne="Émilie",
-        statut_contact="prospect",
+        statut_personne="prospect",
         action_public="Demande",
         canal="mariages.net",
     ),
     EvenementSuivi(
         date=date(2025, 3, 6),
         personne="Franck",
-        statut_contact="prospect",
+        statut_personne="prospect",
         action_public="Demande",
         canal="mail",
     ),
@@ -271,11 +271,11 @@ class TestNbConversions(unittest.TestCase):
     _TOUS = [
         EvenementSuivi(
             date=date(2025, 1, 10), personne="Alice",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect", action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 1, 10), personne="Bob",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect", action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 2, 1), personne="Bob",
@@ -283,15 +283,15 @@ class TestNbConversions(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 2, 5), personne="Dave",
-            statut_contact="prospect", action_public="Demande", canal="tel",
+            statut_personne="prospect", action_public="Demande", canal="tel",
         ),
         EvenementSuivi(
             date=date(2025, 3, 1), personne="Chloé",
-            statut_contact="client", action_public="Demande", canal="mail",
+            statut_personne="client", action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 3, 2), personne="Émilie",
-            statut_contact="prospect", action_public="Demande", canal="site",
+            statut_personne="prospect", action_public="Demande", canal="site",
         ),
         # Confirmations dans P (mars)
         EvenementSuivi(
@@ -444,7 +444,7 @@ class TestTauxConversion(unittest.TestCase):
     _TOUS = [
         EvenementSuivi(
             date=date(2025, 1, 10), personne="Alice",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect", action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 1, 11), personne="Alice",
@@ -452,7 +452,7 @@ class TestTauxConversion(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 3, 1), personne="Chloé",
-            statut_contact="client", action_public="Demande", canal="mail",
+            statut_personne="client", action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 3, 2), personne="Chloé",
@@ -460,7 +460,7 @@ class TestTauxConversion(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 3, 10), personne="Bob",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect", action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 3, 11), personne="Bob",
@@ -468,11 +468,11 @@ class TestTauxConversion(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 3, 5), personne="Dave",
-            statut_contact="prospect", action_public="Demande", canal="tel",
+            statut_personne="prospect", action_public="Demande", canal="tel",
         ),
         EvenementSuivi(
             date=date(2025, 2, 1), personne="Erin",
-            statut_contact="prospect", action_public="Demande", canal="site",
+            statut_personne="prospect", action_public="Demande", canal="site",
         ),
         EvenementSuivi(
             date=date(2025, 2, 2), personne="Erin",
@@ -484,7 +484,7 @@ class TestTauxConversion(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 3, 8), personne="Franck",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect", action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 3, 9), personne="Franck",
@@ -560,7 +560,7 @@ class TestTauxConversion(unittest.TestCase):
         _ev = self._TOUS + [
             EvenementSuivi(
                 date=date(2026, 2, 1), personne="Zoé",
-                statut_contact="client", action_public="Demande", canal="tel",
+                statut_personne="client", action_public="Demande", canal="tel",
             ),
             EvenementSuivi(
                 date=date(2026, 2, 2), personne="Zoé",
@@ -604,7 +604,7 @@ class TestTauxConversion(unittest.TestCase):
         _ev = self._TOUS + [
             EvenementSuivi(
                 date=date(2025, 3, 5), personne="TestVide",
-                statut_contact=None, action_public="Demande",
+                statut_personne=None, action_public="Demande",
             ),
             EvenementSuivi(
                 date=date(2025, 3, 10), personne="TestVide",
@@ -621,11 +621,11 @@ class TestTauxConversion(unittest.TestCase):
         _ev = [
             EvenementSuivi(
                 date=date(2025, 1, 1), personne="Test",
-                statut_contact="prospect", action_public="Demande",
+                statut_personne="prospect", action_public="Demande",
             ),
             EvenementSuivi(
                 date=date(2025, 3, 15), personne="Test",
-                statut_contact="client", action_public="Demande",
+                statut_personne="client", action_public="Demande",
             ),
             EvenementSuivi(
                 date=date(2025, 3, 20), personne="Test",

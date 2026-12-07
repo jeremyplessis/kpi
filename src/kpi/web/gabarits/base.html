@@ -245,8 +245,8 @@
     .enveloppe-carte-dossier > a.carte-dossier {
       display: flex; flex-direction: column; gap: .25rem;
       height: 100%; box-sizing: border-box;
-      /* Laisse la place à l'icône corbeille en haut à droite. */
-      padding-right: 1.8rem;
+      /* Laisse la place aux icônes corbeille et crayon en haut à droite. */
+      padding-right: 3.3rem;
     }
     a.supprimer-dossier {
       position: absolute; top: .25rem; right: .3rem;
@@ -254,8 +254,17 @@
       padding: .25rem; border-radius: 4px;
     }
     a.supprimer-dossier:hover { background: #EAE6DC; }
-    /* Écran du dossier (93) : l'icône est en flux, à droite du nom. */
-    .entete-dossier .supprimer-dossier {
+    /* Icône de modification (98) : à gauche de la corbeille. */
+    a.modifier-dossier {
+      position: absolute; top: .25rem; right: 1.8rem;
+      font-size: .9rem; line-height: 1; text-decoration: none;
+      padding: .25rem; border-radius: 4px;
+    }
+    a.modifier-dossier:hover { background: #EAE6DC; }
+    /* Écran du dossier (93, 98) : les icônes corbeille et crayon
+       sont en flux, à droite du nom. */
+    .entete-dossier .supprimer-dossier,
+    .entete-dossier .modifier-dossier {
       position: static; margin-left: .4rem; vertical-align: middle;
     }
     a.carte-dossier {

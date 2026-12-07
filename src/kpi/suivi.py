@@ -20,7 +20,10 @@ class EvenementSuivi:
 
     date: date
     personne: str
-    statut_contact: str | None = None
+    #: Statut stocké de la personne (jointure à la lecture,
+    #: jamais saisi : les événements ne portent plus de
+    #: statut depuis la demande 98).
+    statut_personne: str | None = None
     action_public: str | None = None
     canal: str | None = None
     provenance: str | None = None

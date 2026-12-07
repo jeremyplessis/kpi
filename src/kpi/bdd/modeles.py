@@ -18,28 +18,62 @@ TABLES_REFERENTIELLES = (
     "provenance",
     "statut_contact",
     "prestation",
-    "detail_prestation",
     "action",
 )
 
 
-#: Colonnes de ``suivi_activite`` qui référencent chaque référentiel
-#: (l'action et le canal sont utilisés à deux endroits du formulaire).
+#: Colonnes qui référencent chaque référentiel, préfixées par leur table
+#: (l'action et le canal sont utilisés à deux endroits du formulaire ;
+#: la prestation est portée par les événements et les dossiers, le statut
+#: par la personne depuis la demande 98).
 COLONNES_UTILISATION = {
-    "canal": ("canal_id", "canal2_id"),
-    "provenance": ("provenance_id",),
-    "statut_contact": ("statut_contact_id",),
-    "prestation": ("prestation_id",),
-    "detail_prestation": ("detail_prestation_id",),
-    "action": ("action_public_id", "action_photographe_id"),
+    "canal": (("suivi_activite", "canal_id"), ("suivi_activite", "canal2_id")),
+    "provenance": (("suivi_activite", "provenance_id"),),
+    "statut_contact": (("personne", "statut_contact_id"),),
+    "prestation": (
+        ("suivi_activite", "prestation_id"),
+        ("dossier", "prestation_id"),
+    ),
+    "action": (
+        ("suivi_activite", "action_public_id"),
+        ("suivi_activite", "action_photographe_id"),
+    ),
 }
+
+
+#: Séparateur du libellé d'un couple de prestation « Nom — Détail »
+#: (la page « Listes » et les formulaires utilisent ce libellé, 98).
+SEPARATEUR_COUPLE = " — "
+
+
+def libelle_couple(_nom: str, _detail: str | None) -> str:
+    """Libellé lisible d'une prestation : « Nom — Détail » ou le nom seul.
+
+    :param _nom: nom de la prestation.
+    :param _detail: détail facultatif (vide ou None = nom seul).
+    """
+    if _detail:
+        return f"{_nom}{SEPARATEUR_COUPLE}{_detail}"
+    return _nom
+
+
+def analyser_libelle_couple(_libelle: str) -> tuple[str, str | None]:
+    """Décompose un libellé de couple en (nom, détail).
+
+    Inverse de :func:`libelle_couple` : « Mariage — Famille » donne
+    ``("Mariage", "Famille")``, « Mariage » donne ``("Mariage", None)``.
+    """
+    if SEPARATEUR_COUPLE in _libelle:
+        _nom, _detail = _libelle.split(SEPARATEUR_COUPLE, 1)
+        return _nom.strip(), _detail.strip() or None
+    return _libelle.strip(), None
 
 
 class ValeurUtiliseeError(Exception):
     """Levée quand on tente de retirer une valeur encore utilisée.
 
     Une valeur de référentiel référencée par au moins un événement du
-    suivi ne peut pas être retirée de sa liste (demande D75).
+    suivi ou un dossier ne peut pas être retirée de sa liste (D75, 98).
     """
 
     def __init__(self, _table: str, _valeur: str, _utilisations: int) -> None:
@@ -49,7 +83,7 @@ class ValeurUtiliseeError(Exception):
         self.utilisations = _utilisations
         super().__init__(
             f"« {_valeur} » ({_table}) est utilisée par "
-            f"{_utilisations} événement(s)."
+            f"{_utilisations} événement(s) ou dossier(s)."
         )
 
 
@@ -79,7 +113,10 @@ class Personne:
     nom: str
     telephone: str | None = None
     email: str | None = None
-    #: Date ISO du premier événement au statut « client », jamais écrasée.
+    #: Statut stocké de la personne (« prospect » ou « client », 98) ;
+    #: None = « statut inconnu ».
+    statut: str | None = None
+    #: Date ISO du passage client, jamais écrasée.
     date_passage_client: str | None = None
 
 
@@ -92,6 +129,8 @@ class Dossier:
     prestation_id: int | None = None
     #: Nom lisible de la prestation (jointure de lecture, jamais saisi).
     prestation: str | None = None
+    #: Détail porté par la prestation du dossier (98, jointure de lecture).
+    prestation_detail: str | None = None
     date_ouverture: str = ""
     libelle: str | None = None
     #: Motif de fermeture : Confirmation, Refus ou Ghost (None = ouvert).
@@ -119,20 +158,96 @@ class ReferentielRepository:
     def lister(self, _table: str) -> list[str]:
         """Retourne les valeurs actives d'un référentiel, triées par nom.
 
+        Pour ``prestation``, chaque valeur est le libellé du couple
+        « Nom — Détail » (une ligne par couple, 98).
+
         :param _table: nom de la table de référence.
         :raises ValueError: si la table n'est pas un référentiel connu.
         """
         if _table not in TABLES_REFERENTIELLES:
             raise ValueError(f"Table de référence inconnue : {_table}")
+        if _table == "prestation":
+            _curseur = self._base.connexion.execute(
+                "SELECT nom, detail FROM prestation WHERE actif = 1 "
+                "ORDER BY nom, COALESCE(detail, '')"
+            )
+            return [
+                libelle_couple(_ligne["nom"], _ligne["detail"])
+                for _ligne in _curseur.fetchall()
+            ]
         _curseur = self._base.connexion.execute(
             f"SELECT nom FROM {_table} WHERE actif = 1 ORDER BY nom"  # noqa: S608 - table listée blanche
         )
         return [_ligne["nom"] for _ligne in _curseur.fetchall()]
 
+    def lister_noms_prestation(self) -> list[str]:
+        """Noms distincts des prestations actives (listes déroulantes, 98)."""
+        _curseur = self._base.connexion.execute(
+            "SELECT DISTINCT nom FROM prestation WHERE actif = 1 ORDER BY nom"
+        )
+        return [_ligne["nom"] for _ligne in _curseur.fetchall()]
+
+    def lister_details_prestation(self) -> list[str]:
+        """Détails distincts des prestations actives (déroulante, 98)."""
+        _curseur = self._base.connexion.execute(
+            "SELECT DISTINCT detail FROM prestation "
+            "WHERE actif = 1 AND detail IS NOT NULL AND detail != '' "
+            "ORDER BY detail"
+        )
+        return [_ligne["detail"] for _ligne in _curseur.fetchall()]
+
+    def identifier_couple(
+        self, _nom: str, _detail: str | None
+    ) -> int | None:
+        """Retourne l'identifiant du couple (nom, détail), ou None.
+
+        La comparaison du détail vide et de l'absence de détail est
+        identique (``COALESCE``), conformément à l'index unique des
+        couples. Une ligne retirée (inactive) est trouvée elle aussi :
+        le ré-ajout la réactive.
+        """
+        _curseur = self._base.connexion.execute(
+            "SELECT id FROM prestation "
+            "WHERE nom = ? AND COALESCE(detail, '') = COALESCE(?, '')",
+            (_nom, _detail or ""),
+        )
+        _ligne = _curseur.fetchone()
+        return _ligne["id"] if _ligne else None
+
+    def obtenir_ou_creer_couple(
+        self, _nom: str, _detail: str | None
+    ) -> int:
+        """Retourne l'identifiant du couple (nom, détail), créé si besoin.
+
+        Un couple retiré est réactivé plutôt que dupliqué (même sémantique
+        que :meth:`ajouter`). Le premier enregistreur gagne : les
+        enregistrements suivants réutilisent la ligne (98).
+        """
+        _id = self.identifier_couple(_nom, _detail)
+        if _id is not None:
+            self._base.connexion.execute(
+                "UPDATE prestation SET actif = 1 "
+                "WHERE id = ? AND actif = 0",
+                (_id,),
+            )
+            return _id
+        _curseur = self._base.connexion.execute(
+            "INSERT INTO prestation (nom, detail) VALUES (?, ?)",
+            (_nom, _detail or None),
+        )
+        return int(_curseur.lastrowid)
+
     def identifier(self, _table: str, _valeur: str) -> int | None:
-        """Retourne l'identifiant d'une valeur d'un référentiel, ou None."""
+        """Retourne l'identifiant d'une valeur d'un référentiel, ou None.
+
+        Pour ``prestation``, la valeur est le libellé du couple
+        « Nom — Détail » (98).
+        """
         if _table not in TABLES_REFERENTIELLES:
             raise ValueError(f"Table de référence inconnue : {_table}")
+        if _table == "prestation":
+            _nom, _detail = analyser_libelle_couple(_valeur)
+            return self.identifier_couple(_nom, _detail)
         _curseur = self._base.connexion.execute(
             f"SELECT id FROM {_table} WHERE nom = ?",  # noqa: S608 - table listée blanche
             (_valeur,),
@@ -159,8 +274,12 @@ class ReferentielRepository:
 
         Utilisé par l'import du classeur : une valeur rencontrée dans le suivi
         mais absente de la liste (par exemple une action saisie librement)
-        est ajoutée au référentiel plutôt que perdue.
+        est ajoutée au référentiel plutôt que perdue. Pour ``prestation``,
+        la valeur est le libellé du couple « Nom — Détail » (98).
         """
+        if _table == "prestation":
+            _nom, _detail = analyser_libelle_couple(_valeur)
+            return self.obtenir_ou_creer_couple(_nom, _detail)
         _id = self.identifier(_table, _valeur)
         if _id is not None:
             return _id
@@ -195,13 +314,29 @@ class ReferentielRepository:
         """Renomme une valeur du référentiel.
 
         Les événements existants affichent automatiquement le nouveau nom
-        (ils référencent la valeur par son identifiant, inchangé).
+        (ils référencent la valeur par son identifiant, inchangé). Pour
+        ``prestation``, le renommage s'applique au couple « Nom — Détail » :
+        seule la ligne du couple est modifiée, les autres couples du même
+        nom restent inchangés (98).
 
         :returns: True si le renommage a eu lieu, False si l'ancienne
             valeur est introuvable ou si le nouveau nom est déjà pris.
         """
         if _table not in TABLES_REFERENTIELLES:
             raise ValueError(f"Table de référence inconnue : {_table}")
+        if _table == "prestation":
+            _ancien_nom, _ancien_detail = analyser_libelle_couple(_ancienne)
+            _nouveau_nom, _nouveau_detail = analyser_libelle_couple(_nouvelle)
+            if self.identifier_couple(
+                _nouveau_nom, _nouveau_detail
+            ) is not None:
+                return False
+            _curseur = self._base.connexion.execute(
+                "UPDATE prestation SET nom = ?, detail = ? "
+                "WHERE nom = ? AND COALESCE(detail, '') = COALESCE(?, '')",
+                (_nouveau_nom, _nouveau_detail, _ancien_nom, _ancien_detail),
+            )
+            return bool(_curseur.rowcount)
         if self.identifier(_table, _nouvelle) is not None:
             return False
         _curseur = self._base.connexion.execute(
@@ -215,17 +350,25 @@ class ReferentielRepository:
 
         La valeur est désactivée plutôt que détruite, et le ré-ajout du
         même nom la réactive. Une valeur encore utilisée par au moins un
-        événement ne peut pas être retirée (demande D75).
+        événement ou un dossier ne peut pas être retirée (D75, 98).
 
         :returns: True si la valeur a été retirée, False si introuvable.
-        :raises ValeurUtiliseeError: si la valeur est utilisée par au
-            moins un événement du suivi.
+        :raises ValeurUtiliseeError: si la valeur est utilisée.
         """
         if _table not in TABLES_REFERENTIELLES:
             raise ValueError(f"Table de référence inconnue : {_table}")
         _utilisations = self.compter_utilisation(_table, _valeur)
         if _utilisations:
             raise ValeurUtiliseeError(_table, _valeur, _utilisations)
+        if _table == "prestation":
+            _nom, _detail = analyser_libelle_couple(_valeur)
+            _curseur = self._base.connexion.execute(
+                "UPDATE prestation SET actif = 0 "
+                "WHERE nom = ? AND COALESCE(detail, '') = COALESCE(?, '') "
+                "AND actif = 1",
+                (_nom, _detail or ""),
+            )
+            return bool(_curseur.rowcount)
         _curseur = self._base.connexion.execute(
             f"UPDATE {_table} SET actif = 0 WHERE nom = ? AND actif = 1",  # noqa: S608 - table listée blanche
             (_valeur,),
@@ -233,10 +376,13 @@ class ReferentielRepository:
         return bool(_curseur.rowcount)
 
     def compter_utilisation(self, _table: str, _valeur: str) -> int:
-        """Compte les événements qui utilisent cette valeur de référence.
+        """Compte les utilisations actives de cette valeur de référence.
 
-        Sert à prévenir l'utilisatrice au moment de retirer une valeur :
-        les événements concernés conservent leur contenu.
+        Les événements et les dossiers comptent : la prestation est
+        portée par les deux (98), les autres référentiels par les
+        événements seuls. Sert à prévenir l'utilisatrice au moment de
+        retirer une valeur : les événements concernés conservent leur
+        contenu.
         """
         if _table not in TABLES_REFERENTIELLES:
             raise ValueError(f"Table de référence inconnue : {_table}")
@@ -244,9 +390,10 @@ class ReferentielRepository:
         if _id is None:
             return 0
         _total = 0
-        for _colonne in COLONNES_UTILISATION[_table]:
+        for _table_liee, _colonne in COLONNES_UTILISATION[_table]:
             _curseur = self._base.connexion.execute(
-                f"SELECT COUNT(*) AS total FROM suivi_activite WHERE {_colonne} = ?",  # noqa: S608 - colonne listée blanche
+                f"SELECT COUNT(*) AS total "  # noqa: S608 - table listée blanche
+                f"FROM {_table_liee} WHERE {_colonne} = ?",
                 (_id,),
             )
             _total += int(_curseur.fetchone()["total"])
@@ -301,8 +448,11 @@ class PersonneRepository:
     def obtenir(self, _identifiant: int) -> Personne | None:
         """Retourne la personne avec ses coordonnées, ou None si inconnue."""
         _ligne = self._base.connexion.execute(
-            "SELECT id, nom, telephone, email, date_passage_client "
-            "FROM personne WHERE id = ?",
+            "SELECT p.id, p.nom, p.telephone, p.email, "
+            "p.date_passage_client, sc.nom AS statut "
+            "FROM personne p "
+            "LEFT JOIN statut_contact sc ON sc.id = p.statut_contact_id "
+            "WHERE p.id = ?",
             (_identifiant,),
         ).fetchone()
         if not _ligne:
@@ -312,6 +462,7 @@ class PersonneRepository:
             nom=_ligne["nom"],
             telephone=_ligne["telephone"],
             email=_ligne["email"],
+            statut=_ligne["statut"],
             date_passage_client=_ligne["date_passage_client"],
         )
 
@@ -370,18 +521,25 @@ class PersonneRepository:
     def enregistrer_passage_client(
         self, _identifiant: int, _date: str
     ) -> bool:
-        """Renseigne la date de passage client si elle ne l'est pas déjà.
+        """Renseigne le passage client si elle ne l'est pas déjà.
 
         La première date l'emporte : un appel ultérieur ne modifie rien
-        (demande D2, la personne ne devient cliente qu'une fois).
+        (demande D2, la personne ne devient cliente qu'une fois). Le
+        statut stocké suit : il devient « client » en même temps que la
+        première date (98).
 
         :returns: True si la date a été inscrite, False si elle l'était
             déjà.
         """
         _curseur = self._base.connexion.execute(
-            "UPDATE personne SET date_passage_client = ? "
+            "UPDATE personne SET date_passage_client = ?, "
+            "statut_contact_id = ? "
             "WHERE id = ? AND date_passage_client IS NULL",
-            (_date, _identifiant),
+            (
+                _date,
+                self._id_statut("client"),
+                _identifiant,
+            ),
         )
         return bool(_curseur.rowcount)
 
@@ -393,15 +551,18 @@ class PersonneRepository:
         return [_ligne["nom"] for _ligne in _curseur.fetchall()]
 
     def lister_actives(self) -> list[Personne]:
-        """Retourne les personnes actives avec leurs coordonnées (94).
+        """Retourne les personnes actives avec leurs coordonnées (94, 98).
 
         Sert à la remontée automatique des informations dans le
         formulaire « + Dossier » : nom, téléphone, email et statut
-        dérivé de chaque personne active.
+        stocké de chaque personne active.
         """
         _curseur = self._base.connexion.execute(
-            "SELECT id, nom, telephone, email, date_passage_client "
-            "FROM personne WHERE actif = 1 ORDER BY nom"
+            "SELECT p.id, p.nom, p.telephone, p.email, "
+            "p.date_passage_client, sc.nom AS statut "
+            "FROM personne p "
+            "LEFT JOIN statut_contact sc ON sc.id = p.statut_contact_id "
+            "WHERE p.actif = 1 ORDER BY p.nom"
         )
         return [
             Personne(
@@ -409,10 +570,79 @@ class PersonneRepository:
                 nom=_ligne["nom"],
                 telephone=_ligne["telephone"],
                 email=_ligne["email"],
+                statut=_ligne["statut"],
                 date_passage_client=_ligne["date_passage_client"],
             )
             for _ligne in _curseur.fetchall()
         ]
+
+    def definir_statut(self, _identifiant: int, _statut: str | None) -> bool:
+        """Pose le statut stocké de la personne (98).
+
+        Le statut « client » est **définitif** : il inscrit la date de
+        passage client du jour (la première date l'emporte) et le statut
+        reste « client » ensuite — poser un autre statut sur une
+        personne déjà cliente est refusé sans écriture.
+
+        :param _statut: « prospect », « client », ou None/vidé pour
+            effacer le statut d'une personne jamais cliente.
+        :returns: True si le statut a été posé, False si refusé
+            (personne déjà cliente).
+        :raises ValueError: si la personne est inconnue.
+        """
+        _ligne = self._base.connexion.execute(
+            "SELECT date_passage_client FROM personne WHERE id = ?",
+            (_identifiant,),
+        ).fetchone()
+        if _ligne is None:
+            raise ValueError(f"Personne inconnue : {_identifiant}")
+        _normalise = (_statut or "").strip().lower()
+        if _ligne["date_passage_client"] and _normalise != "client":
+            return False
+        if _normalise == "client":
+            self._base.connexion.execute(
+                "UPDATE personne SET statut_contact_id = ? WHERE id = ?",
+                (self._id_statut("client"), _identifiant),
+            )
+            self.enregistrer_passage_client(
+                _identifiant, date.today().isoformat()
+            )
+        else:
+            self._base.connexion.execute(
+                "UPDATE personne SET statut_contact_id = ? WHERE id = ?",
+                (
+                    self._id_statut(_normalise) if _normalise else None,
+                    _identifiant,
+                ),
+            )
+        return True
+
+    def poser_statut(self, _identifiant: int, _statut: str | None) -> None:
+        """Pose le statut stocké sans règle de cycle de vie (98).
+
+        Réservé à l'import initial et aux migrations : contrairement à
+        :meth:`definir_statut`, aucune date de passage client n'est
+        inscrite et aucun refus n'est opposé.
+        """
+        self._base.connexion.execute(
+            "UPDATE personne SET statut_contact_id = ? WHERE id = ?",
+            (
+                self._id_statut(_statut) if (_statut or "").strip() else None,
+                _identifiant,
+            ),
+        )
+
+    def _id_statut(self, _nom: str) -> int:
+        """Identifiant du statut de ce nom, créé s'il manque (référentiel)."""
+        _ligne = self._base.connexion.execute(
+            "SELECT id FROM statut_contact WHERE nom = ?", (_nom,)
+        ).fetchone()
+        if _ligne is not None:
+            return int(_ligne["id"])
+        _curseur = self._base.connexion.execute(
+            "INSERT INTO statut_contact (nom) VALUES (?)", (_nom,)
+        )
+        return int(_curseur.lastrowid)
 
     def trouver_par_nom(self, _nom: str) -> int | None:
         """Retourne l'identifiant d'une personne active par son nom exact."""
@@ -464,10 +694,11 @@ class DossierRepository:
         """Mémorise la connexion à la base."""
         self._base = _base
 
-    #: Lecture d'un dossier avec le nom lisible de sa prestation.
+    #: Lecture d'un dossier avec le nom et le détail de sa prestation.
     REQUETE_LECTURE = """
             SELECT d.id, d.personne_id, d.prestation_id,
-                   pe.nom AS prestation, d.date_ouverture, d.libelle,
+                   pe.nom AS prestation, pe.detail AS prestation_detail,
+                   d.date_ouverture, d.libelle,
                    d.fermeture_motif, d.fermeture_date
             FROM dossier d
             LEFT JOIN prestation pe ON pe.id = d.prestation_id
@@ -502,6 +733,7 @@ class DossierRepository:
             personne_id=_ligne["personne_id"],
             prestation_id=_ligne["prestation_id"],
             prestation=_ligne["prestation"],
+            prestation_detail=_ligne["prestation_detail"],
             date_ouverture=_ligne["date_ouverture"],
             libelle=_ligne["libelle"],
             fermeture_motif=_ligne["fermeture_motif"],
@@ -580,26 +812,15 @@ class DossierRepository:
                 (_dossier.personne_id,),
             ).fetchone()
             _derniere = self.date_dernier_evenement(_dossier.id)
-            _detail = self._base.connexion.execute(
-                """
-                SELECT dp.nom AS detail
-                FROM suivi_activite s
-                LEFT JOIN detail_prestation dp
-                    ON dp.id = s.detail_prestation_id
-                WHERE s.dossier_id = ? AND dp.nom IS NOT NULL
-                ORDER BY s.ordre_saisie DESC LIMIT 1
-                """,
-                (_dossier.id,),
-            ).fetchone()
             _cartes.append({
                 "id": _dossier.id,
                 "personne": _personne["nom"] if _personne else "?",
                 "telephone":
                     _personne["telephone"] if _personne else None,
                 "email": _personne["email"] if _personne else None,
-                "statut": self.statut_derive(_dossier.personne_id),
+                "statut": self.statut_personne(_dossier.personne_id),
                 "prestation": _dossier.prestation,
-                "detail": _detail["detail"] if _detail else None,
+                "detail": _dossier.prestation_detail,
                 "etat": self.etat_affichage(_dossier.id),
                 "ferme": _dossier.fermeture_motif is not None,
                 "date_ouverture": _dossier.date_ouverture,
@@ -673,32 +894,24 @@ class DossierRepository:
             _courants[_pid] = _courant
         return (_dossiers_crees, _evenements_rattaches)
 
-    def statut_derive(self, _personne_id: int) -> str:
-        """Statut d'une personne, définitif une fois cliente (demande 89).
+    def statut_personne(self, _personne_id: int) -> str:
+        """Statut stocké d'une personne, définitif une fois cliente (98).
 
-        Une personne dont la date de passage client est renseignée reste
-        « client » quel que soit le statut saisi sur ses événements
-        ultérieurs (cycle de vie prospect → client). Sinon, le statut
-        est celui du dernier événement connu.
+        Le statut vit sur la personne (colonne ``statut_contact_id``) :
+        il évolue par le passage client automatique du cycle de vie et
+        par la modification manuelle du dossier, plus par les événements
+        (qui ne portent plus de statut). Vide = « statut inconnu ».
         """
-        _ligne_client = self._base.connexion.execute(
-            "SELECT date_passage_client FROM personne WHERE id = ?",
-            (_personne_id,),
-        ).fetchone()
-        if _ligne_client is not None and _ligne_client["date_passage_client"]:
-            return "client"
         _ligne = self._base.connexion.execute(
             """
             SELECT sc.nom AS statut
-            FROM suivi_activite s
-            JOIN statut_contact sc ON sc.id = s.statut_contact_id
-            WHERE s.personne_id = ?
-            ORDER BY s.ordre_saisie DESC
-            LIMIT 1
+            FROM personne p
+            LEFT JOIN statut_contact sc ON sc.id = p.statut_contact_id
+            WHERE p.id = ?
             """,
             (_personne_id,),
         ).fetchone()
-        return str(_ligne["statut"]) if _ligne else ""
+        return str(_ligne["statut"]) if _ligne and _ligne["statut"] else ""
 
     @staticmethod
     def _jours_sans_mouvement(_date_derniere: str | None) -> int | None:
@@ -740,6 +953,20 @@ class DossierRepository:
             "UPDATE dossier SET fermeture_motif = ?, fermeture_date = ? "
             "WHERE id = ? AND fermeture_motif IS NULL",
             (_motif, _date, _dossier_id),
+        )
+        return bool(_curseur.rowcount)
+
+    def definir_prestation(
+        self, _dossier_id: int, _prestation_id: int | None
+    ) -> bool:
+        """Change la prestation d'un dossier (98).
+
+        :param _prestation_id: identifiant du couple (nom, détail).
+        :returns: True si le dossier a été modifié.
+        """
+        _curseur = self._base.connexion.execute(
+            "UPDATE dossier SET prestation_id = ? WHERE id = ?",
+            (_prestation_id, _dossier_id),
         )
         return bool(_curseur.rowcount)
 
@@ -1082,14 +1309,14 @@ class SuiviRepository:
 
         Les valeurs de référence inconnues sont créées automatiquement : la
         saisie de l'utilisatrice ne doit jamais être bloquée par une liste
-        incomplète.
+        incomplète. La prestation de l'événement est le couple (nom,
+        détail) : une valeur inconnue crée le couple (98). Les événements
+        ne portent plus de statut : il vit sur la personne (98).
 
         Règles de dossier (D2) : une action « Demande » ou « Réservation »
         sans dossier précisé ouvre un dossier ; tout autre événement sans
         dossier précisé est rattaché au dossier ouvert le plus récent de
-        la personne (aucun rattachement s'il n'y en a pas). Le premier
-        événement au statut « client » date le passage client de la
-        personne (jamais écrasé ensuite).
+        la personne (aucun rattachement s'il n'y en a pas).
         """
         _personne_id = self._personnes.obtenir_ou_creer(_evenement.personne)
         _dossier_id = self._resoudre_dossier(_personne_id, _evenement)
@@ -1103,28 +1330,27 @@ class SuiviRepository:
         _curseur = self._base.connexion.execute(
             """
             INSERT INTO suivi_activite (
-                date, ordre_saisie, personne_id, statut_contact_id, action_public_id,
-                canal_id, provenance_id, prestation_id, detail_prestation_id,
+                date, ordre_saisie, personne_id, action_public_id,
+                canal_id, provenance_id, prestation_id,
                 action_photographe_id, canal2_id, dossier_id, commentaire
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 _evenement.date.isoformat(),
                 _ordre_saisie,
                 _personne_id,
-                self._id_referentiel("statut_contact", _evenement.statut_contact),
                 self._id_referentiel("action", _evenement.action_public),
                 self._id_referentiel("canal", _evenement.canal),
                 self._id_referentiel("provenance", _evenement.provenance),
-                self._id_referentiel("prestation", _evenement.prestation),
-                self._id_referentiel("detail_prestation", _evenement.detail_prestation),
+                self._id_prestation(
+                    _evenement.prestation, _evenement.detail_prestation
+                ),
                 self._id_referentiel("action", _evenement.action_photographe),
                 self._id_referentiel("canal", _evenement.canal2),
                 _dossier_id,
                 _evenement.commentaire,
             ),
         )
-        self._maj_passage_client(_personne_id, _evenement)
         self._maj_fermeture_dossier(_dossier_id, _evenement)
         self._maj_passage_client_dossier(_dossier_id)
         return int(_curseur.lastrowid)
@@ -1191,23 +1417,27 @@ class SuiviRepository:
             return self._dossiers.creer(
                 _personne_id,
                 _evenement.date.isoformat(),
-                self._id_referentiel("prestation", _evenement.prestation),
+                self._id_prestation(
+                    _evenement.prestation, _evenement.detail_prestation
+                ),
             )
         _ouvert = self._dossiers.ouvert_pour(_personne_id)
         return _ouvert.id if _ouvert else None
 
-    def _maj_passage_client(
-        self, _personne_id: int, _evenement: EvenementSuivi
-    ) -> None:
-        """Date le passage client de la personne au premier événement client.
+    def _id_prestation(
+        self, _prestation: str | None, _detail: str | None
+    ) -> int | None:
+        """Identifiant du couple de prestation (nom, détail), None si vide.
 
-        La date du premier événement au statut « client » est conservée ;
-        les événements ultérieurs ne la modifient jamais (D2).
+        Le détail sans nom ne peut pas former un couple : il est ignoré
+        (98). Une valeur inconnue crée le couple.
         """
-        if _evenement.statut_contact == "client":
-            self._personnes.enregistrer_passage_client(
-                _personne_id, _evenement.date.isoformat()
-            )
+        if _prestation is None or str(_prestation).strip() == "":
+            return None
+        return self._referentiels.obtenir_ou_creer_couple(
+            str(_prestation).strip(),
+            str(_detail).strip() if _detail and str(_detail).strip() else None,
+        )
 
     def _id_referentiel(self, _table: str, _valeur: str | None) -> int | None:
         """Retourne l'identifiant d'une valeur de référence, None si vide."""
@@ -1217,19 +1447,19 @@ class SuiviRepository:
 
     #: Requête de lecture commune (création, liste, modification, suppression).
     REQUETE_LECTURE = """
-            SELECT s.id, s.date, s.ordre_saisie, p.nom AS personne, sc.nom AS statut_contact,
+            SELECT s.id, s.date, s.ordre_saisie, p.nom AS personne,
+                   sc.nom AS statut_personne,
                    ap.nom AS action_public, c1.nom AS canal,
                    pr.nom AS provenance, pe.nom AS prestation,
-                   dp.nom AS detail_prestation, aph.nom AS action_photographe,
+                   pe.detail AS detail_prestation, aph.nom AS action_photographe,
                    c2.nom AS canal2, s.dossier_id, s.commentaire
             FROM suivi_activite s
             JOIN personne p ON p.id = s.personne_id
-            LEFT JOIN statut_contact sc ON sc.id = s.statut_contact_id
+            LEFT JOIN statut_contact sc ON sc.id = p.statut_contact_id
             LEFT JOIN action ap ON ap.id = s.action_public_id
             LEFT JOIN canal c1 ON c1.id = s.canal_id
             LEFT JOIN provenance pr ON pr.id = s.provenance_id
             LEFT JOIN prestation pe ON pe.id = s.prestation_id
-            LEFT JOIN detail_prestation dp ON dp.id = s.detail_prestation_id
             LEFT JOIN action aph ON aph.id = s.action_photographe_id
             LEFT JOIN canal c2 ON c2.id = s.canal2_id
             """
@@ -1255,7 +1485,7 @@ class SuiviRepository:
             date=date.fromisoformat(_ligne["date"]),
             ordre_saisie=_ligne["ordre_saisie"],
             personne=_ligne["personne"],
-            statut_contact=_ligne["statut_contact"],
+            statut_personne=_ligne["statut_personne"],
             action_public=_ligne["action_public"],
             canal=_ligne["canal"],
             provenance=_ligne["provenance"],
@@ -1304,9 +1534,9 @@ class SuiviRepository:
         self._base.connexion.execute(
             """
             UPDATE suivi_activite SET
-                date = ?, personne_id = ?, statut_contact_id = ?,
+                date = ?, personne_id = ?,
                 action_public_id = ?, canal_id = ?, provenance_id = ?,
-                prestation_id = ?, detail_prestation_id = ?,
+                prestation_id = ?,
                 action_photographe_id = ?, canal2_id = ?,
                 dossier_id = ?, commentaire = ?
             WHERE id = ?
@@ -1314,12 +1544,12 @@ class SuiviRepository:
             (
                 _evenement.date.isoformat(),
                 _personne_id,
-                self._id_referentiel("statut_contact", _evenement.statut_contact),
                 self._id_referentiel("action", _evenement.action_public),
                 self._id_referentiel("canal", _evenement.canal),
                 self._id_referentiel("provenance", _evenement.provenance),
-                self._id_referentiel("prestation", _evenement.prestation),
-                self._id_referentiel("detail_prestation", _evenement.detail_prestation),
+                self._id_prestation(
+                    _evenement.prestation, _evenement.detail_prestation
+                ),
                 self._id_referentiel("action", _evenement.action_photographe),
                 self._id_referentiel("canal", _evenement.canal2),
                 _evenement.dossier_id,
@@ -1327,7 +1557,6 @@ class SuiviRepository:
                 _identifiant,
             ),
         )
-        self._maj_passage_client(_personne_id, _evenement)
         # Une modification qui introduit un refus ou une action
         # photographe aboutissante ferme le dossier visé (amendement
         # R1-R7, Paiement ajouté par la demande 89) ; elle ne rouvre pas

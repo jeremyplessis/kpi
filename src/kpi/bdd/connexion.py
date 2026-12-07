@@ -31,13 +31,8 @@ CREATE TABLE IF NOT EXISTS statut_contact (
 
 CREATE TABLE IF NOT EXISTS prestation (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nom TEXT NOT NULL UNIQUE,
-    actif INTEGER NOT NULL DEFAULT 1
-);
-
-CREATE TABLE IF NOT EXISTS detail_prestation (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nom TEXT NOT NULL UNIQUE,
+    nom TEXT NOT NULL,
+    detail TEXT,
     actif INTEGER NOT NULL DEFAULT 1
 );
 
@@ -52,6 +47,7 @@ CREATE TABLE IF NOT EXISTS personne (
     nom TEXT NOT NULL,
     telephone TEXT,
     email TEXT,
+    statut_contact_id INTEGER REFERENCES statut_contact(id),
     date_passage_client TEXT,
     actif INTEGER NOT NULL DEFAULT 1
 );
@@ -77,12 +73,10 @@ CREATE TABLE IF NOT EXISTS suivi_activite (
     date TEXT NOT NULL,
     ordre_saisie INTEGER NOT NULL DEFAULT 0,
     personne_id INTEGER NOT NULL REFERENCES personne(id),
-    statut_contact_id INTEGER REFERENCES statut_contact(id),
     action_public_id INTEGER REFERENCES action(id),
     canal_id INTEGER REFERENCES canal(id),
     provenance_id INTEGER REFERENCES provenance(id),
     prestation_id INTEGER REFERENCES prestation(id),
-    detail_prestation_id INTEGER REFERENCES detail_prestation(id),
     action_photographe_id INTEGER REFERENCES action(id),
     canal2_id INTEGER REFERENCES canal(id),
     dossier_id INTEGER REFERENCES dossier(id),
@@ -90,9 +84,7 @@ CREATE TABLE IF NOT EXISTS suivi_activite (
 );
 CREATE INDEX IF NOT EXISTS idx_suivi_date ON suivi_activite(date);
 CREATE INDEX IF NOT EXISTS idx_suivi_personne ON suivi_activite(personne_id);
-CREATE INDEX IF NOT EXISTS idx_suivi_statut ON suivi_activite(statut_contact_id);
 CREATE INDEX IF NOT EXISTS idx_suivi_prestation ON suivi_activite(prestation_id);
-CREATE INDEX IF NOT EXISTS idx_suivi_detail ON suivi_activite(detail_prestation_id);
 CREATE INDEX IF NOT EXISTS idx_suivi_canal ON suivi_activite(canal_id);
 CREATE INDEX IF NOT EXISTS idx_suivi_canal2 ON suivi_activite(canal2_id);
 CREATE INDEX IF NOT EXISTS idx_suivi_provenance ON suivi_activite(provenance_id);
@@ -211,7 +203,216 @@ class BaseDonnees:
         self._ajouter_colonne_si_absente(
             "dossier", "fermeture_date", "TEXT"
         )
+        # --- 98 : modification des informations d'un dossier ---
+        # Statut stocké sur la personne (le champ quitte les événements).
+        self._ajouter_colonne_si_absente(
+            "personne",
+            "statut_contact_id",
+            "INTEGER REFERENCES statut_contact(id)",
+        )
+        self.connexion.execute(
+            "CREATE INDEX IF NOT EXISTS idx_personne_statut "
+            "ON personne(statut_contact_id)"
+        )
+        # Prestation : entité (nom, détail) puis données migrées.
+        # Les index nouveaux portent sur des colonnes ajoutées ou
+        # reconstruites ici : ils vivent dans la migration, jamais dans
+        # le schéma de création (une base ancienne n'a pas encore les
+        # colonnes quand le schéma s'exécute).
+        self._migrer_prestation_couples()
+        self.connexion.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_prestation_couple "
+            "ON prestation(nom, COALESCE(detail, ''))"
+        )
+        self._migrer_donnees_dossier()
         self.connexion.commit()
+
+    def _migrer_prestation_couples(self) -> None:
+        """Reconstruit la table ``prestation`` en entité (nom, détail).
+
+        L'ancienne table porte une contrainte ``nom UNIQUE`` incompatible
+        avec les couples (nom, détail) : la reconstruction suit la
+        procédure officielle SQLite de changement de schéma (clés
+        étrangères désactivées, transaction, copie à identifiants
+        conservés, renommage), puis l'index unique des couples est créé.
+        Idempotente : une table portant déjà la colonne ``detail`` n'est
+        pas reconstruite (98).
+        """
+        _colonnes = {
+            _ligne["name"]
+            for _ligne in self.connexion.execute(
+                "PRAGMA table_info(prestation)"
+            ).fetchall()
+        }
+        if "detail" in _colonnes:
+            return
+        self.connexion.commit()
+        self.connexion.execute("PRAGMA foreign_keys = OFF")
+        try:
+            self.connexion.execute("BEGIN")
+            self.connexion.execute(
+                "CREATE TABLE prestation_nouvelle ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "nom TEXT NOT NULL, "
+                "detail TEXT, "
+                "actif INTEGER NOT NULL DEFAULT 1)"
+            )
+            self.connexion.execute(
+                "INSERT INTO prestation_nouvelle (id, nom, detail, actif) "
+                "SELECT id, nom, NULL, actif FROM prestation"
+            )
+            self.connexion.execute("DROP TABLE prestation")
+            self.connexion.execute(
+                "ALTER TABLE prestation_nouvelle RENAME TO prestation"
+            )
+            self.connexion.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_prestation_couple "
+                "ON prestation(nom, COALESCE(detail, ''))"
+            )
+            self.connexion.execute("COMMIT")
+        except Exception:
+            self.connexion.execute("ROLLBACK")
+            raise
+        finally:
+            self.connexion.execute("PRAGMA foreign_keys = ON")
+
+    def _migrer_donnees_dossier(self) -> None:
+        """Passe de données idempotente de la demande 98.
+
+        Le statut migre des événements vers la personne (statut du
+        dernier événement porteur, « client » si la date de passage
+        client est renseignée), le détail migre vers l'entité prestation
+        (chaque événement référence le couple nom + détail, chaque
+        dossier reçoit le couple de sa prestation et du dernier détail
+        connu de ses événements), puis les colonnes devenues caduques
+        et le référentiel ``detail_prestation`` sont supprimés.
+
+        Un second démarrage ne modifie rien : la passe ne s'exécute que
+        si les anciennes colonnes existent encore. Un événement portant
+        un détail sans prestation est un cas limite conservé tel quel
+        (un couple exige un nom).
+        """
+        _colonnes = {
+            _ligne["name"]
+            for _ligne in self.connexion.execute(
+                "PRAGMA table_info(suivi_activite)"
+            ).fetchall()
+        }
+        _ancien_statut = "statut_contact_id" in _colonnes
+        _ancien_detail = "detail_prestation_id" in _colonnes
+        if not _ancien_statut and not _ancien_detail:
+            return
+        self.connexion.commit()
+        self.connexion.execute("BEGIN")
+        try:
+            self._migrer_donnees_dossier_corps(
+                _ancien_statut, _ancien_detail
+            )
+            self.connexion.execute("COMMIT")
+        except Exception:
+            self.connexion.execute("ROLLBACK")
+            raise
+
+    def _migrer_donnees_dossier_corps(
+        self, _ancien_statut: bool, _ancien_detail: bool
+    ) -> None:
+        """Corps transactionnel de la passe de données de la demande 98."""
+        # 1. Statut stocké : dernier statut connu, client prioritaire.
+        if _ancien_statut:
+            self.connexion.execute(
+                """
+                UPDATE personne SET statut_contact_id = (
+                    SELECT s.statut_contact_id FROM suivi_activite s
+                    WHERE s.personne_id = personne.id
+                      AND s.statut_contact_id IS NOT NULL
+                    ORDER BY s.date DESC, s.ordre_saisie DESC
+                    LIMIT 1
+                ) WHERE statut_contact_id IS NULL
+                """
+            )
+            self.connexion.execute(
+                """
+                UPDATE personne SET statut_contact_id = (
+                    SELECT id FROM statut_contact WHERE nom = 'client'
+                ) WHERE date_passage_client IS NOT NULL
+                """
+            )
+        # 2. Couples des événements : (prestation, détail) → une ligne.
+        if _ancien_detail:
+            _lignes = self.connexion.execute(
+                """
+                SELECT s.id, pe.nom AS nom, dp.nom AS detail
+                FROM suivi_activite s
+                JOIN prestation pe ON pe.id = s.prestation_id
+                JOIN detail_prestation dp ON dp.id = s.detail_prestation_id
+                """
+            ).fetchall()
+            for _ligne in _lignes:
+                _id_couple = self._id_couple_prestation(
+                    str(_ligne["nom"]), str(_ligne["detail"])
+                )
+                self.connexion.execute(
+                    "UPDATE suivi_activite SET prestation_id = ? "
+                    "WHERE id = ?",
+                    (_id_couple, _ligne["id"]),
+                )
+            # 3. Couples des dossiers : prestation + dernier détail connu.
+            _dossiers = self.connexion.execute(
+                """
+                SELECT d.id, pe.nom AS nom,
+                       (SELECT pe2.detail
+                        FROM suivi_activite s
+                        JOIN prestation pe2 ON pe2.id = s.prestation_id
+                        WHERE s.dossier_id = d.id AND pe2.detail IS NOT NULL
+                        ORDER BY s.date DESC, s.ordre_saisie DESC
+                        LIMIT 1) AS detail
+                FROM dossier d
+                JOIN prestation pe ON pe.id = d.prestation_id
+                """
+            ).fetchall()
+            for _ligne in _dossiers:
+                if _ligne["detail"] is None:
+                    continue
+                _id_couple = self._id_couple_prestation(
+                    str(_ligne["nom"]), str(_ligne["detail"])
+                )
+                self.connexion.execute(
+                    "UPDATE dossier SET prestation_id = ? WHERE id = ?",
+                    (_id_couple, _ligne["id"]),
+                )
+        # 4. Colonnes et référentiel supprimés (index d'abord).
+        self.connexion.execute("DROP INDEX IF EXISTS idx_suivi_statut")
+        self.connexion.execute("DROP INDEX IF EXISTS idx_suivi_detail")
+        if _ancien_statut:
+            self.connexion.execute(
+                "ALTER TABLE suivi_activite DROP COLUMN statut_contact_id"
+            )
+        if _ancien_detail:
+            self.connexion.execute(
+                "ALTER TABLE suivi_activite "
+                "DROP COLUMN detail_prestation_id"
+            )
+        self.connexion.execute("DROP TABLE IF EXISTS detail_prestation")
+
+    def _id_couple_prestation(self, _nom: str, _detail: str) -> int:
+        """Retourne l'identifiant du couple (nom, détail), créé si besoin.
+
+        Résolution propre à la migration : les couples créés ici sont
+        actifs ; le premier enregistreur gagne, les suivants réutilisent
+        la ligne (index unique ``idx_prestation_couple``).
+        """
+        _ligne = self.connexion.execute(
+            "SELECT id FROM prestation "
+            "WHERE nom = ? AND COALESCE(detail, '') = ? AND actif = 1",
+            (_nom, _detail),
+        ).fetchone()
+        if _ligne is not None:
+            return int(_ligne["id"])
+        _curseur = self.connexion.execute(
+            "INSERT INTO prestation (nom, detail) VALUES (?, ?)",
+            (_nom, _detail),
+        )
+        return int(_curseur.lastrowid)
 
     def _ajouter_colonne_si_absente(
         self, _table: str, _colonne: str, _definition: str

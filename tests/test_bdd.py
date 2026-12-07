@@ -46,7 +46,6 @@ class TestBaseDonnees(unittest.TestCase):
             "provenance",
             "statut_contact",
             "prestation",
-            "detail_prestation",
             "action",
             "personne",
             "suivi_activite",
@@ -113,10 +112,11 @@ class TestBaseDonnees(unittest.TestCase):
             self.assertEqual(_lire_ordres(), [1, 2, 3])
 
     def test_index_colonnes_filtre_crees_et_idempotents(self) -> None:
-        """Les 8 index de filtre sur suivi_activite sont présents et idempotents.
+        """Les index de filtre sur suivi_activite sont présents et idempotents.
 
         Valeurs témoins : à l'ouverture d'une base neuve, PRAGMA index_list
-        contient les 8 index ; une réouverture ne change rien.
+        contient les 6 index (98 : plus de statut ni de détail sur les
+        événements) ; une réouverture ne change rien.
         """
         with tempfile.TemporaryDirectory() as _dossier:
             _chemin = Path(_dossier) / "test.sqlite3"
@@ -131,9 +131,7 @@ class TestBaseDonnees(unittest.TestCase):
             finally:
                 _base.fermer()
             _attendus = {
-                "idx_suivi_statut",
                 "idx_suivi_prestation",
-                "idx_suivi_detail",
                 "idx_suivi_canal",
                 "idx_suivi_canal2",
                 "idx_suivi_provenance",
@@ -141,6 +139,8 @@ class TestBaseDonnees(unittest.TestCase):
                 "idx_suivi_action_photo",
             }
             self.assertTrue(_attendus.issubset(_noms))
+            self.assertNotIn("idx_suivi_statut", _noms)
+            self.assertNotIn("idx_suivi_detail", _noms)
             # Réouverture : idempotent, mêmes index.
             _base = BaseDonnees(_chemin)
             try:
@@ -269,7 +269,6 @@ class TestSuiviRepository(unittest.TestCase):
         _evenement = EvenementSuivi(
             date=date(2025, 1, 14),
             personne="Alice Martin",
-            statut_contact="prospect",
             action_public="Demande",
             canal="formulaire de contact",
             prestation="Séances",
@@ -716,62 +715,92 @@ class TestPassageClient(unittest.TestCase):
         assert _personne is not None
         return _personne.date_passage_client
 
-    def test_premier_evenement_client_dated(self) -> None:
-        """Le premier événement « client » date le passage.
+    def test_dossier_abouti_date_le_passage(self) -> None:
+        """Un dossier abouti date le passage client (98).
 
-        Valeurs témoins : événement client le 2026-06-28 → la personne
-        porte date_passage_client = 2026-06-28.
+        Valeurs témoins : Demande le 2026-06-28, Confirmation le
+        2026-06-28 → la personne porte date_passage_client = 2026-06-28
+        et le statut stocké « client ».
         """
         self._suivi.ajouter(
             EvenementSuivi(
                 date=date.fromisoformat("2026-06-28"),
                 personne="Alice Martin",
-                statut_contact="client",
+                action_public="Demande",
             )
         )
-        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-06-28")
-
-    def test_evenement_client_ulterieur_non_écrasé(self) -> None:
-        """Un événement client ultérieur ne change pas la date."""
-        for _jour in ("2026-06-28", "2026-10-27"):
-            self._suivi.ajouter(
-                EvenementSuivi(
-                    date=date.fromisoformat(_jour),
-                    personne="Alice Martin",
-                    statut_contact="client",
-                )
-            )
-        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-06-28")
-
-    def test_personne_jamais_cliente(self) -> None:
-        """Sans événement « client », la date reste NULL."""
+        _dossier_id = self._suivi.lister()[0].dossier_id
         self._suivi.ajouter(
             EvenementSuivi(
                 date=date.fromisoformat("2026-06-28"),
                 personne="Alice Martin",
-                statut_contact="prospect",
+                action_photographe="Confirmation",
+                dossier_id=_dossier_id,
+            )
+        )
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-06-28")
+        self.assertEqual(
+            DossierRepository(self._base).statut_personne(
+                self._personnes.trouver_par_nom("Alice Martin")
+            ),
+            "client",
+        )
+
+    def test_second_dossier_abouti_ne_change_pas_la_date(self) -> None:
+        """Un second passage client ne change pas la première date."""
+        self._personnes.obtenir_ou_creer("Alice Martin")
+        _pid = self._personnes.trouver_par_nom("Alice Martin")
+        self.assertTrue(
+            self._personnes.enregistrer_passage_client(_pid, "2026-06-28")
+        )
+        self.assertFalse(
+            self._personnes.enregistrer_passage_client(_pid, "2026-10-27")
+        )
+        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-06-28")
+
+    def test_personne_jamais_cliente(self) -> None:
+        """Sans dossier abouti, la date reste NULL (98)."""
+        self._suivi.ajouter(
+            EvenementSuivi(
+                date=date.fromisoformat("2026-06-28"),
+                personne="Alice Martin",
             )
         )
         self.assertIsNone(self._lire_date_passage("Alice Martin"))
 
-    def test_mise_a_jour_dated_elle_aussi(self) -> None:
-        """Corriger un événement au statut client date le passage."""
-        _id = self._suivi.ajouter(
-            EvenementSuivi(
-                date=date.fromisoformat("2026-06-28"),
-                personne="Alice Martin",
-                statut_contact="prospect",
-            )
+    def test_statut_client_manuel_date_le_passage(self) -> None:
+        """Poser le statut « client » date le passage du jour (98)."""
+        self._personnes.obtenir_ou_creer("Alice Martin")
+        _pid = self._personnes.trouver_par_nom("Alice Martin")
+        self.assertTrue(self._personnes.definir_statut(_pid, "client"))
+        self.assertEqual(
+            self._lire_date_passage("Alice Martin"),
+            date.today().isoformat(),
         )
-        self._suivi.mettre_a_jour(
-            _id,
-            EvenementSuivi(
-                date=date.fromisoformat("2026-07-01"),
-                personne="Alice Martin",
-                statut_contact="client",
-            ),
+        self.assertEqual(
+            self._personnes.obtenir(_pid).statut, "client"
         )
-        self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-01")
+
+    def test_retrogradation_cliente_refusee(self) -> None:
+        """Une cliente ne peut pas redevenir « prospect » (98)."""
+        self._personnes.obtenir_ou_creer("Alice Martin")
+        _pid = self._personnes.trouver_par_nom("Alice Martin")
+        self._personnes.definir_statut(_pid, "client")
+        self.assertFalse(self._personnes.definir_statut(_pid, "prospect"))
+        self.assertEqual(
+            self._personnes.obtenir(_pid).statut, "client"
+        )
+
+    def test_statut_prospect_pose_puis_efface(self) -> None:
+        """Le statut d'une personne jamais cliente se pose et s'efface."""
+        self._personnes.obtenir_ou_creer("Alice Martin")
+        _pid = self._personnes.trouver_par_nom("Alice Martin")
+        self.assertTrue(self._personnes.definir_statut(_pid, "prospect"))
+        self.assertEqual(
+            self._personnes.obtenir(_pid).statut, "prospect"
+        )
+        self.assertTrue(self._personnes.definir_statut(_pid, None))
+        self.assertIsNone(self._personnes.obtenir(_pid).statut)
 
 
 class TestGoogleAnalyticsRepository(unittest.TestCase):
@@ -956,7 +985,7 @@ class TestFermetureDossiers(unittest.TestCase):
         """La date du dernier événement alimente le groupement (R7)."""
         _id_dossier = self._dossier_unique("Alice Martin", "2026-06-28")
         self._ajouter("Alice Martin", action_public="RDV",
-                     _date="2026-07-10", dossier_id=_id_dossier)
+                      _date="2026-07-10", dossier_id=_id_dossier)
         self.assertEqual(
             self._dossiers.date_dernier_evenement(_id_dossier), "2026-07-10"
         )
@@ -1069,8 +1098,7 @@ class TestCycleVieProspects(unittest.TestCase):
     def _dossier_unique(self, _personne: str,
                         _date: str = "2026-06-28") -> int:
         """Ouvre un dossier par une Demande et retourne son identifiant."""
-        _id = self._ajouter(_personne, action_public="Demande", _date=_date,
-                            statut_contact="prospect")
+        _id = self._ajouter(_personne, action_public="Demande", _date=_date)
         _evenement = self._suivi.obtenir(_id)
         assert _evenement is not None and _evenement.dossier_id is not None
         return _evenement.dossier_id
@@ -1098,7 +1126,7 @@ class TestCycleVieProspects(unittest.TestCase):
         """
         _id_dossier = self._dossier_unique("Alice Martin")
         self._ajouter("Alice Martin", action_photographe="Paiement",
-                      _date="2026-07-05", statut_contact="prospect")
+                      _date="2026-07-05")
         _dossier = self._dossiers.obtenir(_id_dossier)
         assert _dossier is not None
         self.assertEqual(_dossier.fermeture_motif, "Confirmation")
@@ -1113,11 +1141,11 @@ class TestCycleVieProspects(unittest.TestCase):
         """
         _id_dossier = self._dossier_unique("Alice Martin")
         self._ajouter("Alice Martin", action_photographe="Confirmation",
-                      _date="2026-07-05", statut_contact="prospect")
+                      _date="2026-07-05")
         self.assertTrue(self._dossiers.est_abouti(_id_dossier))
         self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-05")
         self.assertEqual(
-            self._dossiers.statut_derive(self._id_personne("Alice Martin")),
+            self._dossiers.statut_personne(self._id_personne("Alice Martin")),
             "client",
         )
 
@@ -1125,27 +1153,29 @@ class TestCycleVieProspects(unittest.TestCase):
         """Un dossier abouti par le seul Paiement suffit au passage client."""
         self._dossier_unique("Alice Martin")
         self._ajouter("Alice Martin", action_photographe="Paiement",
-                      _date="2026-07-05", statut_contact="prospect")
+                      _date="2026-07-05")
         self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-05")
 
     def test_cliente_deja_ne_change_pas(self) -> None:
         """Une cliente antérieure garde sa première date de passage.
 
-        Valeurs témoins : événement client le 2026-06-28, dossier
-        abouti fermé le 2026-07-05 → date conservée 2026-06-28.
+        Valeurs témoins : cliente le 2026-06-28 (passage direct),
+        dossier abouti fermé le 2026-07-05 → date conservée 2026-06-28.
         """
-        self._ajouter("Alice Martin", statut_contact="client",
-                      _date="2026-06-28")
+        self._personnes.obtenir_ou_creer("Alice Martin")
+        self._personnes.enregistrer_passage_client(
+            self._id_personne("Alice Martin"), "2026-06-28"
+        )
         self._dossier_unique("Alice Martin", _date="2026-07-01")
         self._ajouter("Alice Martin", action_photographe="Confirmation",
-                      _date="2026-07-05", statut_contact="prospect")
+                      _date="2026-07-05")
         self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-06-28")
 
     def test_refus_seul_ne_fait_pas_client(self) -> None:
         """Un dossier fermé par Refus sans aboutissement reste prospect."""
         _id_dossier = self._dossier_unique("Alice Martin")
         self._ajouter("Alice Martin", action_public="Refus",
-                      _date="2026-07-05", statut_contact="prospect")
+                      _date="2026-07-05")
         self.assertFalse(self._dossiers.est_abouti(_id_dossier))
         self.assertIsNone(self._lire_date_passage("Alice Martin"))
 
@@ -1153,7 +1183,7 @@ class TestCycleVieProspects(unittest.TestCase):
         """Un dossier ouvert contenant un Paiement n'est pas abouti."""
         _id_dossier = self._dossier_unique("Alice Martin")
         self._ajouter("Alice Martin", action_photographe="Paiement",
-                      _date="2026-07-05", statut_contact="prospect",
+                      _date="2026-07-05",
                       dossier_id=_id_dossier)
         self._dossiers.rouvrir_si_ferme(_id_dossier)
         self.assertFalse(self._dossiers.est_abouti(_id_dossier))
@@ -1167,7 +1197,7 @@ class TestCycleVieProspects(unittest.TestCase):
         _id_dossier = self._dossier_unique("Alice Martin")
         self._dossiers.fermer_ghost(_id_dossier, "2026-07-01")
         self._ajouter("Alice Martin", action_photographe="Paiement",
-                      _date="2026-07-10", statut_contact="prospect",
+                      _date="2026-07-10",
                       dossier_id=_id_dossier)
         self.assertTrue(self._dossiers.est_abouti(_id_dossier))
         self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-01")
@@ -1180,40 +1210,44 @@ class TestCycleVieProspects(unittest.TestCase):
         """
         _id_dossier = self._dossier_unique("Alice Martin")
         self._ajouter("Alice Martin", action_photographe="Confirmation",
-                      _date="2026-07-05", statut_contact="prospect")
+                      _date="2026-07-05")
         self._ajouter("Alice Martin", action_photographe="Relance",
-                      _date="2026-07-20", statut_contact="prospect",
+                      _date="2026-07-20",
                       dossier_id=_id_dossier)
         _dossier = self._dossiers.obtenir(_id_dossier)
         assert _dossier is not None
         self.assertIsNone(_dossier.fermeture_motif)
         self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-07-05")
         self.assertEqual(
-            self._dossiers.statut_derive(self._id_personne("Alice Martin")),
+            self._dossiers.statut_personne(self._id_personne("Alice Martin")),
             "client",
         )
 
-    def test_statut_derive_sticky(self) -> None:
-        """Un événement « prospect » ultérieur ne déclasse pas une cliente.
+    def test_statut_sticky_client(self) -> None:
+        """Des événements ultérieurs ne déclasse pas une cliente (98).
 
-        Valeurs témoins : événement client le 2026-06-28, événement
-        prospect le 2026-10-01 → statut dérivé « client ».
+        Valeurs témoins : cliente le 2026-06-28 (passage direct),
+        événements ultérieurs → statut stocké « client ».
         """
-        self._ajouter("Alice Martin", statut_contact="client",
-                      _date="2026-06-28")
-        self._ajouter("Alice Martin", statut_contact="prospect",
-                      _date="2026-10-01")
+        self._personnes.obtenir_ou_creer("Alice Martin")
+        self._personnes.enregistrer_passage_client(
+            self._id_personne("Alice Martin"), "2026-06-28"
+        )
+        self._ajouter("Alice Martin", _date="2026-10-01")
         self.assertEqual(
-            self._dossiers.statut_derive(self._id_personne("Alice Martin")),
+            self._dossiers.statut_personne(self._id_personne("Alice Martin")),
             "client",
         )
 
-    def test_statut_derive_prospect_sinon(self) -> None:
-        """Sans passage client, le statut reste le dernier événement."""
-        self._ajouter("Alice Martin", statut_contact="prospect",
-                      _date="2026-06-28")
+    def test_statut_stocke_prospect_sinon(self) -> None:
+        """Sans passage client, le statut stocké fait foi (98)."""
+        self._personnes.obtenir_ou_creer("Alice Martin")
+        self._personnes.poser_statut(
+            self._id_personne("Alice Martin"), "prospect"
+        )
+        self._ajouter("Alice Martin", _date="2026-06-28")
         self.assertEqual(
-            self._dossiers.statut_derive(self._id_personne("Alice Martin")),
+            self._dossiers.statut_personne(self._id_personne("Alice Martin")),
             "prospect",
         )
 
@@ -1222,14 +1256,12 @@ class TestCycleVieProspects(unittest.TestCase):
         fait passer la personne en client."""
         _id_dossier = self._dossier_unique("Alice Martin")
         _id = self._ajouter("Alice Martin", _date="2026-07-05",
-                            statut_contact="prospect",
                             dossier_id=_id_dossier)
         self._suivi.mettre_a_jour(
             _id,
             EvenementSuivi(
                 date=date.fromisoformat("2026-07-05"),
                 personne="Alice Martin",
-                statut_contact="prospect",
                 action_photographe="Paiement",
                 dossier_id=_id_dossier,
             ),
@@ -1250,7 +1282,7 @@ class TestCycleVieProspects(unittest.TestCase):
         """
         _id_dossier = self._dossier_unique("Alice Martin", _date="2026-03-01")
         self._ajouter("Alice Martin", action_photographe="Paiement",
-                      _date="2026-03-10", statut_contact="prospect",
+                      _date="2026-03-10",
                       dossier_id=_id_dossier)
         self._dossiers.rouvrir_si_ferme(_id_dossier)
         self._base.connexion.execute(
@@ -1268,7 +1300,7 @@ class TestCycleVieProspects(unittest.TestCase):
         """Une seconde passe ne ferme rien ni ne redouble les clientes."""
         _id_dossier = self._dossier_unique("Alice Martin")
         self._ajouter("Alice Martin", action_photographe="Confirmation",
-                      _date="2026-07-05", statut_contact="prospect")
+                      _date="2026-07-05")
         self._dossiers.rouvrir_si_ferme(_id_dossier)
         self._base.connexion.execute(
             "UPDATE personne SET date_passage_client = NULL WHERE id = ?",
@@ -1286,10 +1318,10 @@ class TestCycleVieProspects(unittest.TestCase):
         """
         self._dossier_unique("Bruno Durand")
         self._ajouter("Bruno Durand", action_public="Refus",
-                      _date="2026-07-05", statut_contact="prospect")
+                      _date="2026-07-05")
         _id_ouvert = self._dossier_unique("Chloé Petit")
         self._ajouter("Chloé Petit", action_photographe="Relance",
-                      _date="2026-07-05", statut_contact="prospect",
+                      _date="2026-07-05",
                       dossier_id=_id_ouvert)
         self.assertEqual(self._dossiers.reprendre_dossiers_aboutis(), (0, 0))
         self.assertIsNone(self._lire_date_passage("Bruno Durand"))
@@ -1298,15 +1330,17 @@ class TestCycleVieProspects(unittest.TestCase):
     def test_reprise_conserve_premiere_date(self) -> None:
         """La reprise ne change pas la date d'une cliente antérieure.
 
-        Valeurs témoins : cliente le 2026-01-15, dossier abouti le
-        2026-03-10 rouvert à la main → reprise (1, 0), date conservée
-        2026-01-15.
+        Valeurs témoins : cliente le 2026-01-15 (passage direct),
+        dossier abouti le 2026-03-10 rouvert à la main → reprise
+        (1, 0), date conservée 2026-01-15.
         """
-        self._ajouter("Alice Martin", statut_contact="client",
-                      _date="2026-01-15")
+        self._personnes.obtenir_ou_creer("Alice Martin")
+        self._personnes.enregistrer_passage_client(
+            self._id_personne("Alice Martin"), "2026-01-15"
+        )
         _id_dossier = self._dossier_unique("Alice Martin", _date="2026-03-01")
         self._ajouter("Alice Martin", action_photographe="Confirmation",
-                      _date="2026-03-10", statut_contact="prospect")
+                      _date="2026-03-10")
         self._dossiers.rouvrir_si_ferme(_id_dossier)
         self.assertEqual(self._dossiers.reprendre_dossiers_aboutis(), (1, 0))
         self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-01-15")
@@ -1583,3 +1617,280 @@ class TestSuppressionDossier(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCouplesPrestation(unittest.TestCase):
+    """Tests de l'entité prestation (nom, détail) — demande 98."""
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire pour chaque test."""
+        self._dossier_tmp = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier_tmp.name) / "test.sqlite3")
+        self._referentiels = ReferentielRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier_tmp.cleanup()
+
+    def test_couple_inconnu_cree_puis_reutilise(self) -> None:
+        """Un couple inconnu est créé, le second appel réutilise la ligne.
+
+        Valeurs témoins : (« Mariage », « Famille ») créée une seule
+        fois ; (« Mariage », None) est une ligne distincte.
+        """
+        _premiere = self._referentiels.obtenir_ou_creer_couple(
+            "Mariage", "Famille"
+        )
+        _seconde = self._referentiels.obtenir_ou_creer_couple(
+            "Mariage", "Famille"
+        )
+        self.assertEqual(_premiere, _seconde)
+        _seul = self._referentiels.obtenir_ou_creer_couple("Mariage", None)
+        self.assertNotEqual(_premiere, _seul)
+        _lignes = self._base.connexion.execute(
+            "SELECT nom, detail FROM prestation"
+        ).fetchall()
+        self.assertEqual(
+            sorted(
+                (_ligne["nom"], _ligne["detail"] or "")
+                for _ligne in _lignes
+            ),
+            [("Mariage", ""), ("Mariage", "Famille")],
+        )
+
+    def test_detail_vide_tolere(self) -> None:
+        """Un détail vide vaut l'absence de détail (COALESCE)."""
+        _avec_vide = self._referentiels.obtenir_ou_creer_couple(
+            "Mariage", ""
+        )
+        _sans = self._referentiels.obtenir_ou_creer_couple("Mariage", None)
+        self.assertEqual(_avec_vide, _sans)
+
+    def test_listes_deroulantes_distinctes(self) -> None:
+        """Les noms et les détails sont listés distincts (formulaires)."""
+        self._referentiels.obtenir_ou_creer_couple("Mariage", "Famille")
+        self._referentiels.obtenir_ou_creer_couple("Mariage", "Château")
+        self._referentiels.obtenir_ou_creer_couple("Séances", None)
+        self.assertEqual(
+            self._referentiels.lister_noms_prestation(),
+            ["Mariage", "Séances"],
+        )
+        self.assertEqual(
+            self._referentiels.lister_details_prestation(),
+            ["Château", "Famille"],
+        )
+        # Page « Listes » : une ligne par couple, libellé lisible.
+        self.assertEqual(
+            self._referentiels.lister("prestation"),
+            ["Mariage — Château", "Mariage — Famille", "Séances"],
+        )
+
+    def test_couple_utilise_par_dossier_seul_non_retirable(self) -> None:
+        """La protection D75 compte les dossiers (98).
+
+        Valeurs témoins : un dossier référence (« Mariage »,
+        « Famille ») sans aucun événement → retrait refusé, compteur 1.
+        """
+        _id = self._referentiels.obtenir_ou_creer_couple(
+            "Mariage", "Famille"
+        )
+        _personnes = PersonneRepository(self._base)
+        _pid = _personnes.obtenir_ou_creer("Alice Martin")
+        DossierRepository(self._base).creer(_pid, "2026-02-01", _id)
+        self._base.valider()
+        self.assertEqual(
+            self._referentiels.compter_utilisation(
+                "prestation", "Mariage — Famille"
+            ),
+            1,
+        )
+        with self.assertRaises(ValeurUtiliseeError):
+            self._referentiels.retirer("prestation", "Mariage — Famille")
+
+    def test_renommage_d_un_couple_ne_touche_pas_les_autres(self) -> None:
+        """Renommer un couple ne touche que sa ligne (98)."""
+        self._referentiels.obtenir_ou_creer_couple("Mariage", "Famille")
+        self._referentiels.obtenir_ou_creer_couple("Mariage", "Château")
+        self.assertTrue(
+            self._referentiels.renommer(
+                "prestation", "Mariage — Famille", "Mariage — Famille B"
+            )
+        )
+        self.assertEqual(
+            self._referentiels.lister("prestation"),
+            ["Mariage — Château", "Mariage — Famille B"],
+        )
+
+
+class TestMigrationDossier98(unittest.TestCase):
+    """Tests de la migration des données existantes (demande 98).
+
+    Une base à l'ancien schéma (statut et détail sur les événements,
+    référentiel detail_prestation, prestation à nom unique) est migrée
+    à l'ouverture : valeurs témoins calculées à la main.
+    """
+
+    ANCIEN_SCHEMA = """
+CREATE TABLE canal (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE provenance (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE statut_contact (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE prestation (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE detail_prestation (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE action (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE personne (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT NOT NULL, telephone TEXT, email TEXT, date_passage_client TEXT, actif INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE dossier (id INTEGER PRIMARY KEY AUTOINCREMENT, personne_id INTEGER NOT NULL REFERENCES personne(id), prestation_id INTEGER REFERENCES prestation(id), date_ouverture TEXT NOT NULL, libelle TEXT, fermeture_motif TEXT, fermeture_date TEXT);
+CREATE TABLE suivi_activite (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, ordre_saisie INTEGER NOT NULL DEFAULT 0, personne_id INTEGER NOT NULL REFERENCES personne(id), statut_contact_id INTEGER REFERENCES statut_contact(id), action_public_id INTEGER REFERENCES action(id), canal_id INTEGER REFERENCES canal(id), provenance_id INTEGER REFERENCES provenance(id), prestation_id INTEGER REFERENCES prestation(id), detail_prestation_id INTEGER REFERENCES detail_prestation(id), action_photographe_id INTEGER REFERENCES action(id), canal2_id INTEGER REFERENCES canal(id), dossier_id INTEGER REFERENCES dossier(id), commentaire TEXT);
+"""
+
+    def setUp(self) -> None:
+        """Crée une base à l'ancien schéma avec des valeurs témoins.
+
+        Témoins : Alice (prospect, dossier « Mariage — Famille »),
+        Claire (cliente malgré un dernier événement prospect), Bob
+        (événement sans prestation ni dossier).
+        """
+        self._dossier_tmp = tempfile.TemporaryDirectory()
+        self._chemin = Path(self._dossier_tmp.name) / "ancienne.sqlite3"
+        import sqlite3
+
+        _connexion = sqlite3.connect(self._chemin)
+        _connexion.executescript(self.ANCIEN_SCHEMA)
+        _connexion.execute(
+            "INSERT INTO statut_contact (id, nom) VALUES (1, 'prospect')"
+        )
+        _connexion.execute(
+            "INSERT INTO statut_contact (id, nom) VALUES (2, 'client')"
+        )
+        _connexion.execute(
+            "INSERT INTO prestation (id, nom) VALUES (1, 'Mariage')"
+        )
+        _connexion.execute(
+            "INSERT INTO detail_prestation (id, nom) VALUES (1, 'Famille')"
+        )
+        _connexion.execute(
+            "INSERT INTO action (id, nom) VALUES (1, 'Demande')"
+        )
+        _connexion.execute(
+            "INSERT INTO personne (id, nom) VALUES (1, 'Alice')"
+        )
+        _connexion.execute(
+            "INSERT INTO personne (id, nom) VALUES (2, 'Bob')"
+        )
+        _connexion.execute(
+            "INSERT INTO personne (id, nom, date_passage_client) "
+            "VALUES (3, 'Claire', '2026-01-10')"
+        )
+        _connexion.execute(
+            "INSERT INTO dossier (id, personne_id, prestation_id, "
+            "date_ouverture) VALUES (10, 1, 1, '2026-02-01')"
+        )
+        _connexion.execute(
+            "INSERT INTO suivi_activite (date, ordre_saisie, personne_id, "
+            "statut_contact_id, action_public_id, prestation_id, "
+            "detail_prestation_id, dossier_id) "
+            "VALUES ('2026-02-01', 1, 1, 1, 1, 1, 1, 10)"
+        )
+        _connexion.execute(
+            "INSERT INTO suivi_activite (date, ordre_saisie, personne_id, "
+            "statut_contact_id, action_public_id) "
+            "VALUES ('2026-03-01', 2, 2, 1, 1)"
+        )
+        _connexion.execute(
+            "INSERT INTO suivi_activite (date, ordre_saisie, personne_id, "
+            "statut_contact_id, action_public_id, prestation_id, "
+            "detail_prestation_id, dossier_id) "
+            "VALUES ('2026-01-05', 3, 3, 1, 1, 1, 1, 10)"
+        )
+        _connexion.commit()
+        _connexion.close()
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire."""
+        self._dossier_tmp.cleanup()
+
+    def _colonnes(self, _base: BaseDonnees, _table: str) -> set[str]:
+        return {
+            _ligne["name"]
+            for _ligne in _base.connexion.execute(
+                f"PRAGMA table_info({_table})"
+            )
+        }
+
+    def test_migration_complete_et_idempotente(self) -> None:
+        """La passe migre statut et couples, supprime l'ancien, une fois.
+
+        Valeurs témoins : Alice « prospect », Claire « client »,
+        couple (« Mariage », « Famille ») créé et référencé par le
+        dossier 10 et l'événement d'Alice ; Bob sans prestation ;
+        second démarrage sans changement.
+        """
+        _base = BaseDonnees(self._chemin)
+        try:
+            # Statut migré vers la personne
+            _personnes = PersonneRepository(_base)
+            self.assertEqual(_personnes.obtenir(1).statut, "prospect")
+            self.assertEqual(_personnes.obtenir(3).statut, "client")
+            # Couple créé et référencé par le dossier et l'événement
+            _lignes = _base.connexion.execute(
+                "SELECT id, nom, detail FROM prestation"
+            ).fetchall()
+            self.assertEqual(
+                sorted((_l["nom"], _l["detail"] or "") for _l in _lignes),
+                [("Mariage", ""), ("Mariage", "Famille")],
+            )
+            _id_couple = next(
+                _l["id"] for _l in _lignes if _l["detail"] == "Famille"
+            )
+            self.assertEqual(
+                _base.connexion.execute(
+                    "SELECT prestation_id FROM dossier WHERE id = 10"
+                ).fetchone()["prestation_id"],
+                _id_couple,
+            )
+            self.assertEqual(
+                _base.connexion.execute(
+                    "SELECT prestation_id FROM suivi_activite WHERE id = 1"
+                ).fetchone()["prestation_id"],
+                _id_couple,
+            )
+            # Anciennes colonnes et référentiel supprimés
+            self.assertNotIn(
+                "statut_contact_id", self._colonnes(_base, "suivi_activite")
+            )
+            self.assertNotIn(
+                "detail_prestation_id", self._colonnes(_base, "suivi_activite")
+            )
+            self.assertIsNone(
+                _base.connexion.execute(
+                    "SELECT name FROM sqlite_master "
+                    "WHERE name = 'detail_prestation'"
+                ).fetchone()
+            )
+            # Intégrité référentielle préservée
+            self.assertEqual(
+                _base.connexion.execute(
+                    "PRAGMA foreign_key_check"
+                ).fetchall(),
+                [],
+            )
+            _prestations = sorted(
+                (_l["nom"], _l["detail"] or "") for _l in _lignes
+            )
+        finally:
+            _base.fermer()
+        # Second démarrage : rien ne change (idempotence).
+        _base2 = BaseDonnees(self._chemin)
+        try:
+            _lignes2 = _base2.connexion.execute(
+                "SELECT nom, detail FROM prestation"
+            ).fetchall()
+            self.assertEqual(
+                sorted((_l["nom"], _l["detail"] or "") for _l in _lignes2),
+                _prestations,
+            )
+            self.assertEqual(
+                PersonneRepository(_base2).obtenir(1).statut, "prospect"
+            )
+        finally:
+            _base2.fermer()

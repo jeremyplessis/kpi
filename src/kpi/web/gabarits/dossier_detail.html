@@ -21,6 +21,10 @@
   <div class="entete-dossier {{ carte | classe_etat_dossier }}">
     <p class="ligne-personne-dossier">
       <strong>{{ personne.nom }}</strong>
+      <a class="modifier-dossier"
+         href="/dossier/{{ dossier.id }}/modifier"
+         aria-label="Modifier les informations du dossier de {{ personne.nom }}"
+         title="Modifier les informations du dossier de {{ personne.nom }}">✏️</a>
       <a class="supprimer-dossier"
          href="/dossier/{{ dossier.id }}/supprimer?retour=dossier"
          aria-label="Supprimer le dossier de {{ personne.nom }}"
@@ -68,7 +72,6 @@
         <tr>
           <th scope="col"><span class="visuellement-cache">Actions</span></th>
           <th scope="col">Date</th>
-          <th scope="col">Statut</th>
           <th scope="col">Action du contact</th>
           <th scope="col">Canal</th>
           <th scope="col">Provenance</th>
@@ -84,7 +87,6 @@
             <a href="/evenements/{{ _evenement.id }}/supprimer">Supprimer</a>
           </td>
           <td>{{ _evenement.date | date_fr }}</td>
-          <td>{{ _evenement.statut_contact or "" }}</td>
           <td>{{ _evenement.action_public or "" }}</td>
           <td>{{ _evenement.canal or "" }}</td>
           <td>{{ _evenement.provenance or "" }}</td>
