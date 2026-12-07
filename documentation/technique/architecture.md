@@ -243,7 +243,7 @@ est porté par la table `dossier` (`personne_id`, `prestation_id` nullable,
 
 ```mermaid
 flowchart TD
-    E["Événement enregistré"] --> D{"dossier précisé<br/>dans le formulaire ?"}
+    E["Événement enregistré"] --> D{"dossier du contexte<br/>(champ caché) ?"}
     D -- oui --> A["rattaché à ce dossier"]
     D -- non --> B{"action ∈ Demande,<br/>Réservation ?"}
     B -- oui --> C["nouveau dossier créé<br/>(date = événement, prestation reprise)"]
@@ -262,8 +262,14 @@ Un dossier est **ouvert** tant qu'aucun de ses événements n'a
   si la personne est nouvelle (jamais écrasés ensuite) ; un téléphone déjà
   porté par une autre personne est refusé (`TelephoneUtiliseeError`, index
   unique partiel `idx_personne_telephone`) ;
-- la liste **Dossier** propose les dossiers de la personne, le dossier ouvert
-  présélectionné ; « — Automatique — » laisse jouer les règles ci-dessus ;
+- la liste déroulante **Dossier** a disparu du formulaire (105) : le
+  rattachement ne se saisit pas. Depuis l'écran d'un dossier
+  (`?dossier=N`), le contexte voyage en champ caché
+  (`<input type="hidden" name="dossier">` dans `saisie.html`) et
+  l'événement rejoint ce dossier, même pour une « Demande » ; sans
+  contexte, les règles ci-dessus s'appliquent. À la modification
+  (`modifier_evenement()`), le `dossier_id` stocké prime sur toute
+  valeur postée : le rattachement d'un événement est immuable ;
 - le premier événement au statut « client » date
   `personne.date_passage_client` (jamais écrasé).
 

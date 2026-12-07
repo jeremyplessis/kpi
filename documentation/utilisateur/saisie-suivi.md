@@ -60,7 +60,8 @@ flowchart TD
 > événement est pré-rempli : action « Demande », canal « instagram », provenance
 > « Instagram ». Créez le dossier : vous arrivez sur son écran, prêt à suivre
 > la demande de bout en bout. Quand elle vous répond, cliquez simplement sur
-> « Ajouter un événement » — Léa et le dossier sont déjà présélectionnés.
+> « Ajouter un événement » — Léa est déjà présélectionnée et l'événement
+> rejoint automatiquement son dossier.
 
 L'écran « **Dossiers** » (le premier onglet de la navigation, anciennement
 « Evénements ») affiche la **liste des dossiers** : c'est votre tableau
@@ -112,7 +113,8 @@ L'écran d'un dossier récapitule tout ce qui concerne la demande :
   (« Modifier ») ou supprimable (« Supprimer », avec écran de confirmation,
   la suppression est définitive) ;
 - le bouton « **Ajouter un événement** » : le formulaire s'ouvre avec la
-  personne et le dossier déjà présélectionnés ;
+  personne déjà présélectionnée ; l'événement rejoint automatiquement
+  ce dossier ;
 - l'icône « **✏️** », à côté de la corbeille 🗑️ à droite du nom :
   corrige les informations du dossier sans toucher aux événements
   (voir ci-dessous) ;
@@ -135,6 +137,14 @@ Le formulaire d'événement ne comporte **pas de champ statut** : le type
 prospect ou client appartient à la personne (il se règle à la création
 du dossier ou par l'icône ✏️ du dossier), pas aux
 événements.
+
+Il ne comporte **pas non plus de champ dossier** : le rattachement d'un
+événement à son dossier ne se choisit pas. Depuis l'écran d'un dossier,
+l'événement rejoint ce dossier automatiquement ; depuis la liste des
+dossiers, une **Demande** ou une **Réservation** ouvre un nouveau dossier
+et les autres actions complètent le dossier en cours de la personne. La
+correction d'un événement ne change jamais son dossier : c'est une
+information figée, déjà portée par l'événement.
 
 Un dossier se ferme de quatre façons : un **Refus** du contact, une
 **Confirmation** ou un **Paiement** de la photographe (toutes trois

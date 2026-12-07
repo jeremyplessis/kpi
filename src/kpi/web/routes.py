@@ -1133,9 +1133,11 @@ class ApplicationWeb:
     def page_saisie(self, _requete: Request):
         """Affiche le formulaire d'ajout d'un événement.
 
-        Depuis l'écran d'un dossier (``?dossier=N``), le dossier et la
-        personne sont présélectionnés ; le rattachement reste
-        modifiable. Sans dossier, le formulaire part vierge.
+        Depuis l'écran d'un dossier (``?dossier=N``), la personne est
+        présélectionnée et l'événement sera rattaché à ce dossier via
+        un champ caché : le rattachement ne se saisit pas (105). Sans
+        dossier, le formulaire part vierge et les règles automatiques
+        d'ouverture s'appliquent.
         """
         _dossier_param = _requete.query_params.get("dossier", "")
         _enregistre = _requete.query_params.get("enregistre", "") == "1"
@@ -1171,9 +1173,6 @@ class ApplicationWeb:
                                 _dernier.detail_prestation or "",
                             "canal2": _dernier.canal2 or "",
                         })
-                _contexte["dossiers"] = DossierRepository(
-                    _base
-                ).lister_par_personne(_dossier.personne_id)
             _contexte["valeurs"] = _valeurs
             _contexte["erreurs"] = {}
             _contexte["message_enregistrement"] = _enregistre
@@ -1340,8 +1339,9 @@ class ApplicationWeb:
                 raise HTTPException(status_code=404, detail="Événement inconnu")
             _contexte = self._contexte_page(_requete)
             _valeurs = self._valeurs_depuis_evenement(_evenement)
-            # Dossiers et coordonnées de la personne (D2) : le dossier de
-            # l'événement est présélectionné et reste modifiable.
+            # Coordonnées de la personne (D2). Le dossier de l'événement
+            # n'apparaît pas dans le formulaire et n'est pas modifiable
+            # (105) : la correction conserve le rattachement stocké.
             _personnes = PersonneRepository(_base)
             _pid = _personnes.trouver_par_nom(_evenement.personne)
             if _pid is not None:
@@ -1349,9 +1349,6 @@ class ApplicationWeb:
                 if _personne is not None:
                     _valeurs["telephone"] = _personne.telephone or ""
                     _valeurs["email"] = _personne.email or ""
-                _contexte["dossiers"] = DossierRepository(
-                    _base
-                ).lister_par_personne(_pid)
             _contexte["valeurs"] = _valeurs
             _contexte["identifiant"] = _identifiant
             # La modification exige toujours le formulaire visible.
@@ -1366,10 +1363,25 @@ class ApplicationWeb:
         """Enregistre la correction d'un événement existant.
 
         L'identifiant ne change pas : la correction ne crée pas de nouvel
-        événement. Un identifiant inconnu est refusé (404).
+        événement. Le rattachement au dossier non plus ne change pas :
+        le `dossier_id` stocké est conservé tel quel (105). Un
+        identifiant inconnu est refusé (404).
         """
         self._verifier_origine(_requete)
         _valeurs = self._lire_formulaire(await _requete.form())
+        # Le rattachement au dossier n'est pas modifiable (105) : le
+        # dossier stocké de l'événement prime sur toute valeur postée,
+        # y compris lors du ré-affichage après erreur.
+        _base = self._ouvrir_base()
+        try:
+            _evenement = SuiviRepository(_base).obtenir(_identifiant)
+            if _evenement is None:
+                raise HTTPException(status_code=404, detail="Événement inconnu")
+            _valeurs["dossier"] = (
+                str(_evenement.dossier_id) if _evenement.dossier_id else ""
+            )
+        finally:
+            _base.fermer()
         _erreurs = self._verifier_saisie(_valeurs)
         _base = self._ouvrir_base()
         try:
