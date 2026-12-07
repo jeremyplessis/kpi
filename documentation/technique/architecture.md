@@ -396,7 +396,7 @@ supplémentaire :
 | 2 | fermé (Confirmation, Refus) | `carte-ferme` | #B4B6B1 / #EAE6DC, texte #757B74 (neutre) |
 | 3 | candidat au ghosting | `carte-candidat-ghost` | #DAB941 / #F1E3A1 (jaune) |
 | 4 | sans mouvement | `carte-sans-mouvement` | #92AFA6 / #E3E8E3 (bleu) |
-| 5 | en cours | `carte-en-cours` | #ABA857 / #E8E6D0 (vert clair) |
+| 5 | en cours | `carte-en-cours` | #ABB59D / #D0D3C5 (vert) |
 
 Le candidat au ghosting et le dossier ghosté partagent la famille jaune
 (le candidat est en route vers le ghosting) ; les badges texte et la
