@@ -549,6 +549,8 @@ restent inchangés.
 - **THEN** le lien « Dossiers » porte la classe `actif` et
   l'attribut `aria-current="page"`, lui seul parmi les onglets
 
+<!-- Requirements (amendement du 7 décembre 2026 : demande 104 — couleur des demandes distincte de l'étiquette client) -->
+
 ### Requirement: Code couleur du statut des dossiers
 
 Chaque carte de dossier de la liste porte une classe CSS de statut,
@@ -568,14 +570,24 @@ ghosté > fermé > candidat au ghosting > sans mouvement > en cours.
   ghosting) : `carte-sans-mouvement`, liseré bleu foncé #92AFA6,
   fond bleu clair #E3E8E3 ;
 - **en cours** (ouvert sans signal) : `carte-en-cours`, liseré vert
-  clair foncé #ABA857, fond vert clair très clair #E8E6D0.
+  foncé #ABB59D, fond vert clair #D0D3C5 (nuances du vert de la
+  charte), distinct des nuances de vert clair portées par l'étiquette
+  « client ».
 
 #### Scenario: Dossier en cours
 
 - **WHEN** la carte d'un dossier ouvert sans signal d'inactivité est
   affichée
 - **THEN** elle porte la classe `carte-en-cours` et ses couleurs
-  proviennent des nuances du vert clair (#ABA857, #E8E6D0)
+  proviennent des nuances du vert (#ABB59D, #D0D3C5)
+
+#### Scenario: Distinction demande / étiquette client
+
+- **WHEN** la carte d'un dossier en cours dont la personne est
+  « client » est affichée
+- **THEN** le fond et le liseré de la carte (#D0D3C5, #ABB59D)
+  diffèrent des couleurs de l'étiquette « client » (#E8E6D0,
+  #ABA857), qui reste en nuances de vert clair
 
 #### Scenario: Dossier fermé
 
@@ -612,7 +624,7 @@ ghosté > fermé > candidat au ghosting > sans mouvement > en cours.
 L'en-tête de l'écran du dossier (`dossier_detail.html`) suit le même
 code couleur que la liste : liseré gauche de 4 px aux couleurs du
 statut (jaune pour un dossier ghosté ou candidat au ghosting, bleu
-pour un dossier sans mouvement, vert clair pour un dossier en cours,
+pour un dossier sans mouvement, vert pour un dossier en cours,
 neutre pour un dossier fermé).
 
 #### Scenario: En-tête d'un dossier signalé
@@ -620,6 +632,13 @@ neutre pour un dossier fermé).
 - **WHEN** l'écran d'un dossier candidat au ghosting est affiché
 - **THEN** son en-tête porte un liseré jaune (#DAB941) et le badge
   « candidat au ghosting » aux couleurs de la palette
+
+#### Scenario: En-tête d'un dossier en cours
+
+- **WHEN** l'écran d'un dossier ouvert sans signal d'inactivité est
+  affiché
+- **THEN** son en-tête porte un liseré vert (#ABB59D), cohérent avec
+  le fond de sa carte dans la liste (#D0D3C5)
 
 <!-- Requirements (amendement du 5 décembre 2026 : demande 93 — suppression d'un dossier depuis la liste) -->
 

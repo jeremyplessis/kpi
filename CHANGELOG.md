@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Couleur des demandes distincte de l'étiquette client** : Les dossiers en cours — les demandes — s'affichent désormais en nuances de vert de la charte graphique, différents de l'étiquette « client » 🎨
+  *Les cartes des demandes de la liste et le liseré de l'en-tête d'un dossier adoptent un fond vert clair et un liseré vert foncé, tandis que l'étiquette « client » conserve ses nuances de vert clair d'origine : elle ressort maintenant d'un coup d'œil sur les demandes, ce qui améliore la lisibilité de l'écran. Les autres statuts (sans mouvement, candidat au ghosting, ghosté, fermé) ne changent pas*
+
 - **Lien vers la documentation utilisateurice dans l'en-tête** : Chaque page de l'application gagne un lien « documentation » à côté du lien « changements », en haut de l'écran 📚
   *Un clic ouvre la table des matières de la documentation utilisateur (guides de saisie du suivi et de consultation des KPI) dans un nouvel onglet, sans quitter l'application. Le lien pointe vers la version publiée en ligne de la documentation, toujours à jour avec le logiciel, et reste discret dans l'en-tête, héritant du style du lien « changements »*
 
@@ -72,7 +75,7 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### 📚 Documentation
 
-- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages, visibilité des filtres avancés) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, paramètres, paginateur de la liste des dossiers) 📖
+- **Guides mis à jour** : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts — demandes en vert, distinctes de l'étiquette « client » —, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages, visibilité des filtres avancés) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, paramètres, paginateur de la liste des dossiers) 📖
 
 - **Versionnement du package** : nouvelle fiche technique « Versionnement du package » expliquant comment la version est dérivée des tags git jusqu'à l'affichage dans l'interface 📖
   *À destination des personnes qui maintiennent l'application : schémas de version, chaîne de résolution et piège du tiret à éviter*
