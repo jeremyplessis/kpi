@@ -289,7 +289,13 @@ jour, et un dossier fermé (Confirmation, Refus ou Ghost) n'alerte plus.
   statut, téléphone, email, prestation, détail, provenance, action, canal,
   photographe, commentaire, état du dossier (essayez « ouvert », « ghost »…).
   La recherche ne tient pas compte de la casse et plusieurs filtres se
-  combinent ; la zone dépliée reste ouverte après « Filtrer » ;
+  combinent ; la zone dépliée **reste visible après « Filtrer »** (et
+  reste repliée si elle l'était), et elle se déplie d'elle-même dès
+  qu'au moins un filtre avancé est actif ;
+- refermer la zone **« Filtres avancés »** l'efface : toutes les
+  valeurs saisies dans les filtres avancés sont retirées (la liste
+  n'est plus filtrée par elles) ; seule la recherche
+  **« Personne… »** est conservée ;
 - les filtres s'appliquent aux **dossiers** : un dossier correspond dès
   qu'un de ses événements (ou un champ de la personne) correspond.
 

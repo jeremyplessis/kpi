@@ -745,6 +745,21 @@ class TestListeDossiers(unittest.TestCase):
         self.assertIn('placeholder="Téléphone…"', _reponse.text)
         self.assertIn('placeholder="État (ouvert, Ghost…)"', _reponse.text)
 
+    def test_filtre_avance_actif_deploie_la_zone(self) -> None:
+        """Un filtre avancé actif déploie la zone, sans paramètre de
+        dépliage : la recherche ne masque pas les filtres (US 102)."""
+        _reponse = self._client.get("/?filtre_statut=client")
+        self.assertNotIn('class="filtres-avances cache"', _reponse.text)
+        # Le filtre actif reste visible, sa valeur conservée.
+        self.assertIn('name="filtre_statut"', _reponse.text)
+        self.assertIn('value="client"', _reponse.text)
+
+    def test_filtre_base_seul_laisse_zone_repliee(self) -> None:
+        """Un filtre de base seul (Personne) laisse la zone repliée
+        après « Filtrer » (US 102)."""
+        _reponse = self._client.get("/?filtre_personne=alice")
+        self.assertIn('class="filtres-avances cache"', _reponse.text)
+
     def test_filtre_avance_statut(self) -> None:
         """Le filtre avancé Statut s'applique aux dossiers."""
         _reponse = self._client.get(

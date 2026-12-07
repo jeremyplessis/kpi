@@ -367,8 +367,15 @@ class ApplicationWeb:
             _cartes = _dossiers.lister_cartes()
             self._marquer_signaux(_cartes, _seuil_alerte, _seuil_ghost)
             _filtres = self._lire_filtres_dossiers(_requete)
+            # Zone dépliée si l'URL le demande ou si un filtre avancé
+            # est actif : l'utilisateurice ne perd jamais de vue les
+            # filtres qui produisent le résultat affiché (US 102).
             _filtres_avances = (
                 _requete.query_params.get("filtres_avances", "") == "1"
+                or any(
+                    _filtres.get(_champ, "")
+                    for _champ, _ in FILTRES_AVANCES
+                )
             )
             _evenements = SuiviRepository(_base).lister()
             _cartes = self._filtrer_cartes(

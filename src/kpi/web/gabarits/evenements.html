@@ -160,12 +160,38 @@
       var deplie = !zone.classList.contains("cache");
       zone.classList.toggle("cache", deplie);
       bouton.setAttribute("aria-expanded", deplie ? "false" : "true");
+      if (deplie) {
+        // Replier masque la zone et efface les filtres avancés
+        // (US 102) : leurs valeurs ne voyagent plus dans l'URL et
+        // ne filtrent plus la liste.
+        Array.prototype.forEach.call(
+          zone.querySelectorAll("input"),
+          function (_champ_avance) { _champ_avance.remove(); });
+      }
       var champ = document.createElement("input");
       champ.type = "hidden";
       champ.name = "filtres_avances";
       champ.value = deplie ? "0" : "1";
       bouton.form.appendChild(champ);
       bouton.form.submit();
+    });
+    // « Filtrer » ne doit pas masquer les filtres avancés dépliés
+    // (US 102) : l'état déplié voyage dans l'URL au moment de la
+    // soumission. Zone repliée : aucun témoin envoyé, elle reste
+    // repliée.
+    bouton.form.addEventListener("submit", function () {
+      var champ = bouton.form.querySelector(
+        'input[name="filtres_avances"]');
+      if (champ) {
+        champ.remove();
+      }
+      if (!zone.classList.contains("cache")) {
+        champ = document.createElement("input");
+        champ.type = "hidden";
+        champ.name = "filtres_avances";
+        champ.value = "1";
+        bouton.form.appendChild(champ);
+      }
     });
   }
 </script>
