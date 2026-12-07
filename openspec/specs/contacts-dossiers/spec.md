@@ -59,8 +59,11 @@ Une table `dossier` regroupe les événements d'une même demande.
   tant qu'aucun de ses événements n'a `action_public = "Refus"` ou
   `action_photographe = "Confirmation"`) ;
 - si aucun dossier ouvert → `dossier_id` reste NULL ;
-- le dossier reste modifiable manuellement dans le formulaire (liste
-  déroulante des dossiers de la personne, dossier ouvert présélectionné).
+- le dossier n'est jamais choisi ni modifié depuis le formulaire
+  d'événement : à l'ajout, l'événement est rattaché au dossier de son
+  contexte d'ouverture (écran d'un dossier), ou aux règles automatiques
+  ci-dessus sans contexte ; à la modification, le `dossier_id` stocké est
+  conservé tel quel.
 
 #### Scenario: Ouverture automatique d'un dossier
 
@@ -89,6 +92,20 @@ Une table `dossier` regroupe les événements d'une même demande.
 - **WHEN** on enregistre un événement sans action de demande pour une
   personne sans dossier ouvert
 - **THEN** `dossier_id` vaut NULL
+
+#### Scenario: Ajout depuis l'écran d'un dossier
+
+- **WHEN** le formulaire « Nouvel événement » est ouvert depuis l'écran
+  d'un dossier et enregistré
+- **THEN** l'événement est rattaché à ce dossier, même si son action est
+  « Demande » ou « Réservation » (aucun nouveau dossier n'est ouvert)
+
+#### Scenario: Modification d'un événement
+
+- **WHEN** un événement existant est modifié
+- **THEN** son `dossier_id` stocké est conservé tel quel : la correction
+  ne peut ni rattacher l'événement à un autre dossier, ni l'en détacher,
+  ni rattacher un événement détaché
 
 #### Scenario: Migration d'une base existante
 
