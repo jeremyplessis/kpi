@@ -731,8 +731,8 @@ Un test web (`tests/test_web.py`, `TestEcranSaisie`) garantit
 l'anti-régression : le rendu ne doit plus contenir les classes
 `disposition` ni `colonne-saisie`.
 
-**Retour contextuel de l'abandon (106)** : « Fermer » (en-tête) et
-« Tout effacer » (actions) partagent la même URL d'abandon, dérivée de
+**Retour contextuel de l'abandon (106)** : « Fermer » (en-tête) suit
+l'URL d'abandon, dérivée de
 la clé de contexte `dossier_actif` posée par les routes — à l'ajout
 depuis `?dossier=N` (95), en modification depuis le `dossier_id` stocké
 de l'événement (chargé par `page_modifier` et conservé par
@@ -741,6 +741,24 @@ de l'événement (chargé par `page_modifier` et conservé par
 événements pour une correction — avec repli sur la liste des dossiers
 quand aucun dossier n'est en contexte ; le gabarit n'a pas eu à
 changer, seule la route alimente la clé.
+
+**Effacement local de « Tout effacer » (107)** : « Tout effacer »
+(actions) n'est plus un abandon mais un bouton
+`type="button"` (`#tout-effacer`) qui, côté client et sans recharger la
+page, vide exactement six champs — `action_public`, `canal`,
+`provenance`, `action_photographe`, `canal2`, `commentaire`. Un
+`type="reset"` ne conviendrait pas : il restaurerait les valeurs au
+chargement (valeurs de l'événement en correction, préremplissages à
+l'ajout) au lieu de les vider. Les champs « Qui et quand » et le champ
+caché `dossier` (105) ne sont pas visés : le script cible les champs
+par `id`, ce qui rend tout nouvel champ oublié visible à la relecture.
+
+```mermaid
+flowchart LR
+    A["clic « Tout effacer »<br/>(#tout-effacer)"] --> B["script inline<br/>saisie.html"]
+    B --> C["six champs vidés<br/>(demande + réponse)"]
+    B --> D["date, personne, téléphone,<br/>email, prestation, dossier<br/>inchangés"]
+```
 
 ### 🔎 Remontée automatique des informations d'une personne connue (94)
 

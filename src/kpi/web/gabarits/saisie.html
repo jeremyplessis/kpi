@@ -126,9 +126,33 @@
       <button type="submit" class="primaire">
         {% if identifiant is defined %}Enregistrer la correction{% else %}Enregistrer l'événement{% endif %}
       </button>
-      <a class="discret" href="{% if dossier_actif is defined and dossier_actif %}/dossier/{{ dossier_actif.id }}{% else %}/{% endif %}">Tout effacer</a>
+      <button type="button" class="discret" id="tout-effacer">Tout effacer</button>
     </div>
   </form>
 </div>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // « Tout effacer » vide les champs de la demande et de la réponse
+  // sans quitter le formulaire ni recharger la page (107). Les champs
+  // « Qui et quand » (date, personne, téléphone, email) et les
+  // références de prestation ne bougent pas, pas plus que le champ
+  // caché « dossier » qui porte le rattachement (105).
+  var toutEffacer = document.getElementById("tout-effacer");
+  if (toutEffacer) {
+    toutEffacer.addEventListener("click", function () {
+      ["action_public", "canal", "provenance",
+       "action_photographe", "canal2", "commentaire"].forEach(
+        function (nom) {
+          var champ = document.getElementById(nom);
+          if (champ) {
+            champ.value = "";
+          }
+        }
+      );
+    });
+  }
+</script>
 {% endblock %}

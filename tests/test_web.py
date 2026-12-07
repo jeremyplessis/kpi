@@ -329,6 +329,8 @@ class TestEcranSaisie(unittest.TestCase):
 
         Le seul point d'entrée de la modification est la liste des
         événements de l'écran d'un dossier : l'abandon doit y revenir.
+        « Tout effacer » n'est plus un abandon : c'est un effacement
+        local (107), couvert par un test dédié.
         """
         _identifiant, _dossier_id = self._evenement_attache()
         _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
@@ -336,11 +338,45 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertEqual(
             self._href_fermer(_reponse), f"/dossier/{_dossier_id}"
         )
-        # « Tout effacer » partage le même retour contextuel.
+
+    def test_tout_effacer_est_un_effacement_local(self) -> None:
+        """« Tout effacer » vide six champs sans navigation (107).
+
+        Valeur témoin : le contrôle est un bouton `type="button"` sans
+        `href`, sur l'ajout (vierge et contextualisé par un dossier)
+        comme sur la modification, et le script cible exactement les
+        six champs de la demande et de la réponse (action_public,
+        canal, provenance, action_photographe, canal2, commentaire).
+        Le champ caché « dossier » reste intact (105).
+        """
+        _marqueur_bouton = (
+            '<button type="button" class="discret" id="tout-effacer">'
+            "Tout effacer</button>"
+        )
+        _cible_script = (
+            '["action_public", "canal", "provenance",'
+            "\n"
+            '       "action_photographe", "canal2", "commentaire"]'
+        )
+        _identifiant, _dossier_id = self._evenement_attache()
+        for _url in (
+            "/evenements/nouveau",
+            f"/evenements/nouveau?dossier={_dossier_id}",
+            f"/evenements/{_identifiant}/modifier",
+        ):
+            _reponse = self._client.get(_url)
+            self.assertEqual(_reponse.status_code, 200)
+            # Un bouton, pas un lien : aucune navigation possible.
+            self.assertIn(_marqueur_bouton, _reponse.text)
+            self.assertNotIn('">Tout effacer</a>', _reponse.text)
+            # Le script cible les six champs, et rien d'autre.
+            self.assertIn(_cible_script, _reponse.text)
+        # Le rattachement au dossier voyage toujours en champ caché.
+        _reponse = self._client.get(
+            f"/evenements/nouveau?dossier={_dossier_id}"
+        )
         self.assertIn(
-            f'<a class="discret" href="/dossier/{_dossier_id}">'
-            "Tout effacer</a>",
-            _reponse.text,
+            f'name="dossier" value="{_dossier_id}"', _reponse.text
         )
 
     def test_fermer_modification_conserve_apres_erreur(self) -> None:

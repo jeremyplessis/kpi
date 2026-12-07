@@ -146,15 +146,22 @@ et les autres actions complètent le dossier en cours de la personne. La
 correction d'un événement ne change jamais son dossier : c'est une
 information figée, déjà portée par l'événement.
 
-Le lien « **Fermer** », en haut à droite du formulaire, et le lien
-« **Tout effacer** », sous le bouton d'enregistrement, vous ramènent
+Le lien « **Fermer** », en haut à droite du formulaire, vous ramène
 d'où vous venez. Pour **corriger un événement** (lien « Modifier » d'une
-ligne), ils ramènent à **l'écran du dossier** et à sa liste
+ligne), il ramène à **l'écran du dossier** et à sa liste
 d'événements, d'où la correction avait été ouverte ; si l'événement
-n'est rattaché à aucun dossier, ils ramènent à la liste des dossiers.
-Pour **ajouter un événement**, ils ramènent à l'écran du dossier quand
+n'est rattaché à aucun dossier, il ramène à la liste des dossiers.
+Pour **ajouter un événement**, il ramène à l'écran du dossier quand
 le formulaire a été ouvert depuis ce dossier, sinon à la liste des
 dossiers.
+
+Le bouton « **Tout effacer** », sous le bouton d'enregistrement, ne
+quitte pas le formulaire : il vide d'un clic les champs de la demande
+et de la réponse — **Action du contact**, **Canal du contact**,
+**Provenance**, **Action de la photographe**, **Canal de réponse** et
+**Commentaire** — sans toucher au reste. La date, la personne, le
+téléphone, l'email, la prestation et le détail restent en place, et
+l'événement continue d'être rattaché à son dossier.
 
 Un dossier se ferme de quatre façons : un **Refus** du contact, une
 **Confirmation** ou un **Paiement** de la photographe (toutes trois
