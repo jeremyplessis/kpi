@@ -252,7 +252,7 @@ graphique) qui dit d'un coup d'œil où en est le dossier :
 
 | Liseré | Statut | Signification |
 |---|---|---|
-| 🟢 vert clair | **en cours** | dossier ouvert, aucune alerte |
+| 🟢 vert | **en cours** | dossier ouvert, aucune alerte |
 | 🔵 bleu | **sans mouvement** | ouvert, sans événement depuis 7 à 30 jours |
 | 🟡 jaune | **candidat au ghosting** | ouvert, sans événement depuis plus de 30 jours |
 | ⚪ gris | **fermé** | clôturé (Confirmation ou Refus), texte atténué |
@@ -262,7 +262,10 @@ Le jaune signale tout ce qui touche au ghosting : un dossier **candidat**
 (jaune vif, encore ouvert) est en route vers le ghosting ; un dossier
 **ghosté** (fond jaune très clair) est définitivement clôturé. Un dossier
 fermé autrement (Confirmation ou Refus) devient discret en gris-beige pour
-laisser la vedette aux dossiers actifs. L'écran d'un dossier reprend le même
+laisser la vedette aux dossiers actifs. Le vert des dossiers en cours se
+distingue du vert clair de l'étiquette « client » : un coup d'œil suffit
+pour repérer les dossiers de demande actifs et les contacts déjà
+cliente·s. L'écran d'un dossier reprend le même
 liseré dans son en-tête.
 
 ### ⏰ Les alertes d'inactivité
