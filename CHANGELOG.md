@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Valeurs obligatoires des listes déroulantes** : Les valeurs indispensables au bon fonctionnement de l'application — « client », « prospect » et les valeurs « non définie » / « non défini » de chaque liste — sont désormais garanties présentes à tout moment 🔒
+  *Elles sont créées automatiquement à l'ouverture de la base (même toute neuve) et réactivées si elles avaient été retirées. Sur la page « Listes », elles portent un badge « obligatoire » et leur bouton « Retirer » est grisé : impossible de les supprimer, même quand aucun événement ne les utilise. Vous pouvez toujours les renommer — les indicateurs, le passage client définitif et les étiquettes colorées des cartes continuent de fonctionner avec le nouveau nom*
+
 - **Documentation et CHANGELOG en HTML local** : Les liens « changements » et « documentation » de l'en-tête ouvrent désormais des pages HTML joliment mises en forme, servies par l'application elle-même — plus besoin de GitHub ni de connexion internet 📄
   *Chaque page reprend la charte graphique (couleurs, motif papier millimétré, polices Fraunces et Red Hat Display embarquées), les schémas des guides se dessinent en vrais diagrammes et la navigation entre documents fonctionne hors ligne, dans un nouvel onglet comme avant. Toute la documentation du projet — README, guides utilisateur et technique, CHANGELOG — est doublée en pages HTML générées automatiquement à chaque évolution du logiciel*
 

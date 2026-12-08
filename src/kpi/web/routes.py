@@ -155,9 +155,12 @@ def formater_mois_02d(_mois: int) -> str:
 def classe_statut(_statut: str | None) -> str:
     """Classe CSS de l'étiquette du type de la personne.
 
-    « client » reçoit les nuances de vert de la charte, « prospect » les
-    nuances de jaune ; tout autre statut (inconnu, vide) reçoit
-    l'étiquette neutre. La comparaison ignore la casse et les espaces.
+    L'entrée est le **rôle canonique** du statut obligatoire (117) :
+    « client » reçoit les nuances de vert de la charte, « prospect »
+    les nuances de jaune ; tout autre rôle (inconnu, vide, statut non
+    obligatoire) reçoit l'étiquette neutre. Le rôle étant résolu par
+    identité en base, un renommage du statut ne change pas le badge.
+    La comparaison ignore la casse et les espaces.
     """
     _normalise = (_statut or "").strip().lower()
     if _normalise == "client":
@@ -1109,10 +1112,18 @@ class ApplicationWeb:
                     f"celui de « {_proprietaire} »."
                 )
         _statut = (_valeurs["statut_contact"] or "").strip().lower()
+        # Le statut obligatoire « client » est reconnu par son nom
+        # actuel (117) : un renommage ne casse pas la règle définitive.
+        _nom_client = (
+            PersonneRepository(_base)
+            .nom_statut_obligatoire("statut_client")
+            .strip()
+            .lower()
+        )
         if (
             _personne is not None
             and _personne.date_passage_client
-            and _statut != "client"
+            and _statut != _nom_client
         ):
             _erreurs["statut_contact"] = (
                 "Cette personne est cliente : le statut « client » "
@@ -1471,7 +1482,10 @@ class ApplicationWeb:
 
         Chaque valeur indique combien d'événements l'utilisent. Une valeur
         utilisée par au moins un événement ne peut pas être retirée
-        (demande D75) : son bouton « Retirer » est désactivé.
+        (demande D75) : son bouton « Retirer » est désactivé. Une valeur
+        obligatoire ne peut jamais être retirée, même non utilisée
+        (117) : son bouton est désactivé et porte la mention
+        « obligatoire ».
         """
         _message = _requete.query_params.get("message", "")
         _message_erreur = _requete.query_params.get("erreur", "")
@@ -1493,6 +1507,9 @@ class ApplicationWeb:
                     {
                         "nom": _valeur,
                         "utilisation": _referentiels.compter_utilisation(
+                            _table, _valeur
+                        ),
+                        "obligatoire": _referentiels.est_obligatoire(
                             _table, _valeur
                         ),
                     }
@@ -1626,7 +1643,8 @@ class ApplicationWeb:
 
         Une valeur utilisée par au moins un événement ne peut pas être
         retirée (demande D75) : la demande est refusée avec un message
-        d'erreur et la base n'est pas modifiée.
+        d'erreur et la base n'est pas modifiée. Une valeur obligatoire ne
+        peut jamais être retirée, même non utilisée (117).
         """
         self._verifier_origine(_requete)
         _formulaire = await _requete.form()
@@ -1642,6 +1660,13 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
+            if _referentiels.est_obligatoire(_table, _valeur.strip()):
+                return self._rediriger_vers_listes(
+                    f"Impossible de retirer « {_valeur.strip()} » : "
+                    "valeur obligatoire pour le fonctionnement "
+                    "de l'application.",
+                    erreur=True,
+                )
             _utilisations = _referentiels.compter_utilisation(
                 _table, _valeur.strip()
             )

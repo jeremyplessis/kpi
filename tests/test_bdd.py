@@ -13,8 +13,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from kpi.bdd import obligatoires  # noqa: E402 - chemin ajusté pour les tests
 from kpi.bdd.connexion import BaseDonnees  # noqa: E402 - chemin ajusté pour les tests
 from kpi.bdd.modeles import (  # noqa: E402 - chemin ajusté pour les tests
+    TABLES_REFERENTIELLES,
     DossierRepository,
     GoogleAnalyticsRepository,
     ParametreRepository,
@@ -22,7 +24,11 @@ from kpi.bdd.modeles import (  # noqa: E402 - chemin ajusté pour les tests
     ReferentielRepository,
     SuiviRepository,
     TelephoneUtiliseError,
+    ValeurObligatoireError,
     ValeurUtiliseeError,
+)
+from kpi.bdd.obligatoires import (  # noqa: E402 - chemin ajusté pour les tests
+    VALEURS_OBLIGATOIRES,
 )
 from kpi.suivi import EvenementSuivi  # noqa: E402 - chemin ajusté pour les tests
 
@@ -69,7 +75,12 @@ class TestBaseDonnees(unittest.TestCase):
             _base = BaseDonnees(_chemin)
             try:
                 _referentiels = ReferentielRepository(_base)
-                self.assertEqual(_referentiels.lister("canal"), ["mail"])
+                # L'amorçage (117) garantit « non défini » à côté de
+                # « mail », sans dupliquer aucune des deux valeurs.
+                self.assertEqual(
+                    _referentiels.lister("canal"),
+                    ["mail", "non défini"],
+                )
             finally:
                 _base.fermer()
 
@@ -155,6 +166,234 @@ class TestBaseDonnees(unittest.TestCase):
             self.assertEqual(_noms, _noms2)
 
 
+class TestCatalogueValeursObligatoires(unittest.TestCase):
+    """Tests du catalogue des valeurs obligatoires (117)."""
+
+    def test_catalogue_couvre_les_cinq_referentiels(self) -> None:
+        """Le catalogue couvre exactement les valeurs attendues (117).
+
+        Valeurs témoins (calculées à la main) : 2 statuts de contact
+        (« client », « prospect »), 1 couple de prestation (« non définie »
+        sans détail), 1 action, 1 canal et 1 provenance — soit 6 valeurs
+        réparties sur les 5 tables de référence.
+        """
+        self.assertEqual(len(VALEURS_OBLIGATOIRES), 6)
+        _par_table: dict[str, list[str]] = {}
+        for _table, _role, _nom, _detail in VALEURS_OBLIGATOIRES:
+            _par_table.setdefault(_table, []).append(_nom)
+        self.assertEqual(
+            sorted(_par_table),
+            sorted(TABLES_REFERENTIELLES),
+        )
+        self.assertEqual(
+            sorted(_par_table["statut_contact"]),
+            ["client", "prospect"],
+        )
+        self.assertEqual(_par_table["prestation"], ["non définie"])
+        self.assertEqual(_par_table["action"], ["non définie"])
+        self.assertEqual(_par_table["canal"], ["non défini"])
+        self.assertEqual(_par_table["provenance"], ["non définie"])
+        # Chaque valeur du catalogue porte un rôle unique : c'est lui qui
+        # identifie la valeur dans la table parametre.
+        _roles = [_role for _, _role, _, _ in VALEURS_OBLIGATOIRES]
+        self.assertEqual(len(_roles), len(set(_roles)))
+
+
+class TestAmorcageValeursObligatoires(unittest.TestCase):
+    """Tests de l'amorçage des valeurs obligatoires (117)."""
+
+    def test_base_vierge_amorcee(self) -> None:
+        """Une base neuve contient toutes les valeurs obligatoires (117).
+
+        Valeurs témoins : les 6 valeurs du catalogue sont actives dès
+        l'ouverture, et chaque identité est suivie dans ``parametre``.
+        """
+        with tempfile.TemporaryDirectory() as _dossier:
+            _base = BaseDonnees(Path(_dossier) / "test.sqlite3")
+            try:
+                _referentiels = ReferentielRepository(_base)
+                self.assertEqual(
+                    sorted(_referentiels.lister("statut_contact")),
+                    ["client", "prospect"],
+                )
+                self.assertEqual(
+                    _referentiels.lister("canal"), ["non défini"]
+                )
+                self.assertEqual(
+                    _referentiels.lister("provenance"), ["non définie"]
+                )
+                self.assertEqual(
+                    _referentiels.lister("action"), ["non définie"]
+                )
+                self.assertIn(
+                    "non définie", _referentiels.lister("prestation")
+                )
+                _curseur = _base.connexion.execute(
+                    "SELECT valeur FROM parametre WHERE nom = ?",
+                    ("obligatoire.statut_contact.statut_client",),
+                )
+                self.assertIsNotNone(_curseur.fetchone())
+            finally:
+                _base.fermer()
+
+    def test_base_existante_incomplete_completee(self) -> None:
+        """Une base où une valeur obligatoire manque est complétée (117).
+
+        Valeur témoin : « non défini » absent du référentiel canal est
+        recréé à la réouverture, l'identité est re-suivie, et la valeur
+        ordinaire « mail » est inchangée.
+        """
+        with tempfile.TemporaryDirectory() as _dossier:
+            _chemin = Path(_dossier) / "test.sqlite3"
+            _base = BaseDonnees(_chemin)
+            try:
+                _referentiels = ReferentielRepository(_base)
+                _referentiels.ajouter("canal", "mail")
+                _base.valider()
+                # Simule une base antérieure à l'amorçage : valeur et
+                # identité suivie supprimées.
+                _base.connexion.execute(
+                    "DELETE FROM canal WHERE nom = 'non défini'"
+                )
+                _base.connexion.execute(
+                    "DELETE FROM parametre "
+                    "WHERE nom = 'obligatoire.canal.canal_non_defini'"
+                )
+                _base.connexion.commit()
+            finally:
+                _base.fermer()
+            _base = BaseDonnees(_chemin)
+            try:
+                _referentiels = ReferentielRepository(_base)
+                self.assertIn(
+                    "non défini", _referentiels.lister("canal")
+                )
+                self.assertIn("mail", _referentiels.lister("canal"))
+                _curseur = _base.connexion.execute(
+                    "SELECT valeur FROM parametre WHERE nom = ?",
+                    ("obligatoire.canal.canal_non_defini",),
+                )
+                self.assertIsNotNone(_curseur.fetchone())
+            finally:
+                _base.fermer()
+
+    def test_valeur_retiree_reeactivee_sans_doublon(self) -> None:
+        """Une valeur obligatoire inactive est réactivée (117).
+
+        Valeur témoin : « non défini » passé à ``actif = 0`` (retrait
+        d'une base antérieure) redevient actif à la réouverture, sans
+        qu'une seconde ligne du même nom soit créée.
+        """
+        with tempfile.TemporaryDirectory() as _dossier:
+            _chemin = Path(_dossier) / "test.sqlite3"
+            _base = BaseDonnees(_chemin)
+            try:
+                _base.connexion.execute(
+                    "UPDATE canal SET actif = 0 WHERE nom = 'non défini'"
+                )
+                _base.connexion.commit()
+            finally:
+                _base.fermer()
+            _base = BaseDonnees(_chemin)
+            try:
+                _referentiels = ReferentielRepository(_base)
+                self.assertIn(
+                    "non défini", _referentiels.lister("canal")
+                )
+                _curseur = _base.connexion.execute(
+                    "SELECT COUNT(*) FROM canal WHERE nom = 'non défini'"
+                )
+                self.assertEqual(int(_curseur.fetchone()[0]), 1)
+            finally:
+                _base.fermer()
+
+    def test_base_conforme_non_reecrite(self) -> None:
+        """Une base déjà conforme n'est pas réécrite à l'ouverture (117).
+
+        Valeur témoin : les identifiants des statuts sont inchangés après
+        réouverture, et un second amorçage ne rapporte aucune écriture.
+        """
+        with tempfile.TemporaryDirectory() as _dossier:
+            _chemin = Path(_dossier) / "test.sqlite3"
+            _base = BaseDonnees(_chemin)
+            try:
+                _curseur = _base.connexion.execute(
+                    "SELECT id, nom FROM statut_contact ORDER BY id"
+                )
+                _avant = [tuple(_ligne) for _ligne in _curseur.fetchall()]
+            finally:
+                _base.fermer()
+            _base = BaseDonnees(_chemin)
+            try:
+                self.assertFalse(obligatoires.amorcer(_base.connexion))
+                _curseur = _base.connexion.execute(
+                    "SELECT id, nom FROM statut_contact ORDER BY id"
+                )
+                _apres = [tuple(_ligne) for _ligne in _curseur.fetchall()]
+            finally:
+                _base.fermer()
+            self.assertEqual(_avant, _apres)
+
+
+class TestRetraitValeurObligatoire(unittest.TestCase):
+    """Tests du garde-fou de retrait des valeurs obligatoires (117)."""
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire amorcée pour chaque test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier.name) / "test.sqlite3")
+        self._referentiels = ReferentielRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier.cleanup()
+
+    def test_retrait_obligatoire_refuse_meme_non_utilisee(self) -> None:
+        """Une valeur obligatoire non utilisée ne peut pas être retirée.
+
+        Valeur témoin : « non défini » n'est utilisé par aucun événement ;
+        le retrait lève néanmoins ValeurObligatoireError et la valeur
+        reste active.
+        """
+        with self.assertRaises(ValeurObligatoireError):
+            self._referentiels.retirer("canal", "non défini")
+        self.assertIn("non défini", self._referentiels.lister("canal"))
+
+    def test_retrait_valeur_ordinaire_autorise(self) -> None:
+        """Une valeur ordinaire non utilisée reste retirable (117, D75)."""
+        self._referentiels.ajouter("canal", "mail")
+        self.assertTrue(self._referentiels.retirer("canal", "mail"))
+        self.assertNotIn("mail", self._referentiels.lister("canal"))
+
+    def test_retrait_refuse_apres_renommage(self) -> None:
+        """Une valeur obligatoire renommée reste protégée (117).
+
+        Valeur témoin : « non défini » renommé « N/D » reste impossible à
+        retirer sous son nouveau nom — l'identité suivie ne change pas
+        avec le nom.
+        """
+        self.assertTrue(
+            self._referentiels.renommer("canal", "non défini", "N/D")
+        )
+        self.assertTrue(self._referentiels.est_obligatoire("canal", "N/D"))
+        with self.assertRaises(ValeurObligatoireError):
+            self._referentiels.retirer("canal", "N/D")
+        self.assertIn("N/D", self._referentiels.lister("canal"))
+
+    def test_est_obligatoire_valeur_inconnue(self) -> None:
+        """Une valeur introuvable n'est pas déclarée obligatoire (117)."""
+        self.assertFalse(
+            self._referentiels.est_obligatoire("canal", "inexistant")
+        )
+
+    def test_statuts_obligatoires_proteges(self) -> None:
+        """« client » et « prospect » ne peuvent pas être retirés (117)."""
+        for _statut in ("client", "prospect"):
+            with self.assertRaises(ValeurObligatoireError):
+                self._referentiels.retirer("statut_contact", _statut)
+
+
 class TestReferentiels(unittest.TestCase):
     """Tests du dépôt des tables de référence."""
 
@@ -181,7 +420,10 @@ class TestReferentiels(unittest.TestCase):
         _id1 = self._referentiels.obtenir_ou_creer("canal", "mail")
         _id2 = self._referentiels.obtenir_ou_creer("canal", "mail")
         self.assertEqual(_id1, _id2)
-        self.assertEqual(self._referentiels.lister("canal"), ["mail"])
+        # « non défini » est la valeur obligatoire amorcée (117).
+        self.assertEqual(
+            self._referentiels.lister("canal"), ["mail", "non défini"]
+        )
 
     def test_ajouter_existant_retourne_faux(self) -> None:
         """Ajouter une valeur déjà présente ne fait rien."""
@@ -283,6 +525,46 @@ class TestSuiviRepository(unittest.TestCase):
         self.assertEqual(_lus[0].commentaire, "Premier contact")
         self.assertEqual(_lus[0].annee, 2025)
         self.assertEqual(_lus[0].mois, 1)
+
+    def test_statut_obligatoire_survit_au_renommage(self) -> None:
+        """Le rôle canonique suit l'identité du statut, pas son nom (117).
+
+        Valeurs témoins : Alice porte le statut obligatoire
+        « prospect » ; après renommage du statut en « lead », l'événement
+        affiche le nom réel « lead » mais porte toujours le rôle
+        canonique « prospect ».
+        """
+        _evenement = EvenementSuivi(
+            date=date(2025, 1, 14), personne="Alice Martin"
+        )
+        self._suivi.ajouter(_evenement)
+        _personnes = PersonneRepository(self._base)
+        _personnes.poser_statut(
+            _personnes.obtenir_ou_creer("Alice Martin"), "prospect"
+        )
+        _lus = self._suivi.lister()
+        self.assertEqual(_lus[0].statut_personne, "prospect")
+        self.assertEqual(_lus[0].statut_obligatoire, "prospect")
+        ReferentielRepository(self._base).renommer(
+            "statut_contact", "prospect", "lead"
+        )
+        _lus = self._suivi.lister()
+        self.assertEqual(_lus[0].statut_personne, "lead")
+        self.assertEqual(_lus[0].statut_obligatoire, "prospect")
+
+    def test_statut_obligatoire_vide_hors_statuts_suivis(self) -> None:
+        """Un statut non obligatoire ne porte aucun rôle canonique (117)."""
+        _evenement = EvenementSuivi(
+            date=date(2025, 1, 14), personne="Alice Martin"
+        )
+        self._suivi.ajouter(_evenement)
+        _personnes = PersonneRepository(self._base)
+        _personnes.poser_statut(
+            _personnes.obtenir_ou_creer("Alice Martin"), "vip"
+        )
+        _lus = self._suivi.lister()
+        self.assertEqual(_lus[0].statut_personne, "vip")
+        self.assertIsNone(_lus[0].statut_obligatoire)
 
     def test_valeur_inconnue_creee_automatiquement(self) -> None:
         """Une valeur absente des listes est créée, jamais rejetée."""
@@ -757,6 +1039,33 @@ class TestPassageClient(unittest.TestCase):
             self._personnes.enregistrer_passage_client(_pid, "2026-10-27")
         )
         self.assertEqual(self._lire_date_passage("Alice Martin"), "2026-06-28")
+
+    def test_passage_client_apres_renommage_du_statut(self) -> None:
+        """Le passage client suit l'identité du statut, pas son nom (117).
+
+        Valeurs témoins : statut « client » renommé « cliente » ; le
+        passage client pose bien le statut renommé, sans créer de
+        nouvelle ligne « client », et « cliente » reste définitif.
+        """
+        ReferentielRepository(self._base).renommer(
+            "statut_contact", "client", "cliente"
+        )
+        self._personnes.obtenir_ou_creer("Alice Martin")
+        _pid = self._personnes.trouver_par_nom("Alice Martin")
+        self.assertTrue(
+            self._personnes.enregistrer_passage_client(_pid, "2026-06-28")
+        )
+        self.assertEqual(
+            DossierRepository(self._base).statut_personne(_pid),
+            "cliente",
+        )
+        _curseur = self._base.connexion.execute(
+            "SELECT COUNT(*) FROM statut_contact WHERE nom = 'client'"
+        )
+        self.assertEqual(int(_curseur.fetchone()[0]), 0)
+        # Le statut renommé reste définitif (cycle de vie inchangé).
+        self.assertFalse(self._personnes.definir_statut(_pid, "prospect"))
+        self.assertTrue(self._personnes.definir_statut(_pid, "cliente"))
 
     def test_personne_jamais_cliente(self) -> None:
         """Sans dossier abouti, la date reste NULL (98)."""
@@ -1656,7 +1965,13 @@ class TestCouplesPrestation(unittest.TestCase):
                 (_ligne["nom"], _ligne["detail"] or "")
                 for _ligne in _lignes
             ),
-            [("Mariage", ""), ("Mariage", "Famille")],
+            # (« non définie », None) est la valeur obligatoire
+            # amorcée (117).
+            [
+                ("Mariage", ""),
+                ("Mariage", "Famille"),
+                ("non définie", ""),
+            ],
         )
 
     def test_detail_vide_tolere(self) -> None:
@@ -1674,7 +1989,7 @@ class TestCouplesPrestation(unittest.TestCase):
         self._referentiels.obtenir_ou_creer_couple("Séances", None)
         self.assertEqual(
             self._referentiels.lister_noms_prestation(),
-            ["Mariage", "Séances"],
+            ["Mariage", "Séances", "non définie"],
         )
         self.assertEqual(
             self._referentiels.lister_details_prestation(),
@@ -1683,7 +1998,12 @@ class TestCouplesPrestation(unittest.TestCase):
         # Page « Listes » : une ligne par couple, libellé lisible.
         self.assertEqual(
             self._referentiels.lister("prestation"),
-            ["Mariage — Château", "Mariage — Famille", "Séances"],
+            [
+                "Mariage — Château",
+                "Mariage — Famille",
+                "Séances",
+                "non définie",
+            ],
         )
 
     def test_couple_utilise_par_dossier_seul_non_retirable(self) -> None:
@@ -1719,7 +2039,7 @@ class TestCouplesPrestation(unittest.TestCase):
         )
         self.assertEqual(
             self._referentiels.lister("prestation"),
-            ["Mariage — Château", "Mariage — Famille B"],
+            ["Mariage — Château", "Mariage — Famille B", "non définie"],
         )
 
 
@@ -1837,7 +2157,13 @@ CREATE TABLE suivi_activite (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT
             ).fetchall()
             self.assertEqual(
                 sorted((_l["nom"], _l["detail"] or "") for _l in _lignes),
-                [("Mariage", ""), ("Mariage", "Famille")],
+                # (« non définie », None) est la valeur obligatoire
+                # amorcée (117).
+                [
+                    ("Mariage", ""),
+                    ("Mariage", "Famille"),
+                    ("non définie", ""),
+                ],
             )
             _id_couple = next(
                 _l["id"] for _l in _lignes if _l["detail"] == "Famille"

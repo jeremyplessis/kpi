@@ -117,7 +117,7 @@
       <a class="carte-dossier {{ _carte | classe_etat_dossier }}"
          href="/dossier/{{ _carte.id }}">
         <span class="carte-personne">{{ _carte.personne }}</span>
-        <span class="carte-statut"><span class="{{ _carte.statut | classe_statut }}">{{ _carte.statut or "statut inconnu" }}</span></span>
+        <span class="carte-statut"><span class="{{ _carte.statut_role | classe_statut }}">{{ _carte.statut or "statut inconnu" }}</span></span>
         <span class="carte-prestation">
           {{ _carte.prestation or "prestation inconnue" }}{% if _carte.detail %} — {{ _carte.detail }}{% endif %}
         </span>

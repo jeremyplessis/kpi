@@ -14,6 +14,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from kpi.bdd import obligatoires
+
 #: Schéma de la base : tables de référence, table principale et relevés GA.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS canal (
@@ -208,6 +210,10 @@ class BaseDonnees:
             self.sauvegarder_une_fois()
         self._creer_schema()
         self._migrer_schema()
+        # Amorçage des valeurs obligatoires (117) : création, réactivation
+        # et suivi d'identité ; n'écrit rien sur une base déjà conforme.
+        # Aucune modification de schéma : pas de sauvegarde déclenchée.
+        obligatoires.amorcer(self.connexion)
 
     def sauvegarder_une_fois(self) -> bool:
         """Sauvegarde la base une fois par lancement, pas deux.

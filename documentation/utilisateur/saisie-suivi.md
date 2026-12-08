@@ -430,6 +430,37 @@ prestation, il n'y a plus de liste « Détails » séparée.
 Chaque valeur affiche son nombre d'utilisations (événements et dossiers),
 pour décider en connaissance de cause.
 
+### 🔒 Les valeurs obligatoires
+
+Certaines valeurs portent l'étiquette **« obligatoire »** et leur bouton
+« Retirer » est grisé :
+
+| Liste | Valeurs obligatoires |
+|---|---|
+| Statuts | client, prospect |
+| Prestations | non définie |
+| Actions | non définie |
+| Canaux | non défini |
+| Provenances | non définie |
+
+Ces valeurs sont indispensables au bon fonctionnement de l'application
+(suivi des prospects, calcul des indicateurs, choix « sans renseignement »
+des formulaires) :
+
+- elles sont **toujours présentes** dans leurs listes, même sur une base
+  toute neuve, et ne peuvent pas être retirées — même si aucun événement
+  ne les utilise ;
+- vous pouvez **les renommer** librement : les indicateurs, le passage
+  client et les étiquettes colorées continuent de fonctionner avec le
+  nouveau nom.
+
+```mermaid
+flowchart LR
+    A["🔐 Valeur obligatoire<br/>ex. « client »"] -- "Renommer" --> B["✏️ « cliente »"]
+    B --> C["📊 Indicateurs inchangés<br/>étiquette verte conservée"]
+    A --> D["🚫 Bouton « Retirer »<br/>désactivé"]
+```
+
 ## 🔒 Garanties et sécurité
 
 - les données sont enregistrées dans le fichier `kpi.sqlite3` au moment même de

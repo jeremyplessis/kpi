@@ -9,6 +9,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import date
 
+from kpi.bdd import obligatoires
 from kpi.bdd.connexion import BaseDonnees
 from kpi.suivi import EvenementSuivi
 
@@ -84,6 +85,25 @@ class ValeurUtiliseeError(Exception):
         super().__init__(
             f"« {_valeur} » ({_table}) est utilisée par "
             f"{_utilisations} événement(s) ou dossier(s)."
+        )
+
+
+class ValeurObligatoireError(Exception):
+    """Levée quand on tente de retirer une valeur obligatoire (117).
+
+    Les valeurs obligatoires garantissent le fonctionnement de
+    l'application (statuts « client » et « prospect », valeurs
+    « non définie » / « non défini ») : elles ne peuvent pas être
+    retirées, même non utilisées.
+    """
+
+    def __init__(self, _table: str, _valeur: str) -> None:
+        """Mémorise la valeur obligatoire concernée."""
+        self.table = _table
+        self.valeur = _valeur
+        super().__init__(
+            f"« {_valeur} » ({_table}) est une valeur obligatoire : "
+            "elle ne peut pas être retirée."
         )
 
 
@@ -345,18 +365,41 @@ class ReferentielRepository:
         )
         return bool(_curseur.rowcount)
 
+    def est_obligatoire(self, _table: str, _valeur: str) -> bool:
+        """Retourne True si la valeur est une valeur obligatoire (117).
+
+        La résolution passe par l'identifiant de la ligne (identité
+        suivie dans ``parametre``) : après un renommage, la valeur reste
+        obligatoire. Pour ``prestation``, la valeur est le libellé du
+        couple « Nom — Détail ».
+        """
+        if _table not in TABLES_REFERENTIELLES:
+            raise ValueError(f"Table de référence inconnue : {_table}")
+        _identifiant = self.identifier(_table, _valeur)
+        if _identifiant is None:
+            return False
+        _suivis = obligatoires.roles_obligatoires(
+            self._base.connexion, _table
+        )
+        return _identifiant in frozenset(_suivis.values())
+
     def retirer(self, _table: str, _valeur: str) -> bool:
         """Retire une valeur des listes (sans toucher aux événements).
 
         La valeur est désactivée plutôt que détruite, et le ré-ajout du
         même nom la réactive. Une valeur encore utilisée par au moins un
-        événement ou un dossier ne peut pas être retirée (D75, 98).
+        événement ou un dossier ne peut pas être retirée (D75, 98). Une
+        valeur obligatoire ne peut jamais être retirée, même non
+        utilisée (117).
 
         :returns: True si la valeur a été retirée, False si introuvable.
+        :raises ValeurObligatoireError: si la valeur est obligatoire.
         :raises ValeurUtiliseeError: si la valeur est utilisée.
         """
         if _table not in TABLES_REFERENTIELLES:
             raise ValueError(f"Table de référence inconnue : {_table}")
+        if self.est_obligatoire(_table, _valeur):
+            raise ValeurObligatoireError(_table, _valeur)
         _utilisations = self.compter_utilisation(_table, _valeur)
         if _utilisations:
             raise ValeurUtiliseeError(_table, _valeur, _utilisations)
@@ -518,6 +561,35 @@ class PersonneRepository:
         ).fetchone()
         return str(_ligne["nom"]) if _ligne else None
 
+    def _id_statut_client(self) -> int:
+        """Identité suivie du statut obligatoire « client » (117).
+
+        La résolution passe par ``parametre`` : le statut peut avoir été
+        renommé, l'identité ne change pas.
+
+        :raises RoleObligatoireManquantError: si l'identité n'est pas
+            suivie (base non amorcée).
+        """
+        return obligatoires.identifiant_role(
+            self._base.connexion, "statut_contact", "statut_client"
+        )
+
+    def nom_statut_obligatoire(self, _role: str) -> str:
+        """Nom actuel du statut obligatoire suivi (117).
+
+        Après un renommage, c'est le nouveau nom qui est retourné : les
+        comparaisons de la logique de cycle de vie s'appuient sur lui,
+        jamais sur un nom codé en dur.
+        """
+        _identifiant = obligatoires.identifiant_role(
+            self._base.connexion, "statut_contact", _role
+        )
+        _ligne = self._base.connexion.execute(
+            "SELECT nom FROM statut_contact WHERE id = ?",
+            (_identifiant,),
+        ).fetchone()
+        return str(_ligne["nom"])
+
     def enregistrer_passage_client(
         self, _identifiant: int, _date: str
     ) -> bool:
@@ -526,7 +598,7 @@ class PersonneRepository:
         La première date l'emporte : un appel ultérieur ne modifie rien
         (demande D2, la personne ne devient cliente qu'une fois). Le
         statut stocké suit : il devient « client » en même temps que la
-        première date (98).
+        première date (98), résolu par identité (117).
 
         :returns: True si la date a été inscrite, False si elle l'était
             déjà.
@@ -537,7 +609,7 @@ class PersonneRepository:
             "WHERE id = ? AND date_passage_client IS NULL",
             (
                 _date,
-                self._id_statut("client"),
+                self._id_statut_client(),
                 _identifiant,
             ),
         )
@@ -585,7 +657,9 @@ class PersonneRepository:
         personne déjà cliente est refusé sans écriture.
 
         :param _statut: « prospect », « client », ou None/vidé pour
-            effacer le statut d'une personne jamais cliente.
+            effacer le statut d'une personne jamais cliente. Le statut
+            obligatoire « client » est reconnu par son nom actuel (117) :
+            un renommage ne casse pas la règle.
         :returns: True si le statut a été posé, False si refusé
             (personne déjà cliente).
         :raises ValueError: si la personne est inconnue.
@@ -597,12 +671,15 @@ class PersonneRepository:
         if _ligne is None:
             raise ValueError(f"Personne inconnue : {_identifiant}")
         _normalise = (_statut or "").strip().lower()
-        if _ligne["date_passage_client"] and _normalise != "client":
+        _nom_client = self.nom_statut_obligatoire(
+            "statut_client"
+        ).strip().lower()
+        if _ligne["date_passage_client"] and _normalise != _nom_client:
             return False
-        if _normalise == "client":
+        if _normalise == _nom_client:
             self._base.connexion.execute(
                 "UPDATE personne SET statut_contact_id = ? WHERE id = ?",
-                (self._id_statut("client"), _identifiant),
+                (self._id_statut_client(), _identifiant),
             )
             self.enregistrer_passage_client(
                 _identifiant, date.today().isoformat()
@@ -819,6 +896,9 @@ class DossierRepository:
                     _personne["telephone"] if _personne else None,
                 "email": _personne["email"] if _personne else None,
                 "statut": self.statut_personne(_dossier.personne_id),
+                "statut_role": self.statut_obligatoire_personne(
+                    _dossier.personne_id
+                ),
                 "prestation": _dossier.prestation,
                 "detail": _dossier.prestation_detail,
                 "etat": self.etat_affichage(_dossier.id),
@@ -978,6 +1058,21 @@ class DossierRepository:
             (_personne_id,),
         ).fetchone()
         return str(_ligne["statut"]) if _ligne and _ligne["statut"] else ""
+
+    def statut_obligatoire_personne(self, _personne_id: int) -> str | None:
+        """Rôle canonique du statut obligatoire de la personne (117).
+
+        « client » ou « prospect » résolu par l'identité suivie (pas par
+        le nom) : le badge de la carte reste correct après un renommage
+        du statut. ``None`` si le statut n'est pas un statut
+        obligatoire.
+        """
+        _ligne = self._base.connexion.execute(
+            f"SELECT {_colonne_statut_obligatoire()} AS role "  # noqa: S608 - expression du catalogue obligatoire
+            "FROM personne p WHERE p.id = ?",
+            (_personne_id,),
+        ).fetchone()
+        return _ligne["role"] if _ligne and _ligne["role"] else None
 
     @staticmethod
     def _jours_sans_mouvement(_date_derniere: str | None) -> int | None:
@@ -1357,6 +1452,23 @@ class ParametreRepository:
         )
 
 
+def _colonne_statut_obligatoire() -> str:
+    """Expression SQL du rôle canonique du statut de la personne (117).
+
+    Le rôle (« client » ou « prospect ») est résolu par l'identité
+    suivie dans ``parametre``, pas par le nom : un renommage du statut
+    ne change pas le rôle porté par les événements.
+    """
+    _cas = " ".join(
+        f"WHEN (SELECT CAST(valeur AS INTEGER) FROM parametre "
+        f"WHERE nom = '{obligatoires.cle_parametre(_table, _role)}') "
+        f"THEN '{_role.removeprefix('statut_')}'"
+        for _table, _role, _nom, _detail in obligatoires.VALEURS_OBLIGATOIRES
+        if _table == "statut_contact"
+    )
+    return f"CASE p.statut_contact_id {_cas} END"
+
+
 class SuiviRepository:
     """Accès à la table principale ``suivi_activite``."""
 
@@ -1512,9 +1624,10 @@ class SuiviRepository:
         return self._referentiels.obtenir_ou_creer(_table, str(_valeur).strip())
 
     #: Requête de lecture commune (création, liste, modification, suppression).
-    REQUETE_LECTURE = """
+    REQUETE_LECTURE = f"""
             SELECT s.id, s.date, s.ordre_saisie, p.nom AS personne,
                    sc.nom AS statut_personne,
+                   {_colonne_statut_obligatoire()} AS statut_obligatoire,
                    ap.nom AS action_public, c1.nom AS canal,
                    pr.nom AS provenance, pe.nom AS prestation,
                    pe.detail AS detail_prestation, aph.nom AS action_photographe,
@@ -1552,6 +1665,7 @@ class SuiviRepository:
             ordre_saisie=_ligne["ordre_saisie"],
             personne=_ligne["personne"],
             statut_personne=_ligne["statut_personne"],
+            statut_obligatoire=_ligne["statut_obligatoire"],
             action_public=_ligne["action_public"],
             canal=_ligne["canal"],
             provenance=_ligne["provenance"],

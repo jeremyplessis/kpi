@@ -595,6 +595,55 @@ prestation, il n'y a plus de liste « Détails » séparée.</p>
 </ul>
 <p>Chaque valeur affiche son nombre d'utilisations (événements et dossiers),
 pour décider en connaissance de cause.</p>
+<h3>🔒 Les valeurs obligatoires</h3>
+<p>Certaines valeurs portent l'étiquette <strong>« obligatoire »</strong> et leur bouton
+« Retirer » est grisé :</p>
+<table>
+<thead>
+<tr>
+<th>Liste</th>
+<th>Valeurs obligatoires</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Statuts</td>
+<td>client, prospect</td>
+</tr>
+<tr>
+<td>Prestations</td>
+<td>non définie</td>
+</tr>
+<tr>
+<td>Actions</td>
+<td>non définie</td>
+</tr>
+<tr>
+<td>Canaux</td>
+<td>non défini</td>
+</tr>
+<tr>
+<td>Provenances</td>
+<td>non définie</td>
+</tr>
+</tbody>
+</table>
+<p>Ces valeurs sont indispensables au bon fonctionnement de l'application
+(suivi des prospects, calcul des indicateurs, choix « sans renseignement »
+des formulaires) :</p>
+<ul>
+<li>elles sont <strong>toujours présentes</strong> dans leurs listes, même sur une base
+  toute neuve, et ne peuvent pas être retirées — même si aucun événement
+  ne les utilise ;</li>
+<li>vous pouvez <strong>les renommer</strong> librement : les indicateurs, le passage
+  client et les étiquettes colorées continuent de fonctionner avec le
+  nouveau nom.</li>
+</ul>
+<pre class="mermaid">flowchart LR
+    A[&quot;🔐 Valeur obligatoire&lt;br/&gt;ex. « client »&quot;] -- &quot;Renommer&quot; --&gt; B[&quot;✏️ « cliente »&quot;]
+    B --&gt; C[&quot;📊 Indicateurs inchangés&lt;br/&gt;étiquette verte conservée&quot;]
+    A --&gt; D[&quot;🚫 Bouton « Retirer »&lt;br/&gt;désactivé&quot;]
+</pre>
 <h2>🔒 Garanties et sécurité</h2>
 <ul>
 <li>les données sont enregistrées dans le fichier <code>kpi.sqlite3</code> au moment même de

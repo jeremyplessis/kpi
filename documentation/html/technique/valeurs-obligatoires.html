@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🔒 Valeurs obligatoires des listes déroulantes</title>
+<style>
+@font-face {
+    font-family: "Fraunces";
+    font-style: normal;
+    font-weight: 600;
+    src: url("../polices/fraunces-600.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 400;
+    src: url("../polices/red-hat-display-400.woff2")
+        format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 700;
+    src: url("../polices/red-hat-display-700.woff2")
+        format("woff2");
+}
+
+:root {
+    --jaune: #ECD981;
+    --bleu: #C1D3CE;
+    --vert-clair: #D1CF95;
+    --vert: #879675;
+    --beige: #F4F2ED;
+    --sapin: #353F38;
+    --sapin-doux: #757B74;
+    --vert-fonce: #475836;
+    --bord-clair: #D0D3C5;
+    --encre: var(--sapin);
+    --encre-doux: var(--sapin-doux);
+    --fond: var(--beige);
+    --carte: #FBFBF9;
+    --bord: var(--bord-clair);
+    --accent: var(--vert-fonce);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Red Hat Display", "Segoe UI", system-ui,
+        -apple-system, sans-serif;
+    color: var(--encre);
+    background-color: var(--fond);
+    background-image:
+        linear-gradient(rgba(135, 150, 117, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(135, 150, 117, .07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    line-height: 1.5;
+}
+main.contenu {
+    max-width: 50em;
+    margin: 1.5rem auto 3rem;
+    padding: 1.5rem 2rem;
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(53, 63, 56, .08);
+}
+h1, h2 {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+}
+h1 {
+    border-bottom: 2px solid var(--bord);
+    padding-bottom: 0.3em;
+    letter-spacing: .01em;
+}
+h2 {
+    border-bottom: 1px solid var(--bord);
+    padding-bottom: 0.2em;
+    margin-top: 1.8em;
+}
+a {
+    color: var(--accent);
+}
+table {
+    border-collapse: collapse;
+    margin: 1em 0;
+}
+th, td {
+    border: 1px solid var(--bord);
+    padding: 0.4em 0.7em;
+}
+th {
+    background: #E3E8E3;
+}
+code {
+    background: #EAE6DC;
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+    font-size: 0.9em;
+}
+pre {
+    background: #EAE6DC;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+}
+pre code {
+    background: none;
+    padding: 0;
+}
+pre.mermaid {
+    background: none;
+    border: none;
+    padding: 0;
+    overflow: visible;
+    text-align: center;
+}
+blockquote {
+    border-left: 4px solid var(--vert);
+    margin: 1em 0;
+    padding: 0.2em 1em;
+    color: var(--encre-doux);
+}
+img {
+    max-width: 100%;
+}
+</style>
+</head>
+<body>
+<main class="contenu">
+<h1>🔒 Valeurs obligatoires des listes déroulantes</h1>
+<p>Certains choix des listes déroulantes ne sont pas de simples préférences de
+saisie : l'application s'appuie dessus pour fonctionner. La demande 117 les
+transforme en <strong>valeurs obligatoires</strong> — garanties présentes, actives et
+impossibles à retirer.</p>
+<h2>📇 Le catalogue</h2>
+<p>Il est défini une seule fois, dans <code>src/kpi/bdd/obligatoires.py</code>
+(<code>VALEURS_OBLIGATOIRES</code>), sous la forme <code>(table, rôle, nom, détail)</code> :</p>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Rôle</th>
+<th>Valeur</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>statut_contact</code></td>
+<td><code>statut_client</code></td>
+<td>client</td>
+</tr>
+<tr>
+<td><code>statut_contact</code></td>
+<td><code>statut_prospect</code></td>
+<td>prospect</td>
+</tr>
+<tr>
+<td><code>prestation</code></td>
+<td><code>prestation_non_definie</code></td>
+<td>non définie (couple sans détail)</td>
+</tr>
+<tr>
+<td><code>action</code></td>
+<td><code>action_non_definie</code></td>
+<td>non définie (action contact <strong>et</strong> photographe)</td>
+</tr>
+<tr>
+<td><code>canal</code></td>
+<td><code>canal_non_defini</code></td>
+<td>non défini</td>
+</tr>
+<tr>
+<td><code>provenance</code></td>
+<td><code>provenance_non_definie</code></td>
+<td>non définie</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>« client » et « prospect » sont attendus par le cycle de vie des
+  prospects (passage client définitif) et par le moteur de calcul des KPI
+  (nombre de prospects, taux de conversion).</li>
+<li>Les valeurs « non définie » / « non défini » expriment l'absence de
+  renseignement dans chaque liste.</li>
+</ul>
+<h2>🌱 Amorçage à l'ouverture de la base</h2>
+<p><code>BaseDonnees.__init__</code> appelle <code>obligatoires.amorcer()</code> après la création
+et la migration du schéma. Pour chaque valeur du catalogue :</p>
+<ol>
+<li><strong>résoudre l'identité</strong> depuis la table <code>parametre</code>
+   (clé <code>obligatoire.&lt;table&gt;.&lt;rôle&gt;</code>) ;</li>
+<li>à défaut, <strong>retrouver la ligne par son nom</strong> (même retirée :
+   <code>actif = 0</code>) ;</li>
+<li>sinon, <strong>créer la ligne</strong> ;</li>
+<li><strong>réactiver</strong> la ligne si elle avait été retirée ;</li>
+<li><strong>enregistrer l'identité</strong> dans <code>parametre</code> si elle n'était pas
+   suivie.</li>
+</ol>
+<p>Une base déjà conforme n'est écrite en rien : l'amorçage reste en lecture
+seule (aucune transaction d'écriture ouverte pour les requêtes qui
+suivent) et ne déclenche pas la sauvegarde horodatée (110), car il ne
+modifie pas le schéma. Aucune migration n'est nécessaire : la table
+<code>parametre</code> existante porte les identités.</p>
+<pre class="mermaid">flowchart TD
+    A[&quot;Ouverture de la base&lt;br/&gt;(BaseDonnees.__init__)&quot;] --&gt; B[&quot;Schéma créé / migré&quot;]
+    B --&gt; C[&quot;amorcer() : pour chaque valeur du catalogue&quot;]
+    C --&gt; D{&quot;Identité suivie&lt;br/&gt;dans parametre ?&quot;}
+    D -- non --&gt; E{&quot;Ligne trouvée&lt;br/&gt;par son nom ?&quot;}
+    E -- oui --&gt; F[&quot;Réactiver si actif = 0&quot;]
+    E -- non --&gt; G[&quot;Créer la ligne&quot;]
+    F --&gt; H[&quot;Enregistrer l'identité&lt;br/&gt;dans parametre&quot;]
+    G --&gt; H
+    D -- oui --&gt; I{&quot;Ligne active ?&quot;}
+    I -- non --&gt; F
+    I -- oui --&gt; J[&quot;Rien à écrire&quot;]
+    H --&gt; J
+    J --&gt; K[&quot;Base garantie conforme&lt;br/&gt;(commit seulement si écriture)&quot;]
+</pre>
+<h2>🛡️ Protection contre le retrait</h2>
+<p>Une valeur obligatoire ne peut pas être retirée, <strong>même si aucun événement
+ni dossier ne l'utilise</strong> — là où la demande D75 ne protège que les
+valeurs utilisées. La protection existe aux mêmes deux niveaux :</p>
+<ul>
+<li><code>ReferentielRepository.retirer()</code> lève <code>ValeurObligatoireError</code> avant
+  même le comptage d'utilisation ;</li>
+<li>la route <code>POST /listes/retirer</code> refuse avec le message « valeur
+  obligatoire pour le fonctionnement de l'application », sans écriture ;</li>
+<li>sur la page <code>/listes</code>, chaque valeur obligatoire porte un badge
+  « obligatoire » et son bouton « Retirer » est désactivé.</li>
+</ul>
+<p>Le <strong>renommage reste autorisé</strong> : c'est le choix retenu avec
+l'utilisatrice. La suite explique pourquoi il est sans risque.</p>
+<h2>🧭 Résolution par identité (rôle canonique)</h2>
+<p>Renommer « client » en « cliente » changerait le nom… mais pas la ligne
+de la table <code>statut_contact</code>. Toute la robustesse au renommage repose sur
+cette identité, suivie dans <code>parametre</code> :</p>
+<ul>
+<li><strong>lecture des événements</strong> : <code>SuiviRepository.lister()</code> calcule un
+  champ <code>statut_obligatoire</code> par jointure (<code>CASE p.statut_contact_id
+  WHEN &lt;id client suivi&gt; THEN 'client' WHEN &lt;id prospect suivi&gt; THEN
+  'prospect' END</code>). Le dataclass <code>EvenementSuivi</code> le porte à côté du nom
+  réel <code>statut_personne</code> ;</li>
+<li><strong>moteur KPI</strong> : <code>NbProspects</code> compare <code>statut_obligatoire ==
+  "prospect"</code> — le comptage survit au renommage. Les regroupements
+  d'affichage (taux de conversion par statut) continuent d'utiliser le
+  nom réel ;</li>
+<li><strong>passage client</strong> : <code>PersonneRepository</code> résout l'identifiant suivi
+  (<code>identifiant_role()</code>) au lieu de chercher « client » par nom — qui
+  aurait recréé un doublon après renommage ;</li>
+<li><strong>cycle de vie web</strong> : les badges (<code>classe_statut</code>) reçoivent le rôle
+  canonique fourni par les cartes de dossiers, et la validation
+  « statut client définitif » compare au <strong>nom actuel</strong> du statut
+  obligatoire.</li>
+</ul>
+<pre class="mermaid">flowchart LR
+    subgraph L[&quot;Lecture en base&quot;]
+        S[&quot;suivi_activite&quot;] --&gt; P[&quot;personne.statut_contact_id&quot;]
+        P --&gt;|&quot;CASE ... WHEN&quot;| R[&quot;statut_obligatoire&lt;br/&gt;« client » / « prospect »&quot;]
+    end
+    R --&gt; K[&quot;Moteur KPI&lt;br/&gt;NbProspects, taux de conversion&quot;]
+    R --&gt; W[&quot;Badges de l'interface&lt;br/&gt;(classe_statut)&quot;]
+    Q[&quot;parametre&lt;br/&gt;obligatoire.statut_contact.*&quot;] --&gt; R
+</pre>
+<p>Si une identité suivie manque (base incohérente), la résolution échoue
+explicitement (<code>RoleObligatoireManquantError</code>) : aucune valeur n'est
+substituée silencieusement. L'amorçage au prochain démarrage répare la
+base.</p>
+<h2>🔁 Interactions avec les autres mécanismes</h2>
+<table>
+<thead>
+<tr>
+<th>Mécanisme</th>
+<th>Interaction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Retrait D75</td>
+<td>Le garde-fou 117 s'applique <strong>avant</strong> le comptage d'utilisation : une valeur obligatoire utilisée est doublement protégée</td>
+</tr>
+<tr>
+<td>Ré-ajout</td>
+<td>Ajouter une valeur retirée la réactive (D75) ; l'amorçage fait de même pour les valeurs obligatoires</td>
+</tr>
+<tr>
+<td>Import initial</td>
+<td>Les statuts du classeur retrouvent les lignes amorcées par leur nom ; un réimport après renommage créerait une nouvelle ligne portant l'ancien nom (risque documenté, l'import initial étant une opération unique)</td>
+</tr>
+<tr>
+<td>Sauvegardes (110)</td>
+<td>L'amorçage ne modifie pas le schéma : aucune sauvegarde horodatée n'est déclenchée</td>
+</tr>
+</tbody>
+</table>
+<h2>✅ Tests associés</h2>
+<ul>
+<li><code>tests/test_bdd.py</code> : catalogue, amorçage (base vierge, incomplète,
+  réactivation, base conforme), garde-fou de retrait (y compris après
+  renommage), rôle canonique des événements, passage client après
+  renommage ;</li>
+<li><code>tests/test_calculs_kpi.py</code> : comptage des prospects après renommage
+  du statut ;</li>
+<li><code>tests/test_web.py</code> : refus de retrait côté page Listes, badge
+  « obligatoire », badges de cartes après renommage.</li>
+</ul>
+</main>
+<script src="../mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true });</script>
+</body>
+</html>
