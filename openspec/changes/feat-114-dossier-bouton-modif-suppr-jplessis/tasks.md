@@ -2,7 +2,7 @@
 
 ## 1. Surlignage des boutons supprimer et modifier d'un dossier
 
-- [ ] 1.1 Dans le bloc CSS de `base.html`, remplacer les règles
+- [x] 1.1 Dans le bloc CSS de `base.html`, remplacer les règles
   `a.supprimer-dossier:hover` et `a.modifier-dossier:hover` (fond
   beige) par : pastille jaune clair `#F1E3A1` avec liseré `#DAB941`
   pour la corbeille, pastille bleu `#C1D3CE` avec liseré `#92AFA6`
@@ -10,20 +10,20 @@
   ajouter les états `:focus-visible` équivalents ; vérifier en
   rechargeant `/` et `/dossier/<id>` que le surlignage apparaît au
   survol et au focus sur les deux écrans
-- [ ] 1.2 Vérifier que le style repos des icônes (hors survol) est
+- [x] 1.2 Vérifier que le style repos des icônes (hors survol) est
   inchangé sur les deux écrans, et que le lien principal, le liseré
   et les badges des cartes ne réagissent pas au survol des boutons
 
 ## 2. Vérifications
 
-- [ ] 2.1 Lancer la suite de tests `.venv/bin/python -m unittest discover
+- [x] 2.1 Lancer la suite de tests `.venv/bin/python -m unittest discover
   -s tests` et vérifier qu'elle passe intégralement (aucun test ne
   dépend du style, la présence des icônes reste couverte par
   `tests/test_web.py`)
-- [ ] 2.2 Test manuel navigateur : sur `/` puis sur `/dossier/<id>`,
+- [x] 2.2 Test manuel navigateur : sur `/` puis sur `/dossier/<id>`,
   survoler et focaliser (Tab) chaque bouton, vérifier pastille +
   agrandissement, retour à l'état repos après sortie de survol
-- [ ] 2.3 Mettre à jour la documentation utilisateur
+- [x] 2.3 Mettre à jour la documentation utilisateur
   (`documentation/utilisateur/saisie-suivi.md`, liste des dossiers et
   écran de détail) si elle décrit les icônes, pour mentionner le
   surlignage au survol ; vérifier la cohérence avec la spec delta

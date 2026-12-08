@@ -257,15 +257,31 @@
       position: absolute; top: .25rem; right: .3rem;
       font-size: .9rem; line-height: 1; text-decoration: none;
       padding: .25rem; border-radius: 4px;
+      transition: transform 120ms ease, background-color 120ms ease;
     }
-    a.supprimer-dossier:hover { background: #EAE6DC; }
+    /* Surlignage au survol et au focus clavier (114) : pastille
+       jaune de la palette officielle pour l'action destructive. */
+    a.supprimer-dossier:hover,
+    a.supprimer-dossier:focus-visible {
+      background: #F1E3A1;
+      outline: 1px solid #DAB941;
+      transform: scale(1.15);
+    }
     /* Icône de modification (98) : à gauche de la corbeille. */
     a.modifier-dossier {
       position: absolute; top: .25rem; right: 1.8rem;
       font-size: .9rem; line-height: 1; text-decoration: none;
       padding: .25rem; border-radius: 4px;
+      transition: transform 120ms ease, background-color 120ms ease;
     }
-    a.modifier-dossier:hover { background: #EAE6DC; }
+    /* Surlignage au survol et au focus clavier (114) : pastille
+       bleue de la palette officielle pour la correction. */
+    a.modifier-dossier:hover,
+    a.modifier-dossier:focus-visible {
+      background: #C1D3CE;
+      outline: 1px solid #92AFA6;
+      transform: scale(1.15);
+    }
     /* Écran du dossier (93, 98) : les icônes corbeille et crayon
        sont en flux, à droite du nom. */
     .entete-dossier .supprimer-dossier,
