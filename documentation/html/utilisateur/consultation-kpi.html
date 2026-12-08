@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📊 Guide : l&#x27;écran de consultation des KPI</title>
+<style>
+@font-face {
+    font-family: "Fraunces";
+    font-style: normal;
+    font-weight: 600;
+    src: url("../polices/fraunces-600.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 400;
+    src: url("../polices/red-hat-display-400.woff2")
+        format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 700;
+    src: url("../polices/red-hat-display-700.woff2")
+        format("woff2");
+}
+
+:root {
+    --jaune: #ECD981;
+    --bleu: #C1D3CE;
+    --vert-clair: #D1CF95;
+    --vert: #879675;
+    --beige: #F4F2ED;
+    --sapin: #353F38;
+    --sapin-doux: #757B74;
+    --vert-fonce: #475836;
+    --bord-clair: #D0D3C5;
+    --encre: var(--sapin);
+    --encre-doux: var(--sapin-doux);
+    --fond: var(--beige);
+    --carte: #FBFBF9;
+    --bord: var(--bord-clair);
+    --accent: var(--vert-fonce);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Red Hat Display", "Segoe UI", system-ui,
+        -apple-system, sans-serif;
+    color: var(--encre);
+    background-color: var(--fond);
+    background-image:
+        linear-gradient(rgba(135, 150, 117, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(135, 150, 117, .07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    line-height: 1.5;
+}
+main.contenu {
+    max-width: 50em;
+    margin: 1.5rem auto 3rem;
+    padding: 1.5rem 2rem;
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(53, 63, 56, .08);
+}
+h1, h2 {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+}
+h1 {
+    border-bottom: 2px solid var(--bord);
+    padding-bottom: 0.3em;
+    letter-spacing: .01em;
+}
+h2 {
+    border-bottom: 1px solid var(--bord);
+    padding-bottom: 0.2em;
+    margin-top: 1.8em;
+}
+a {
+    color: var(--accent);
+}
+table {
+    border-collapse: collapse;
+    margin: 1em 0;
+}
+th, td {
+    border: 1px solid var(--bord);
+    padding: 0.4em 0.7em;
+}
+th {
+    background: #E3E8E3;
+}
+code {
+    background: #EAE6DC;
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+    font-size: 0.9em;
+}
+pre {
+    background: #EAE6DC;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+}
+pre code {
+    background: none;
+    padding: 0;
+}
+pre.mermaid {
+    background: none;
+    border: none;
+    padding: 0;
+    overflow: visible;
+    text-align: center;
+}
+blockquote {
+    border-left: 4px solid var(--vert);
+    margin: 1em 0;
+    padding: 0.2em 1em;
+    color: var(--encre-doux);
+}
+img {
+    max-width: 100%;
+}
+</style>
+</head>
+<body>
+<main class="contenu">
+<h1>📊 Guide : l'écran de consultation des KPI</h1>
+<p>Ce document décrit l'écran web de consultation des indicateurs clés
+(« KPI »), accessible depuis le lien <strong>KPI</strong> dans la barre de navigation.</p>
+<p><strong>Parcours pour consulter ses indicateurs</strong> :</p>
+<pre class="mermaid">flowchart TD
+    A[&quot;🏠 Ouvrir l'application&quot;] --&gt; B[&quot;📊 Cliquer sur « KPI »&lt;br/&gt;dans la barre de navigation&quot;]
+    B --&gt; C{&quot;Que veut-on voir ?&quot;}
+    C -- &quot;Vue d'ensemble&quot; --&gt; D[&quot;🃏 Le tableau de bord&lt;br/&gt;une carte par indicateur&quot;]
+    C -- &quot;Un indicateur précis&quot; --&gt; E[&quot;🔽 Choisir dans la liste déroulante&lt;br/&gt;+ « Appliquer les filtres »&quot;]
+    D --&gt; F[&quot;🖱️ Cliquer sur une carte&quot;]
+    E --&gt; G[&quot;📈 Page de détail&lt;br/&gt;tableau + graphique&quot;]
+    F --&gt; G
+    G --&gt; H[&quot;📅 Changer la période si besoin&lt;br/&gt;(Du / au, puis « Appliquer les filtres »)&quot;]
+</pre>
+<h2>📊 Le tableau de bord</h2>
+<p>Quand aucun indicateur n'est sélectionné, la page <strong>KPI</strong> affiche un
+<strong>tableau de bord</strong> synthétique : une carte par indicateur, avec :</p>
+<ul>
+<li>le <strong>libellé</strong> de l'indicateur ;</li>
+<li>la <strong>valeur agrégée</strong> sur la période filtrée (total pour les
+  comptages, taux en pourcentage pour les deux indicateurs de taux) ;</li>
+<li>un <strong>sparkline</strong> (mini-graphique de tendance mensuelle) quand la
+  période couvre au moins deux mois.</li>
+</ul>
+<p>Chaque carte est <strong>cliquable</strong> : elle renvoie vers le détail de
+l'indicateur concerné, en conservant les filtres de période actifs.</p>
+<table>
+<thead>
+<tr>
+<th>Carte</th>
+<th>Valeur affichée sur la carte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nombre de prospects</td>
+<td>Total de prospects sur la période</td>
+</tr>
+<tr>
+<td>Nombre de demandes</td>
+<td>Total de demandes (dédoublonnées) sur la période</td>
+</tr>
+<tr>
+<td>Taux de ghosting</td>
+<td>Moyenne des taux mensuels, en %</td>
+</tr>
+<tr>
+<td>RDV par canal</td>
+<td>Total de RDV sur la période</td>
+</tr>
+<tr>
+<td>Nombre de conversions</td>
+<td>Total de confirmations sur la période</td>
+</tr>
+<tr>
+<td>Taux de conversion</td>
+<td>Taux global sur la période, en %</td>
+</tr>
+</tbody>
+</table>
+<h2>📖 Les indicateurs, un par un</h2>
+<table>
+<thead>
+<tr>
+<th>Indicateur</th>
+<th>Ce que ça mesure</th>
+<th>Détail affiché par…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Nombre de prospects</strong></td>
+<td>Les événements où le contact est encore « prospect »</td>
+<td>année, mois, canal</td>
+</tr>
+<tr>
+<td><strong>Nombre de demandes</strong></td>
+<td>Les demandes reçues (action « Demande » ou « Réservation ») — une même personne ne compte qu'une fois par mois</td>
+<td>année, mois, canal</td>
+</tr>
+<tr>
+<td><strong>Taux de ghosting</strong></td>
+<td>La part des demandes d'un mois restées sans réponse du contact (jamais négative)</td>
+<td>année, mois — page dédiée avec demandes/réponses</td>
+</tr>
+<tr>
+<td><strong>RDV par canal</strong></td>
+<td>Les rendez-vous obtenus (action photographe « RDV »)</td>
+<td>année, canal de réponse</td>
+</tr>
+<tr>
+<td><strong>Nombre de conversions</strong></td>
+<td>Les « Confirmation » envoyées par la photographe</td>
+<td>année, statut, canal</td>
+</tr>
+<tr>
+<td><strong>Taux de conversion</strong></td>
+<td>Le pourcentage de demandes non ghostées (le contact a répondu) qui se sont conclues par une « Confirmation » dans la période</td>
+<td>année, statut, canal — avec demandes et confirmations</td>
+</tr>
+</tbody>
+</table>
+<h2>📅 Filtrer par période</h2>
+<p>Le formulaire en haut de la page permet de restreindre l'affichage à
+une période :</p>
+<ul>
+<li><strong>Du</strong> : année et mois de début (vide = depuis le début) ;</li>
+<li><strong>au</strong> : année et mois de fin (vide = jusqu'à aujourd'hui).</li>
+</ul>
+<p>Le bouton <strong>Appliquer les filtres</strong> recharge la page avec la période
+choisie. Le lien <strong>Effacer les filtres</strong> revient à la période complète.</p>
+<p>Les filtres s'appliquent à la fois au tableau de bord et aux pages
+détaillées des indicateurs.</p>
+<h2>🔍 Consulter le détail d'un indicateur</h2>
+<p>Sélectionnez un indicateur dans la liste déroulante puis cliquez sur
+<strong>Appliquer les filtres</strong> (ou cliquez directement sur une carte du
+tableau de bord). La page affiche alors :</p>
+<ul>
+<li>la <strong>description</strong> de l'indicateur (ce qu'il mesure exactement) ;</li>
+<li>le <strong>tableau des données</strong> (regroupées selon les dimensions de
+  l'indicateur, avec dépliage pour les tableaux multi-niveaux) ;</li>
+<li>un <strong>graphique</strong> adapté au nombre de dimensions.</li>
+</ul>
+<h3>👻 Taux de ghosting</h3>
+<p>L'indicateur « Taux de ghosting » dispose d'une page dédiée
+avec le détail mensuel : nombre de demandes,
+nombre de réponses et taux pour chaque mois, plus un graphique combiné
+(barres demandes/réponses + courbe du taux).</p>
+<h3>💼 Taux de conversion</h3>
+<p>La page du « Taux de conversion » détaille, par année, statut et canal
+(le <strong>statut</strong> est celui de la personne — prospect ou client —, tel
+qu'affiché sur ses dossiers ; une personne sans statut compte comme
+« prospect ») :
+le nombre de <strong>demandes non ghostées</strong> (le contact a répondu) et le nombre
+de <strong>confirmations</strong> conclues dans la période, d'où est recalculé le taux.
+La carte du tableau de bord affiche le taux global de la période, calculé
+à partir de ces mêmes compteurs (jamais en faisant la moyenne des taux).</p>
+<h2>🧭 Navigation</h2>
+<p>Les trois écrans de l'application et leurs liens :</p>
+<pre class="mermaid">flowchart LR
+    SAISIE[&quot;✍️ Saisie&quot;]
+    KPI[&quot;📊 KPI&quot;]
+    LISTES[&quot;🎛️ Listes&quot;]
+    DETAIL[&quot;🔍 Détail d'un indicateur&quot;]
+    GHOST[&quot;👻 Taux de ghosting&quot;]
+    SAISIE &lt;--&gt; KPI
+    SAISIE &lt;--&gt; LISTES
+    KPI &lt;--&gt; LISTES
+    KPI --&gt; DETAIL
+    KPI --&gt; GHOST
+</pre>
+<table>
+<thead>
+<tr>
+<th>Lien</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Saisie</td>
+<td>formulaire de saisie du suivi</td>
+</tr>
+<tr>
+<td>KPI</td>
+<td>tableau de bord et consultation des indicateurs</td>
+</tr>
+<tr>
+<td>Listes</td>
+<td>gestion des valeurs des listes déroulantes</td>
+</tr>
+</tbody>
+</table>
+</main>
+<script src="../mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true });</script>
+</body>
+</html>

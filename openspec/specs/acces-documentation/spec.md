@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Permettre à l'utilisatrice d'ouvrir la documentation utilisateurice (table des matières du volet `documentation/utilisateur/`) telle que publiée sur GitHub, dans une nouvelle fenêtre du navigateur, via un lien « documentation » placé dans l'en-tête à côté du lien « changements ».
+Permettre à l'utilisatrice d'ouvrir la documentation utilisateurice (table des matières du volet `documentation/utilisateur/`) et le CHANGELOG en pages HTML locales servies par l'application, dans une nouvelle fenêtre du navigateur, via les liens « documentation » et « changements » placés dans l'en-tête.
 
 ## Requirements
 
 ### Requirement: Lien « documentation » dans l'en-tête
 
-L'en-tête de toutes les pages SHALL afficher, à côté du lien « changements », un lien « documentation » pointant vers la documentation utilisateurice publiée sur GitHub.
+L'en-tête de toutes les pages SHALL afficher, à côté du lien « changements », un lien « documentation » pointant vers la page HTML locale de la table des matières du volet `documentation/utilisateur/`, servie par l'application elle-même.
 
 #### Scenario: Affichage de l'en-tête
 
@@ -24,27 +24,28 @@ L'en-tête de toutes les pages SHALL afficher, à côté du lien « changements 
 
 ### Requirement: Ouverture dans une nouvelle fenêtre
 
-Le lien « documentation » SHALL ouvrir la documentation dans un nouvel onglet du navigateur, sans quitter l'application.
+Les liens « documentation » et « changements » SHALL ouvrir la page visée dans un nouvel onglet du navigateur, sans quitter l'application.
 
 #### Scenario: Clic sur « documentation »
 
 - **WHEN** l'utilisatrice clique sur « documentation »
 - **THEN** le navigateur ouvre un nouvel onglet
-- **AND** cet onglet affiche la table des matières de la documentation utilisateurice hébergée sur GitHub
+- **AND** cet onglet affiche la page HTML locale de la table des matières de la documentation utilisateurice, servie par l'application
 - **AND** la page d'origine reste ouverte et inchangée dans l'onglet initial
 
-### Requirement: URL pointant vers la branche courante sur GitHub
+#### Scenario: Clic sur « changements »
 
-Le lien SHALL pointer vers `https://github.com/jeremyplessis/kpi/blob/<branche-courante>/documentation/utilisateur/README.md`.
+- **WHEN** l'utilisatrice clique sur « changements »
+- **THEN** le navigateur ouvre un nouvel onglet
+- **AND** cet onglet affiche la page HTML locale du CHANGELOG, servie par l'application
+- **AND** la page d'origine reste ouverte et inchangée dans l'onglet initial
 
-#### Scenario: Construction de l'URL
+### Requirement: Lien « changements » local
 
-- **WHEN** l'application construit le lien
-- **THEN** `<branche-courante>` est déterminée par `git rev-parse --abbrev-ref HEAD`
-- **AND** si git est indisponible, le repli est la branche `main`
+Le lien « changements » de l'en-tête SHALL pointer vers la page HTML locale du CHANGELOG servie par l'application, avec `target="_blank"` et `rel="noopener"`.
 
-#### Scenario: Attributs du lien
+#### Scenario: Construction du lien
 
-- **WHEN** le lien est rendu dans le HTML
-- **THEN** il porte `target="_blank"` et `rel="noopener"`
-- **AND** son `href` contient `github.com/jeremyplessis/kpi/blob/` et se termine par `/documentation/utilisateur/README.md`
+- **WHEN** l'application construit le lien « changements »
+- **THEN** son `href` désigne la route locale de la page HTML du CHANGELOG servie par l'application
+- **AND** il ne contient plus `github.com`

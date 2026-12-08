@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📜 CHANGELOG - KPI</title>
+<style>
+@font-face {
+    font-family: "Fraunces";
+    font-style: normal;
+    font-weight: 600;
+    src: url("polices/fraunces-600.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 400;
+    src: url("polices/red-hat-display-400.woff2")
+        format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 700;
+    src: url("polices/red-hat-display-700.woff2")
+        format("woff2");
+}
+
+:root {
+    --jaune: #ECD981;
+    --bleu: #C1D3CE;
+    --vert-clair: #D1CF95;
+    --vert: #879675;
+    --beige: #F4F2ED;
+    --sapin: #353F38;
+    --sapin-doux: #757B74;
+    --vert-fonce: #475836;
+    --bord-clair: #D0D3C5;
+    --encre: var(--sapin);
+    --encre-doux: var(--sapin-doux);
+    --fond: var(--beige);
+    --carte: #FBFBF9;
+    --bord: var(--bord-clair);
+    --accent: var(--vert-fonce);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Red Hat Display", "Segoe UI", system-ui,
+        -apple-system, sans-serif;
+    color: var(--encre);
+    background-color: var(--fond);
+    background-image:
+        linear-gradient(rgba(135, 150, 117, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(135, 150, 117, .07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    line-height: 1.5;
+}
+main.contenu {
+    max-width: 50em;
+    margin: 1.5rem auto 3rem;
+    padding: 1.5rem 2rem;
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(53, 63, 56, .08);
+}
+h1, h2 {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+}
+h1 {
+    border-bottom: 2px solid var(--bord);
+    padding-bottom: 0.3em;
+    letter-spacing: .01em;
+}
+h2 {
+    border-bottom: 1px solid var(--bord);
+    padding-bottom: 0.2em;
+    margin-top: 1.8em;
+}
+a {
+    color: var(--accent);
+}
+table {
+    border-collapse: collapse;
+    margin: 1em 0;
+}
+th, td {
+    border: 1px solid var(--bord);
+    padding: 0.4em 0.7em;
+}
+th {
+    background: #E3E8E3;
+}
+code {
+    background: #EAE6DC;
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+    font-size: 0.9em;
+}
+pre {
+    background: #EAE6DC;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+}
+pre code {
+    background: none;
+    padding: 0;
+}
+pre.mermaid {
+    background: none;
+    border: none;
+    padding: 0;
+    overflow: visible;
+    text-align: center;
+}
+blockquote {
+    border-left: 4px solid var(--vert);
+    margin: 1em 0;
+    padding: 0.2em 1em;
+    color: var(--encre-doux);
+}
+img {
+    max-width: 100%;
+}
+</style>
+</head>
+<body>
+<main class="contenu">
+<h1>📜 CHANGELOG - KPI</h1>
+<p><em>Outil de saisie d'activité et de restitution des KPI pour entrepreneurs individuels</em></p>
+<p>Ce fichier retrace les évolutions du projet <strong>KPI</strong> de manière claire et accessible.
+Chaque version est documentée avec ses principales fonctionnalités, corrections et améliorations.</p>
+<hr />
+<h2>🔜 <strong>À venir</strong> <em>(Next Release)</em></h2>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li>
+<p><strong>Documentation et CHANGELOG en HTML local</strong> : Les liens « changements » et « documentation » de l'en-tête ouvrent désormais des pages HTML joliment mises en forme, servies par l'application elle-même — plus besoin de GitHub ni de connexion internet 📄
+  <em>Chaque page reprend la charte graphique (couleurs, motif papier millimétré, polices Fraunces et Red Hat Display embarquées), les schémas des guides se dessinent en vrais diagrammes et la navigation entre documents fonctionne hors ligne, dans un nouvel onglet comme avant. Toute la documentation du projet — README, guides utilisateur et technique, CHANGELOG — est doublée en pages HTML générées automatiquement à chaque évolution du logiciel</em></p>
+</li>
+<li>
+<p><strong>Surlignage des boutons modifier et supprimer au survol</strong> : Les icônes ✏️ et 🗑️ d'un dossier se surlignent désormais nettement quand vous les survolez 🎨
+  <em>Sur chaque carte de la liste des dossiers comme dans l'écran d'un dossier, l'icône s'agrandit légèrement et prend une pastille de couleur de la charte graphique — jaune pour la suppression, bleu pour la modification — identique au passage au clavier (touche Tab). Le lien principal de la carte, son liseré de statut et ses badges ne changent pas : le surlignage appartient au seul bouton visé, et tout revient à l'état initial dès que le pointeur s'éloigne</em></p>
+</li>
+<li>
+<p><strong>Sauvegarde horodatée de la base de données</strong> : Avant chaque modification automatique de votre base — mise à jour du schéma ou correction de données au lancement — une copie horodatée est créée à côté du fichier <code>kpi.sqlite3</code> 💾
+  <em>Une seule photo par lancement, prise juste avant la première modification : elle reflète l'état de vos données avant la mise à jour, même si l'application enchaîne plusieurs corrections d'un coup. Au maximum 7 copies sont conservées — au-delà, la plus ancienne est supprimée automatiquement — et rien n'apparaît quand la base est déjà à jour. Chaque sauvegarde est une base complète et autonome : pour revenir en arrière, remplacez <code>kpi.sqlite3</code> par la copie choisie, application fermée (le guide « Sauvegardes automatiques » de la documentation explique la manipulation pas à pas)</em></p>
+</li>
+<li>
+<p><strong>Couleur des demandes distincte de l'étiquette client</strong> : Les dossiers en cours — les demandes — s'affichent désormais en nuances de vert de la charte graphique, différents de l'étiquette « client » 🎨
+  <em>Les cartes des demandes de la liste et le liseré de l'en-tête d'un dossier adoptent un fond vert clair et un liseré vert foncé, tandis que l'étiquette « client » conserve ses nuances de vert clair d'origine : elle ressort maintenant d'un coup d'œil sur les demandes, ce qui améliore la lisibilité de l'écran. Les autres statuts (sans mouvement, candidat au ghosting, ghosté, fermé) ne changent pas</em></p>
+</li>
+<li>
+<p><strong>Lien vers la documentation utilisateurice dans l'en-tête</strong> : Chaque page de l'application gagne un lien « documentation » à côté du lien « changements », en haut de l'écran 📚
+  <em>Un clic ouvre la table des matières de la documentation utilisateur (guides de saisie du suivi et de consultation des KPI) dans un nouvel onglet, sans quitter l'application. Le lien pointe vers la version publiée en ligne de la documentation, toujours à jour avec le logiciel, et reste discret dans l'en-tête, héritant du style du lien « changements »</em></p>
+</li>
+<li>
+<p><strong>Modification des informations d'un dossier</strong> : Une icône ✏️ — à côté de la corbeille 🗑️ dans l'écran d'un dossier et sur chaque carte de la liste — permet de corriger les informations d'un dossier sans toucher à ses événements ✏️
+  <em>Le formulaire se pré-remplit avec les valeurs actuelles en deux blocs — Personne (téléphone, email, statut ; le nom est figé, un dossier ne change pas de personne) et Prestation (nom, détail ; un nom ou un détail absent des listes est créé automatiquement). Un téléphone déjà porté par un autre contact est refusé, et une cliente ne peut pas redevenir « prospect » (définitif 🟢). « Enregistrer » comme « Annuler » ramènent d'où vous venez : l'écran du dossier, ou la liste des dossiers si le formulaire a été ouvert par l'icône ✏️ d'une carte — avec le bandeau « Dossier modifié. » à l'enregistrement, même après un enregistrement refusé</em></p>
+</li>
+<li>
+<p><strong>Navigation entre les pages de dossiers</strong> : La barre de pagination de la liste des dossiers apparaît désormais en haut <strong>et</strong> en bas de la liste, avec des boutons fléchés dans l'esprit d'un lecteur multimédia 🎬
+  <em>Plus besoin de faire défiler toute la liste pour changer de page : les boutons « première page », « page précédente », « page suivante » et « dernière page » sont toujours visibles — grisés et inactifs quand ils n'auraient pas d'effet — et conservent les filtres actifs. Une infobulle rappelle le rôle de chaque bouton, et la barre disparaît quand la liste tient sur une seule page</em></p>
+</li>
+<li>
+<p><strong>Remontée automatique des informations d'une personne connue</strong> : Dans le formulaire « + Dossier », dès que le nom saisi correspond à une personne connue — même sans les majuscules ni les accents — son téléphone, son email et son statut (prospect ou client) remontent automatiquement à l'écran 🔄
+  <em>Les champs restent modifiables : un téléphone ou un email corrigé met à jour la fiche du contact à l'enregistrement, un champ laissé vide ne change rien, et un téléphone déjà porté par un autre contact est refusé avec un message clair. Auparavant, les coordonnées saisies pour une personne existante étaient ignorées en silence : elles sont désormais prises en compte</em></p>
+</li>
+<li>
+<p><strong>Cycle de vie prospect → client automatique</strong> : Dès qu'un dossier aboutit à une prestation — fermé avec une action photographe « Confirmation » ou « Paiement » — la personne passe toute seule en statut « client » 🟢
+  <em>Plus besoin d'y penser : l'étiquette passe du jaune 🟡 au vert 🟢, la date de passage client est inscrite (celle de la fermeture du dossier) et le changement est définitif — un événement ultérieur saisi « prospect » ou la réouverture du dossier ne reviennent pas dessus. L'action photographe « Paiement » ferme désormais aussi le dossier, comme « Confirmation ». Vos données existantes sont reprises au lancement : les dossiers déjà payés ou confirmés encore ouverts sont fermés et leurs personnes deviennent clientes. En revanche, un refus ou un ghost sans paiement ni confirmation ne transforme personne en client</em></p>
+</li>
+<li>
+<p><strong>Suppression d'un dossier</strong> : Une icône corbeille 🗑️ sur chaque carte de la liste (et dans l'écran du dossier, à droite du nom) permet de supprimer un dossier créé par erreur
+  <em>Une page de confirmation rappelle la personne, la prestation et le nombre d'événements concernés avant toute suppression. Le dossier et ses événements disparaissent définitivement, mais la personne reste dans vos contacts. Le lien « Non » vous ramène d'où vous venez : la liste ou le dossier</em></p>
+</li>
+<li>
+<p><strong>Onglet « Dossiers »</strong> : L'onglet principal de l'application, anciennement « Evénements », s'appelle désormais « Dossiers » 🏷️
+  <em>Un libellé fidèle au contenu de la page : la liste de vos dossiers de suivi. Rien d'autre ne change — mêmes adresses, mêmes favoris</em></p>
+</li>
+<li>
+<p><strong>Code couleur des dossiers</strong> : Chaque carte de la liste porte un liseré de couleur qui révèle d'un coup d'œil où elle en est, dans la palette de la charte graphique 🎨
+  <em>Vert clair = en cours 🟢, bleu = sans mouvement 🔵, jaune = candidat au ghosting ou ghosté 🟡, gris discret = fermé (Confirmation ou Refus) ⚪. L'écran d'un dossier reprend le même liseré dans son en-tête</em></p>
+</li>
+<li>
+<p><strong>Étiquettes colorées pour le type de contact</strong> : Le statut « prospect » ou « client » s'affiche désormais en étiquette visible, dans la couleur de la charte graphique 🏷️
+  <em>Dans la liste des dossiers comme dans l'écran d'un dossier : vert pour un client 🟢, jaune pour un prospect à transformer 🟡, gris « statut inconnu » si aucun statut n'a encore été saisi. Un seul regard suffit pour repérer qui reste à convertir</em></p>
+</li>
+<li>
+<p><strong>Dossiers de suivi</strong> : Les événements d'une même demande sont désormais regroupés dans un « dossier », du premier contact jusqu'au refus ou à la confirmation 📇
+  <em>Chaque dossier a son écran dédié : coordonnées de la personne, état, événements dans l'ordre de saisie, et bouton « Ghost » pour classer un contact injoignable. Un nouvel événement ajouté à un dossier fermé le réouvre automatiquement</em></p>
+</li>
+<li>
+<p><strong>Coordonnées des contacts</strong> : Le téléphone et l'email sont mémorisés pour chaque personne 👥
+  <em>Un numéro déjà connu refuse la création d'un doublon, avec un message clair. L'historique importé du classeur est rattaché aux dossiers automatiquement au premier lancement</em></p>
+</li>
+<li>
+<p><strong>Écran « Evénements » repensé</strong> : Les dossiers s'affichent en cartes groupées par date, avec pagination et filtres avancés (action, canal, provenance, photographe, commentaire, état) 🌐
+  <em>Cliquer sur une carte ouvre l'écran du dossier ; les filtres secondaires se déploient via « Filtres avancés »</em></p>
+</li>
+<li>
+<p><strong>Nouveau dossier en un seul formulaire</strong> : Le bouton « + Dossier » crée la personne, la prestation et le premier événement d'un seul geste 🆕
+  <em>Une personne existante est reconnue par son nom ou son téléphone ; une prestation inédite peut être créée au passage</em></p>
+</li>
+<li>
+<p><strong>Alertes d'inactivité</strong> : Un bandeau en tête de l'écran « Evénements » signale les dossiers au repos ⏰
+  <em>« Sans mouvement » après 7 jours sans événement, « candidat au ghosting » après 30 jours. Chaque alerte ouvre en un clic la liste des dossiers concernée, et les deux délais sont paramétrables depuis l'écran « Listes »</em></p>
+</li>
+</ul>
+<h3>🐛 Corrections de bugs</h3>
+<ul>
+<li>
+<p><strong>Événement : retrait des champs personne et prestation</strong> : L'écran d'ajout ou de modification d'un événement ne demande plus la personne, le téléphone, l'email ni la prestation : ces informations sont portées par le dossier 🗂️
+  <em>Le formulaire se réduit à la date et au parcours (action, canal, provenance, réponse de la photographe, commentaire). L'ajout d'un événement n'est possible que depuis l'écran d'un dossier, et l'événement enregistré porte automatiquement la personne et la prestation de ce dossier ; la correction ne peut plus les changer par erreur — pour cela, corrigez le dossier avec l'icône ✏️. « Tout effacer » vide toujours les six champs du parcours sans quitter l'écran, et la personne, les coordonnées et la prestation se gèrent toujours sur les formulaires « + Dossier » et modification de dossier</em></p>
+</li>
+<li>
+<p><strong>Retour contextuel du refus de suppression d'un événement</strong> : Le lien « Non » de la page de confirmation de suppression d'un événement ramène désormais à la liste des événements du dossier, d'où la suppression avait été ouverte 🧭
+  <em>Auparavant il ramenait à la liste des dossiers, perdant le fil du dossier consulté. Le libellé du lien indique désormais sa destination — « Non, revenir aux événements du dossier » — ; si l'événement n'est rattaché à aucun dossier, le refus revient à la liste des dossiers comme avant</em></p>
+</li>
+<li>
+<p><strong>Tout effacer de l'écran Événement</strong> : Le bouton « Tout effacer » du formulaire d'événement vide désormais les champs sans quitter l'écran 🧹
+  <em>D'un clic, les champs « Action du contact », « Canal du contact », « Provenance », « Action de la photographe », « Canal de réponse » et « Commentaire » se vident, à l'ajout comme en modification. Auparavant le lien ramenait à la liste des événements (à l'ajout depuis un dossier) ou à la liste des dossiers (en modification), perdant le fil sans prévenir. La date, la personne, le téléphone, l'email, la prestation et le détail restent en place, le rattachement au dossier est conservé, et le lien « Fermer » ramène toujours d'où vous venez</em></p>
+</li>
+<li>
+<p><strong>Retour à la liste des événements depuis la modification d'un événement</strong> : Le lien « Fermer » du formulaire de correction d'un événement ramène désormais à la liste des événements du dossier, d'où la correction avait été ouverte 🧭
+  <em>Auparavant il ramenait à la liste des dossiers, perdant le fil du dossier consulté. Le lien « Tout effacer » suit le même retour, qui est conservé après un enregistrement refusé ; si l'événement n'est rattaché à aucun dossier, l'abandon revient à la liste des dossiers comme avant</em></p>
+</li>
+<li>
+<p><strong>Retrait du dossier du formulaire d'événement</strong> : Le formulaire d'ajout ou de correction d'un événement n'affiche plus la liste déroulante « Dossier » 📇
+  <em>Un événement est déjà lié au dossier qui le contient : cette information ne se choisit plus et ne peut plus être changée par erreur. Depuis l'écran d'un dossier, le nouvel événement rejoint son dossier automatiquement — même pour une demande — ; depuis la liste, une demande ou une réservation ouvre un dossier et les autres actions complètent le dossier en cours. La correction d'un événement ne déplace jamais son rattachement</em></p>
+</li>
+<li>
+<p><strong>Formulaire en pleine largeur</strong> : l'écran d'ajout ou de modification d'un événement occupe désormais toute la largeur de la fenêtre 🌐
+  <em>Auparavant le formulaire restait coincé dans une colonne étroite sur le côté de l'écran, héritage de l'ancienne présentation en deux colonnes. Les champs s'affichent maintenant côte à côte sur plusieurs colonnes : la date à côté de la personne, les listes déroulantes alignées — plus de place pour tout lire et corriger confortablement</em></p>
+</li>
+<li>
+<p><strong>Liseré de l'en-tête d'un dossier</strong> : Le filet de couleur signalant un dossier « sans mouvement » ou « candidat au ghosting » s'affiche désormais dans l'écran du dossier 🐞
+  <em>Auparavant il n'apparaissait jamais : le signal d'inactivité n'était pas calculé sur cet écran</em></p>
+</li>
+<li>
+<p><strong>Alertes sans doublon</strong> : Un dossier silencieux depuis plus de 30 jours ne compte plus dans les « sans mouvement » 🐞
+  <em>Il n'apparaît que comme « candidat au ghosting » : les deux alertes sont désormais disjointes — dans le bandeau, les listes filtrées et la surbrillance des cartes</em></p>
+</li>
+<li>
+<p><strong>Visibilité des filtres avancés</strong> : Lancer la recherche avec « Filtrer » ne referme plus la zone des filtres avancés 🎯
+  <em>La zone dépliée reste visible après « Filtrer » — et reste refermée si elle l'était — ; elle s'ouvre d'elle-même dès qu'au moins un filtre avancé est actif, et la refermer efface toutes les valeurs saisies dans ces filtres (la recherche « Personne » est conservée)</em></p>
+</li>
+<li>
+<p><strong>Version rapportée par pip et uv</strong> : le numéro de version affiché par <code>pip show kpi</code> ou <code>uv pip list</code> correspond désormais à la version réelle de l'application (ex. <code>1.0.0.post23</code>), dérivée des tags git 🏷️
+  <em>Auparavant il affichait « 0.0.0 », sans lien avec la version présentée dans l'en-tête de l'application. La version affichée à l'écran reste inchangée, et les deux sources sont désormais toujours cohérentes</em></p>
+</li>
+</ul>
+<h3>📚 Documentation</h3>
+<ul>
+<li>
+<p><strong>Guides mis à jour</strong> : le guide « Saisie du suivi » (dossiers, remontée automatique des informations d'une personne connue, onglet « Dossiers », code couleur des statuts — demandes en vert, distinctes de l'étiquette « client » —, alertes, étiquettes prospect/client, suppression d'un dossier, navigation entre les pages, visibilité des filtres avancés, formulaire d'événement sans champ dossier, retour de « Fermer » vers la liste des événements, « Tout effacer » qui vide les champs sans quitter le formulaire, refus de la suppression d'un événement ramenant à la liste des événements de son dossier, formulaire d'événement réduit à la date et au parcours — personne et prestation portées par le dossier —, surlignage au survol des icônes supprimer et modifier) et la documentation technique (architecture, remontée automatique, fermeture des dossiers, rattachement des événements hors formulaire, paramètres, paginateur de la liste des dossiers, retour contextuel de l'abandon du formulaire d'événement, effacement local de « Tout effacer », formulaire d'événement réduit) 📖</p>
+</li>
+<li>
+<p><strong>Versionnement du package</strong> : nouvelle fiche technique « Versionnement du package » expliquant comment la version est dérivée des tags git jusqu'à l'affichage dans l'interface 📖
+  <em>À destination des personnes qui maintiennent l'application : schémas de version, chaîne de résolution et piège du tiret à éviter</em></p>
+</li>
+</ul>
+<hr />
+<h2>🎉 <strong>1.0.0</strong> <em>(05 décembre 2026)</em></h2>
+<h3>🎊 Première version majeure !</h3>
+<p>Après de nombreuses versions d'affinage, <strong>KPI</strong> atteint la version <strong>1.0.0</strong> : l'application est désormais considérée comme stable et complète pour le suivi de votre activité au quotidien. Cette version consolide la saisie, les indicateurs, le lancement et la documentation.</p>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li><strong>Hygiène de la saisie du suivi</strong> : Quatre améliorations pour des données plus fiables et des KPI plus justes 🌐</li>
+<li><strong>Liste fermée des actions</strong> : Les actions du contact et de la photographe se choisissent uniquement dans la liste déroulante ; une valeur inconnue est refusée avec un message clair (l'import Excel conserve la création automatique des valeurs historiques) 🚫</li>
+<li><strong>Pré-remplissage intelligent</strong> : Quand vous enchaînez une nouvelle ligne pour la même personne, le statut, la prestation, le détail, le canal et la provenance de son dernier événement sont pré-remplis automatiquement 📋</li>
+<li><strong>Fin des doublons de personnes</strong> : « justine têtu » et « Justine Têtu » sont reconnus comme la même personne (casse, accents et espaces ignorés) ; aucun doublon n'est créé et un message vous informe de la réutilisation 👥</li>
+<li>
+<p><strong>Calculs KPI accélérés</strong> : Des index sur les colonnes de filtre de la table de suivi rendent les indicateurs plus rapides 🚀</p>
+</li>
+<li>
+<p><strong>Retrait des valeurs de listes protégé</strong> : Une valeur de liste déroulante utilisée par au moins un événement ne peut plus être retirée 🛡️
+  <em>Sur l'écran « Listes », le bouton « Retirer » est désactivé pour ces valeurs, avec une infobulle explicative. Si le retrait est tenté malgré tout, un bandeau rouge indique combien d'événements utilisent encore la valeur. Les valeurs non utilisées restent retirables normalement</em></p>
+</li>
+</ul>
+<h3>🛠️ Améliorations</h3>
+<ul>
+<li><strong>Installation automatique de uv</strong> : Le lanceur installe tout seul l'outil uv s'il manque sur votre Mac, sans aucune manipulation 🔧
+  <em>La première fois, <code>KPI.command</code> télécharge et installe uv (quelques secondes), puis prépare l'application. Si la connexion est coupée, un message vous indique qu'un simple relancement une fois en ligne suffira</em></li>
+<li><strong>Environnement préparé plus vite</strong> : L'installation initiale de l'application est nettement plus rapide grâce à uv 🚀</li>
+</ul>
+<h3>🐛 Corrections de bugs</h3>
+<ul>
+<li><strong>Déplacer le dossier ne casse plus le lancement</strong> : Vous pouvez désormais déplacer ou renommer le dossier du projet, <code>KPI.command</code> continue de fonctionner 🍎
+  <em>Auparavant, le déplacement cassait le lancement (l'environnement interne pointait vers l'ancien emplacement) et il fallait reconstruire celui-ci à la main. Désormais, l'environnement est vérifié et réparé automatiquement à chaque lancement, en quelques secondes</em></li>
+</ul>
+<h3>📚 Documentation</h3>
+<ul>
+<li>
+<p><strong>Documentation réorganisée en deux volets</strong> : Le dossier <code>documentation/</code> est désormais structuré en <code>technique/</code> (pour les personnes qui développent ou maintiennent l'application) et <code>utilisateur/</code> (pour vous, au quotidien), chacun avec son propre sommaire 📂
+  <em>Chaque guide porte un nom explicite (<code>saisie-suivi.md</code>, <code>consultation-kpi.md</code>…), les documents sont illustrés de schémas et le guide de saisie a été simplifié : plus besoin de copier de script, un double-clic sur <code>KPI.command</code> suffit. Le guide de consultation détaille désormais les 6 indicateurs, avec ce que chacun mesure concrètement</em></p>
+</li>
+<li>
+<p><strong>Guide du lancement</strong> : Nouvelle fiche technique « Lancement de l'application » expliquant le rôle de <code>KPI.command</code>, l'installation automatique de uv et les garde-fous (fonctionnement hors ligne, dossier déplacé) 📖
+  <em>Le README décrit également la nouvelle mise en route simplifiée</em></p>
+</li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.13</strong> <em>(30 novembre 2026)</em></h2>
+<h3>🛠️ Améliorations</h3>
+<ul>
+<li><strong>Filtres de période par défaut sur toute la plage des données</strong> : Quand vous ouvrez l'écran KPI sans choisir de période, les filtres couvrent désormais toutes vos données, du premier au dernier événement enregistré 🗓️
+  <em>Auparavant, la période par défaut était limitée aux 12 derniers mois. Désormais, « Toutes les années » et « Tous les mois » sont sélectionnés d'office des deux côtés, et tous vos indicateurs reflètent l'intégralité de votre historique. Le lien « Effacer les filtres » retombe lui aussi sur cette vue complète</em></li>
+</ul>
+<h3>🐛 Corrections de bugs</h3>
+<ul>
+<li><strong>« Tous les mois » avec une année sélectionnée enfin correct</strong> : Quand vous choisissez une année précise (ex. 2026) avec « Tous les mois » en début et en fin de période, tous les mois de l'année sont désormais affichés 🐞
+  <em>Auparavant, seuls les mois présents aux bornes de vos données apparaissaient (ex. mois 2 à 5 manquants). Désormais, « Tous les mois » couvre bien janvier à décembre de l'année choisie, comme si vous aviez sélectionné « 1 » à « 12 »</em></li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.12</strong> <em>(29 novembre 2026)</em></h2>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li>
+<p><strong>Nombre de conversions en camemberts</strong> : Sur l'écran KPI, l'indicateur « Nombre de conversions » s'affiche désormais sous forme de camemberts (un par année) au lieu de barres empilées 📊
+  <em>Chaque camembert montre la répartition des conversions par combinaison « statut — canal » (ex. « client — mail »), avec la même couleur par canal que les camemberts « RDV par canal ». La ligne « Tous » reste visible dans le tableau dépliable mais est exclue des camemberts. Passez la souris sur une part pour voir « statut — canal : nombre de conversions »</em></p>
+</li>
+<li>
+<p><strong>Taux de conversion regroupé par année</strong> : Sur l'écran KPI, l'indicateur « Taux de conversion » affiche désormais les taux regroupés par année, puis par statut (« Tous », « client », « prospect »), puis par canal 📅
+  <em>Le taux se calcule sur la période choisie : confirmations de la période au numérateur, demandes non ghostées (ouverte ≤ fin de période, ayant reçu une réponse) au dénominateur — une demande payée compte quand même. Le graphique dédié affiche une barre par couple « Année - Statut » (hors « Tous »), ordonnée en pourcentage de 0 à 100 % ; seules les catégories dont le taux est non nul apparaissent, comme dans le tableau</em></p>
+</li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.11</strong> <em>(29 novembre 2026)</em></h2>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li>
+<p><strong>RDV par canal en camemberts</strong> : Sur l'écran KPI, l'indicateur « RDV par canal » s'affiche désormais sous forme de camemberts (un par année) au lieu de barres groupées 📊
+  <em>Chaque camembert montre la répartition des rendez-vous entre les canaux pour une année donnée, avec une couleur identique pour un même canal d'une année à l'autre. Passez la souris sur une part pour voir « canal : nombre de RDV »</em></p>
+</li>
+<li>
+<p><strong>Nombre de conversions regroupé par année</strong> : Sur l'écran KPI, l'indicateur « Nombre de conversions » affiche désormais les conversions regroupées par année, puis par statut (« Tous », « client », « prospect »), puis par canal 📅
+  <em>Auparavant, les conversions de toutes les années étaient mélangées. Désormais, chaque année forme un bloc dépliable : en dépliant une année, on voit « Tous » (cumul par canal, sans valeur affichée) et les vrais statuts, et en dépliant un statut, le détail par canal. Le total de l'année n'est pas doublé par la ligne « Tous ». Le graphique en barres, lui, n'affiche que les vrais statuts pour éviter un total visuel doublé</em></p>
+</li>
+</ul>
+<h3>🛠️ Améliorations</h3>
+<ul>
+<li>
+<p><strong>Nombre de prospects en histogramme</strong> : Le graphique de l'indicateur « Nombre de prospects » s'affiche désormais en barres 📊
+  <em>Auparavant en courbe, l'histogramme facilite la comparaison mois par mois des valeurs discrètes. « Nombre de demandes » suit le même affichage, les totaux restent identiques</em></p>
+</li>
+<li>
+<p><strong>Histogramme détaillé par canal</strong> : Chaque barre mensuelle des indicateurs « Nombre de prospects » et « Nombre de demandes » est désormais empilée par canal 🎨
+  <em>Auparavant, chaque barre affichait le total tous canaux confondus. Désormais, un segment coloré par canal (mail, instagram, formulaire de contact…) apparaît dans chaque barre, avec la légende et un tooltip « canal : valeur ». La hauteur totale de la barre reste identique à l'ancien total</em></p>
+</li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.10</strong> <em>(28 novembre 2026)</em></h2>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li><strong>Taux de ghosting en histogramme jaune</strong> : Sur l'écran KPI, le graphique du taux de ghosting s'affiche désormais en barres verticales jaunes (#DAB941) au lieu d'une courbe 🧮
+  <em>L'histogramme facilite la comparaison directe entre les mois, et le jaune, couleur de la charte graphique, est identique à celle utilisée pour le taux sur la page de détail « Taux de ghosting — Détail mensuel ». L'axe vertical reste gradué de 0 à 100 %</em></li>
+</ul>
+<h3>🐛 Corrections de bugs</h3>
+<ul>
+<li>
+<p><strong>Libellés de mois enfin corrects sur les graphiques</strong> : Les étiquettes de l'axe horizontal affichaient « 2026/010 » ou « 2026/0101 » au lieu de « 2026/10 » et « 2026/11 » 🐞
+  <em>Un enchaînement de remplacements de texte transformait le mois 10 en « 010 », 11 en « 0101 », 12 en « 0102 ». Les mois s'affichent désormais toujours sur deux chiffres (01 à 12), sur l'écran KPI comme sur la page de détail du taux de ghosting</em></p>
+</li>
+<li>
+<p><strong>Filtres « Toutes les années » / « Tous les mois » enfin pris en compte</strong> : Sur l'écran KPI, les sélectionner puis cliquer sur « Appliquer les filtres » affichait toute la plage de vos données 🐞
+  <em>Auparavant, ce clic ramenait à la période par défaut des 12 derniers mois, comme si aucun filtre n'avait été choisi. Désormais, seuls un écran ouvert sans filtre ou le lien « Effacer les filtres » appliquent ces 12 derniers mois ; « Toutes les années » / « Tous les mois » couvrent bien du mois le plus ancien au mois le plus récent de votre suivi, et les indicateurs sont recalculés sur cette période complète</em></p>
+</li>
+<li>
+<p><strong>Appliquer une période sans choisir d'indicateur enfin possible</strong> : Sur l'écran KPI, changer la période (ex. 2025/01 → 2026/12) puis cliquer sur « Appliquer les filtres » recalcule les indicateurs miniatures sur cette période 🐞
+  <em>Auparavant, le navigateur bloquait le clic avec « veuillez sélectionner un élément dans la liste » tant qu'aucun indicateur n'était choisi, empêchant de filtrer le tableau de bord seul. Désormais, laisser « — Choisir un indicateur — » affiche le tableau de bord recalculé sur la période demandée, et sélectionner un indicateur continue d'ouvrir sa page détaillée avec la même période</em></p>
+</li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.9</strong> <em>(26 novembre 2026)</em></h2>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li><strong>Lien vers l'historique des changements</strong> : Le mot « changements », affiché après le numéro de version dans l'en-tête (ex. « v0.0.8 - changements »), ouvre le fichier <code>CHANGELOG.md</code> de la branche en cours sur GitHub dans un nouvel onglet 🌐
+  <em>Exemple : <code>https://github.com/jeremyplessis/kpi/blob/main/CHANGELOG.md</code>. Un clic suffit pour savoir ce qui a changé dans la version que vous utilisez, sans quitter l'application</em></li>
+</ul>
+<h3>🛠️ Améliorations techniques</h3>
+<ul>
+<li><strong>Ordre de saisie enregistré pour chaque ligne</strong> : Chaque événement du suivi mémorise désormais son rang de saisie (<code>ordre_saisie</code>), incrémenté à chaque nouvel enregistrement 💾
+  <em>Ce rang permet de reconstituer l'ordre chronologique exact des saisies, même quand plusieurs événements partagent la même date. Il sert de dernier critère de tri (décroissant) dans le tableau des résultats de l'écran de saisie, sans y apparaître. Les données existantes sont reprises automatiquement : à l'import, l'ordre des lignes du classeur fait foi, et les bases déjà constituées sont migrées à l'ouverture</em></li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.8</strong> <em>(26 novembre 2026)</em></h2>
+<h3>🐛 Corrections de bugs</h3>
+<ul>
+<li><strong>Taux de conversion regroupé par statut enfin juste</strong> : Sur l'écran KPI, les lignes « Tous », « client » et « prospect » du tableau dépliable affichaient la somme des taux par canal — jusqu'à 517,9 %, un chiffre sans aucun sens pour un pourcentage 🐞
+  <em>Le taux de chaque regroupement est désormais recalculé depuis les compteurs : confirmations ÷ demandes ouvertes. Exemple avec les données actuelles : prospect à 39,8 % (39 confirmations sur 98 demandes), client à 100 % (7/7), « Tous » à 43,8 % (46/105). La carte de synthèse du tableau de bord affiche elle aussi ce vrai taux global, et non plus une moyenne des taux par canal</em></li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.7</strong> <em>(25 novembre 2026)</em></h2>
+<h3>🐛 Corrections de bugs</h3>
+<ul>
+<li>
+<p><strong>Tableau du taux de ghosting enfin rempli</strong> : Sur l'écran KPI, l'indicateur « Taux de ghosting » affichait un tableau vide alors que son graphique, lui, fonctionnait 🐞
+  <em>Une variable JavaScript manquait dans le script qui construit le tableau : celui-ci ne se remplissait jamais. Le détail mensuel (année, mois, demandes, réponses, taux) s'affiche à nouveau, repliable par année</em></p>
+</li>
+<li>
+<p><strong>Taux de ghosting annuel corrigé</strong> : La ligne de l'année n'est plus la somme des taux mensuels, mais le vrai taux calculé sur toute l'année 🧮
+  <em>Exemple : janvier à 50 % et février à 0 % donnent une année à 33,3 % ((3 demandes − 2 réponses) / 3), et non 50 %. Et une année sans aucune demande restée sans réponse affiche désormais « 0,0 % » au lieu de « NaN% »</em></p>
+</li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.6</strong> <em>(24 novembre 2026)</em></h2>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li>
+<p><strong>Indicateurs de conversion</strong> : Deux nouveaux indicateurs sur l'écran KPI mesurent la conversion des demandes en séances 🧮
+  <em>« Nombre de conversions » compte les confirmations du photographe ; « Taux de conversion » affiche le pourcentage de demandes ouvertes converties, avec détail par statut (client/prospect) et par canal (mail, téléphone, formulaire…) — les canaux à 0 % sont masqués</em></p>
+</li>
+<li>
+<p><strong>Filtres par défaut sur 12 mois glissants</strong> : À l'ouverture de l'écran KPI, la période est automatiquement pré-remplie sur les 12 derniers mois 🌐
+  <em>Fini d'avoir à régler les dates à chaque visite : l'écran affiche directement l'année en cours. Le lien « Effacer les filtres » revient à ces 12 derniers mois</em></p>
+</li>
+</ul>
+<h3>🐛 Corrections de bugs</h3>
+<ul>
+<li><strong>Plantage du taux de conversion sur année seule</strong> : Filtrer sur une année sans préciser de mois ne fait plus planter l'application 🐞
+  <em>Le mois par défaut est désormais janvier pour le début et décembre pour la fin de période</em></li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.5</strong> <em>(22 novembre 2026)</em></h2>
+<h3>🛠️ Améliorations techniques</h3>
+<ul>
+<li><strong>Mise à jour automatique du lanceur macOS</strong> : <code>KPI.command</code> met à jour tout seul le code et les dépendances au lancement 🍎
+  <em>Si le projet a évolué sur GitHub, un <code>git pull</code> est effectué automatiquement ; si <code>pyproject.toml</code> a changé, les dépendances sont réinstallées dans l'environnement virtuel. En cas de souci (hors ligne, modifications locales), un message s'affiche mais l'application se lance quand même avec le code actuel — désactivable avec <code>KPI_SANS_MISE_A_JOUR=1</code></em></li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.4</strong> <em>(19 novembre 2026)</em></h2>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li><strong>Charte graphique de Cécile Plessis Photographe</strong> : L'application adopte l'identité visuelle officielle 🌐
+  <em>Palette beige/sapin, titres en serif expressif, pictogramme en favicon et logo en pied de page, graphiques KPI dans les couleurs de la marque, motif papier millimétré en arrière-plan subtil</em></li>
+</ul>
+<h3>🛠️ Améliorations</h3>
+<ul>
+<li><strong>Graphiques en courbe pour prospects et demandes</strong> : Les indicateurs « Nombre de prospects » et « Nombre de demandes » s'affichent désormais en courbe 📈
+  <em>En abscisse les couples année/mois, en ordonnée le total tous canaux confondus — la tendance se lit d'un coup d'œil, comme pour le taux de ghosting</em></li>
+</ul>
+<h3>🐛 Corrections de bugs</h3>
+<ul>
+<li><strong>Visualisation graphique vide</strong> : La section « Visualisation graphique » ne s'affichait plus pour les indicateurs à plusieurs dimensions 🐞
+  <em>Une erreur JavaScript (variables redéclarées dans la boucle de génération) empêchait le graphique de se dessiner ; le tableau, lui, restait correct</em></li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.3</strong> <em>(16 novembre 2026)</em></h2>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li><strong>Écran de consultation des KPI</strong> : Un nouveau tableau de bord accessible depuis le menu « KPI » 🧮
+  <em>Tous vos indicateurs réunis au même endroit : cartes de synthèse avec évolution mensuelle, filtres par période (année et mois), et page détaillée par indicateur avec graphiques interactifs</em></li>
+</ul>
+<h3>🛠️ Améliorations</h3>
+<ul>
+<li><strong>Commentaire complet dans la liste</strong> : La colonne commentaire n'est plus tronquée 📝
+  <em>Le texte revient à la ligne automatiquement (mots longs compris) et une infobulle affiche le commentaire intégral au survol de la souris</em></li>
+<li><strong>Liste paginée</strong> : Les derniers événements s'affichent par pages de 10 📄
+  <em>Liens « Précédent » / « Suivant » en dessous du tableau ; les filtres et le tri actifs sont conservés entre les pages</em></li>
+<li><strong>Formulaire repliable</strong> : Le volet « Nouvel événement » est masqué par défaut 🌐
+  <em>Toute la largeur est consacrée à la liste ; cliquez sur « + Ajouter un événement » pour afficher le formulaire, sur « Fermer » (à côté du titre) pour le replier</em></li>
+</ul>
+<h3>📚 Documentation</h3>
+<ul>
+<li><strong>Guide de l'écran de saisie</strong> : Mis à jour pour décrire la pagination, le formulaire repliable et l'infobulle de commentaire 📖</li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.2</strong> <em>(15 novembre 2026)</em></h2>
+<h3>✨ Nouveautés</h3>
+<ul>
+<li>
+<p><strong>Lanceur macOS</strong> : Ajout d'un script <strong><code>KPI.command</code></strong> pour lancer l'application directement depuis le Finder 🍎
+  <em>Double-cliquez, l'environnement virtuel est créé automatiquement si nécessaire, et l'application démarre dans Terminal</em></p>
+</li>
+<li>
+<p><strong>Affichage de la version</strong> : Ajout de l'option <code>-v</code> / <code>--version</code> pour connaître la version exacte de l'application en cours d'exécution 📋
+  <em>Exemple : <code>kpi version 0.0.2</code> ou <code>kpi version 0.0.2.post1+dirty</code> selon votre position dans le dépôt</em></p>
+</li>
+<li>
+<p><strong>Gestion automatique des versions</strong> : La version est désormais déterminée automatiquement depuis les tags Git 🏷️
+  <em>Plus besoin de mettre à jour manuellement le numéro de version !</em></p>
+</li>
+</ul>
+<h3>🛠️ Améliorations techniques</h3>
+<ul>
+<li>Ajout de <strong>setuptools-scm</strong> comme dépendance pour une gestion robuste des versions à partir des tags Git 🔧</li>
+<li>Configuration des schémas de version (<code>post-release</code>, <code>dirty-tag</code>) pour un affichage clair et informatif 📊</li>
+</ul>
+<hr />
+<h2>🎉 <strong>0.0.1</strong> <em>(28 octobre 2026)</em></h2>
+<h3>✨ Premier lancement !</h3>
+<p>Bienvenue à la première version stable de <strong>KPI</strong> ! Cette version pose les bases de votre outil de suivi d'activité.</p>
+<h3>🏗️ Fonctionnalités de base</h3>
+<ul>
+<li>
+<p><strong>Base de données SQLite</strong> : Stockage local de toutes vos données dans un simple fichier <code>kpi.sqlite3</code> 💾
+  <em>Sauvegardez, copiez, partagez votre fichier : c'est votre base de données complète !</em></p>
+</li>
+<li>
+<p><strong>Import du classeur existant</strong> : Récupération de toutes vos données depuis le classeur Excel d'origine 📥
+  <em>Plus besoin de ressaisir vos historiques !</em></p>
+</li>
+<li>
+<p><strong>Moteur de calcul des KPI</strong> : Calcul automatique des indicateurs clés selon vos règles métiers 🧮</p>
+</li>
+<li>Nombre de prospects</li>
+<li>Nombre de demandes  </li>
+<li>Taux de ghosting</li>
+<li>
+<p>RDV par canal</p>
+</li>
+<li>
+<p><strong>Écran de saisie web</strong> : Interface conviviale accessible depuis votre navigateur 🌐
+  <em>Saisie rapide, pré-remplissage intelligent, gestion des listes déroulantes</em></p>
+</li>
+</ul>
+<h3>📊 Indicateurs disponibles</h3>
+<table>
+<thead>
+<tr>
+<th>Indicateur</th>
+<th>Description</th>
+<th>Utilité</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>📈 Nombre de prospects</td>
+<td>Contacts suivis par mois et canal</td>
+<td>Suivre votre pipeline</td>
+</tr>
+<tr>
+<td>📞 Nombre de demandes</td>
+<td>Demandes reçues (dédoublonnées)</td>
+<td>Mesurer l'intérêt</td>
+</tr>
+<tr>
+<td>👻 Taux de ghosting</td>
+<td>Demandes sans réponse</td>
+<td>Optimiser votre suivi</td>
+</tr>
+<tr>
+<td>📅 RDV par canal</td>
+<td>Rendez-vous obtenus</td>
+<td>Évaluer vos canaux</td>
+</tr>
+</tbody>
+</table>
+<h3>🔧 Configuration requise</h3>
+<ul>
+<li>Python 3.13 ou plus récent</li>
+<li>Environnement virtuel recommandé</li>
+</ul>
+<hr />
+<h2>📖 <strong>Guide de lecture</strong></h2>
+<h3>🏷️ Format des versions</h3>
+<p>Les versions de KPI suivent le format <strong><code>X.Y.Z</code></strong> où :
+- <strong>X</strong> : Version majeure (changements importants, incompatibilités)
+- <strong>Y</strong> : Version mineure (nouvelles fonctionnalités)
+- <strong>Z</strong> : Version de correction (bug fixes)</p>
+<p>En mode développement, vous verrez des versions comme :
+- <code>0.0.1</code> → Version exacte du tag
+- <code>0.0.1.post7</code> → 7 commits après le tag 0.0.1
+- <code>0.0.1.post7+dirty</code> → 7 commits après + modifications non commitées</p>
+<h3>💡 Symboles utilisés</h3>
+<table>
+<thead>
+<tr>
+<th>Symbole</th>
+<th>Signification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>✨</td>
+<td>Nouvelle fonctionnalité</td>
+</tr>
+<tr>
+<td>🛠️</td>
+<td>Amélioration technique</td>
+</tr>
+<tr>
+<td>🐛</td>
+<td>Correction de bug</td>
+</tr>
+<tr>
+<td>📚</td>
+<td>Documentation</td>
+</tr>
+<tr>
+<td>🔧</td>
+<td>Configuration/Outils</td>
+</tr>
+<tr>
+<td>🎉</td>
+<td>Version majeure/Release</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>📌 <strong>Feuille de route</strong></h2>
+<table>
+<thead>
+<tr>
+<th>Étape</th>
+<th>Fonctionnalité</th>
+<th>Statut</th>
+<th>Version prévue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Base SQLite + Import</td>
+<td>✅ Terminé</td>
+<td>0.0.1</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Moteur de calcul KPI</td>
+<td>✅ Terminé</td>
+<td>0.0.1</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Écran de saisie</td>
+<td>✅ Terminé</td>
+<td>0.0.1</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Lanceur macOS + gestion des versions</td>
+<td>✅ Terminé</td>
+<td>0.0.2</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Écrans de consultation + Export PDF</td>
+<td>🚧 Consultation livrée en 0.0.3, PDF à venir</td>
+<td>0.0.3</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Connecteur Google Analytics 4</td>
+<td>⏳ À venir</td>
+<td>À définir</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Indicateurs reportés (visiteurs GA, conversions)</td>
+<td>⏳ À venir</td>
+<td>À définir</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><em>💬 Besoin d'aide ou d'éclaircissements ? Consultez la <a href="README.html">documentation</a> ou le <a href="accueil.html">README</a>.</em></p>
+</main>
+</body>
+</html>

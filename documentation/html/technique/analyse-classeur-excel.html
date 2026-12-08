@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📊 Analyse du classeur KPI.xlsx</title>
+<style>
+@font-face {
+    font-family: "Fraunces";
+    font-style: normal;
+    font-weight: 600;
+    src: url("../polices/fraunces-600.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 400;
+    src: url("../polices/red-hat-display-400.woff2")
+        format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 700;
+    src: url("../polices/red-hat-display-700.woff2")
+        format("woff2");
+}
+
+:root {
+    --jaune: #ECD981;
+    --bleu: #C1D3CE;
+    --vert-clair: #D1CF95;
+    --vert: #879675;
+    --beige: #F4F2ED;
+    --sapin: #353F38;
+    --sapin-doux: #757B74;
+    --vert-fonce: #475836;
+    --bord-clair: #D0D3C5;
+    --encre: var(--sapin);
+    --encre-doux: var(--sapin-doux);
+    --fond: var(--beige);
+    --carte: #FBFBF9;
+    --bord: var(--bord-clair);
+    --accent: var(--vert-fonce);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Red Hat Display", "Segoe UI", system-ui,
+        -apple-system, sans-serif;
+    color: var(--encre);
+    background-color: var(--fond);
+    background-image:
+        linear-gradient(rgba(135, 150, 117, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(135, 150, 117, .07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    line-height: 1.5;
+}
+main.contenu {
+    max-width: 50em;
+    margin: 1.5rem auto 3rem;
+    padding: 1.5rem 2rem;
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(53, 63, 56, .08);
+}
+h1, h2 {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+}
+h1 {
+    border-bottom: 2px solid var(--bord);
+    padding-bottom: 0.3em;
+    letter-spacing: .01em;
+}
+h2 {
+    border-bottom: 1px solid var(--bord);
+    padding-bottom: 0.2em;
+    margin-top: 1.8em;
+}
+a {
+    color: var(--accent);
+}
+table {
+    border-collapse: collapse;
+    margin: 1em 0;
+}
+th, td {
+    border: 1px solid var(--bord);
+    padding: 0.4em 0.7em;
+}
+th {
+    background: #E3E8E3;
+}
+code {
+    background: #EAE6DC;
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+    font-size: 0.9em;
+}
+pre {
+    background: #EAE6DC;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+}
+pre code {
+    background: none;
+    padding: 0;
+}
+pre.mermaid {
+    background: none;
+    border: none;
+    padding: 0;
+    overflow: visible;
+    text-align: center;
+}
+blockquote {
+    border-left: 4px solid var(--vert);
+    margin: 1em 0;
+    padding: 0.2em 1em;
+    color: var(--encre-doux);
+}
+img {
+    max-width: 100%;
+}
+</style>
+</head>
+<body>
+<main class="contenu">
+<h1>📊 Analyse du classeur KPI.xlsx</h1>
+<p>Ce document synthétise l'analyse du classeur <code>KPI.xlsx</code>, point de départ de l'application.
+Il sert de référence pour garantir que l'application restitue fidèlement les indicateurs
+actuellement calculés dans Excel.</p>
+<h2>🗺️ Vue d'ensemble des onglets</h2>
+<table>
+<thead>
+<tr>
+<th>Onglet</th>
+<th>Rôle</th>
+<th>Statut dans l'application</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Feuil1</code></td>
+<td>(sans objet)</td>
+<td>Ignoré</td>
+</tr>
+<tr>
+<td><code>Listes</code></td>
+<td>Paramétrage des valeurs des listes déroulantes</td>
+<td>À reprendre en tables de référence</td>
+</tr>
+<tr>
+<td><code>Données</code></td>
+<td>(sans objet)</td>
+<td>Ignoré</td>
+</tr>
+<tr>
+<td><code>Google Analytics</code></td>
+<td>Relevé manuel des données GA (visiteurs, canaux, requêtes)</td>
+<td>À reprendre en tables, puis à automatiser</td>
+</tr>
+<tr>
+<td><code>KPI</code></td>
+<td>Tableaux croisés dynamiques (les indicateurs)</td>
+<td>À recalculer en Python</td>
+</tr>
+<tr>
+<td><code>Données KPI</code></td>
+<td>Structures intermédiaires alimentant les TCD</td>
+<td>Devient du code Python (pas des tables)</td>
+</tr>
+<tr>
+<td><code>Suivi</code></td>
+<td>Saisie du suivi d'activité</td>
+<td>À reprendre en table principale</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Du classeur à l'application</strong> : chaque onglet du classeur trouve sa place soit dans une
+table SQLite, soit dans du code Python :</p>
+<pre class="mermaid">flowchart LR
+    subgraph classeur[&quot;📊 Classeur KPI.xlsx&quot;]
+        LISTES[&quot;Onglet Listes&quot;]
+        SUIVI[&quot;Onglet Suivi&quot;]
+        GA[&quot;Onglet Google Analytics&quot;]
+        KPI[&quot;Onglet KPI (TCD)&quot;]
+        DONNEES[&quot;Onglet Données KPI&quot;]
+    end
+    subgraph app[&quot;🐍 Application&quot;]
+        REF[&quot;Tables de référence&lt;br/&gt;(canal, action, prestation…)&quot;]
+        SUIVI_BDD[&quot;Table suivi_activite&quot;]
+        GA_BDD[&quot;Tables ga_visiteurs&lt;br/&gt;ga_canaux, ga_requetes&quot;]
+        MOTEUR[&quot;Moteur de calcul Python&lt;br/&gt;(src/kpi/kpi/indicateurs.py)&quot;]
+        ECRANS[&quot;Écrans web + export PDF&quot;]
+    end
+    LISTES --&gt; REF
+    SUIVI --&gt; SUIVI_BDD
+    GA --&gt; GA_BDD
+    SUIVI_BDD --&gt; MOTEUR
+    GA_BDD --&gt; MOTEUR
+    MOTEUR --&gt; ECRANS
+    DONNEES -. &quot;règles de calcul&lt;br/&gt;(pas de table)&quot; .-&gt; MOTEUR
+    KPI -. &quot;valeurs à reproduire&lt;br/&gt;(valeurs témoins)&quot; .-&gt; MOTEUR
+</pre>
+<h2>📋 Onglet <code>Listes</code> : les référentiels</h2>
+<p>L'onglet contient les listes de valeurs autorisées pour les listes déroulantes de <code>Suivi</code> :</p>
+<table>
+<thead>
+<tr>
+<th>Liste</th>
+<th>Valeurs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Canal</td>
+<td>formulaire de contact, instagram, mail, téléphone, whatsapp, sms, calendly, mariages.net, studio, réservation site, réservation en ligne, formulaire + insta, autre</td>
+</tr>
+<tr>
+<td>Provenance</td>
+<td>Google, Instagram, FB, Bouche à oreille, Prestataires, photographe, Galerie/Expo, exposition, Crèche ?, fourmillart, autre</td>
+</tr>
+<tr>
+<td>Contact</td>
+<td>client, prospect</td>
+</tr>
+<tr>
+<td>Prestation</td>
+<td>Mariage, Séances, Carte cadeau, Identité, Fêtes, EVJF, autre</td>
+</tr>
+<tr>
+<td>DetailPrestation</td>
+<td>Famille, Grossesse, Nouveau-né, Portrait, EVJF, Couple, Baptême, Duo, Mariage, autre</td>
+</tr>
+<tr>
+<td>Action public</td>
+<td>-, Confirmation, Demande, Devis, Échanges, Ghost, Lien de réservation, Non disponible, Paiement, RDV, Refus, Relance, Réponse, Réservation, Signature</td>
+</tr>
+<tr>
+<td>Action photographe</td>
+<td>Oui, Non (conversion) ; RDV, Réponse, Relance</td>
+</tr>
+<tr>
+<td>Personne</td>
+<td>liste des noms déjà contactés</td>
+</tr>
+</tbody>
+</table>
+<p>Remarques :</p>
+<ul>
+<li><code>Canal</code> et <code>Canal2</code> (canal de l'action du photographe) utilisent la même liste de valeurs.</li>
+<li>La liste <code>Action photographe</code> mélange en réalité deux usages (état de la conversion et
+  type d'action menée) : à clarifier.</li>
+<li>La liste <code>Personne</code> est un simple miroir des noms déjà saisis : ce n'est pas un
+  référentiel à saisir manuellement.</li>
+</ul>
+<h2>✍️ Onglet <code>Suivi</code> : la saisie d'activité</h2>
+<p>14 colonnes, 249 lignes saisies avec un nom, de janvier 2025 à octobre 2026 :</p>
+<table>
+<thead>
+<tr>
+<th>Colonne</th>
+<th>Contenu</th>
+<th>Observations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Année</td>
+<td>2025, 2026 (et une ligne 2009 : probable erreur de saisie)</td>
+<td>Dérivable de la date</td>
+</tr>
+<tr>
+<td>Mois</td>
+<td>janvier … décembre</td>
+<td>Dérivable de la date</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>date de l'événement</td>
+<td></td>
+</tr>
+<tr>
+<td>Nom</td>
+<td>personne concernée</td>
+<td>Parfois un numéro de téléphone, un prénom seul</td>
+</tr>
+<tr>
+<td>Contact</td>
+<td>prospect / client / vide</td>
+<td></td>
+</tr>
+<tr>
+<td>Action public</td>
+<td>Demande, Paiement, RDV, Relance, Refus, Réservation…</td>
+<td>Peut être vide</td>
+</tr>
+<tr>
+<td>Canal</td>
+<td>canal entrant</td>
+<td></td>
+</tr>
+<tr>
+<td>Provenance</td>
+<td>origine</td>
+<td></td>
+</tr>
+<tr>
+<td>Type</td>
+<td>prestation</td>
+<td></td>
+</tr>
+<tr>
+<td>Séances</td>
+<td>détail de la prestation</td>
+<td></td>
+</tr>
+<tr>
+<td>Action photographe</td>
+<td>Réponse, Relance, RDV, Devis, Confirmation…</td>
+<td></td>
+</tr>
+<tr>
+<td>Canal2</td>
+<td>canal utilisé par le photographe</td>
+<td></td>
+</tr>
+<tr>
+<td>Commentaire</td>
+<td>texte libre</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Une ligne = un événement du parcours d'une personne (demande, réponse, RDV, devis,
+paiement…). Une même personne apparaît donc sur plusieurs lignes au fil de son parcours.</p>
+<p>Anomalies relevées à traiter lors de l'import :</p>
+<ul>
+<li>une ligne datée de 2009 (année manifestement erronée) ;</li>
+<li>des incohérences de casse (<code>cecile plessis</code> / <code>cécile plessis</code> dans GA) ;</li>
+<li>la colonne <code>Année</code>/<code>Mois</code> redondante avec <code>Date</code> : l'application les déduira de la date.</li>
+</ul>
+<h2>🌐 Onglet <code>Google Analytics</code></h2>
+<p>Relevé manuel, par année (2025, 2026), avec trois blocs en colonnes mensuelles (janvier à
+décembre) :</p>
+<ul>
+<li><code>Nb de visiteurs</code> : visiteurs mensuels du site ;</li>
+<li><code>Canaux</code> : répartition des visiteurs par canal (Direct, Organic Search, Organic Social,
+  Referral, Unassigned, AI assistant) ;</li>
+<li><code>Requêtes</code> : requêtes de recherche ayant amené des visiteurs, avec leur nombre.</li>
+</ul>
+<p>L'actualisation est aujourd'hui manuelle : la structure est simple (année, mois, valeur)
+et donc directement transposable en tables, puis alimentable par l'API GA4.</p>
+<h2>📈 Onglet <code>KPI</code> : les indicateurs existants</h2>
+<p>Six tableaux croisés dynamiques, dont deux en cours de construction :</p>
+<table>
+<thead>
+<tr>
+<th>Indicateur</th>
+<th>Source</th>
+<th>Regroupement</th>
+<th>Mesure</th>
+<th>État</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nombre de visiteurs Google Analytics</td>
+<td>(à venir)</td>
+<td></td>
+<td></td>
+<td>En construction</td>
+</tr>
+<tr>
+<td>Nombre de prospects</td>
+<td>lignes <code>Contact = prospect</code></td>
+<td>Année &gt; Mois &gt; Canal</td>
+<td>nombre de lignes</td>
+<td>Complet</td>
+</tr>
+<tr>
+<td>Nombre de demandes</td>
+<td>lignes <code>Action public = Demande</code></td>
+<td>Année &gt; Mois &gt; Canal</td>
+<td>nombre de lignes</td>
+<td>Complet</td>
+</tr>
+<tr>
+<td>Taux de ghosting</td>
+<td>demandes et réponses par mois</td>
+<td>Année &gt; Mois</td>
+<td>sommes de Demandes, Réponses et taux</td>
+<td>Complet</td>
+</tr>
+<tr>
+<td>RDV par canal</td>
+<td>lignes <code>Action photographe = RDV</code></td>
+<td>Année &gt; Canal2</td>
+<td>nombre de lignes</td>
+<td>Complet</td>
+</tr>
+<tr>
+<td>Nombre de conversions</td>
+<td>(à venir)</td>
+<td></td>
+<td></td>
+<td>En construction</td>
+</tr>
+</tbody>
+</table>
+<h2>🧮 Onglet <code>Données KPI</code> : les règles de calcul</h2>
+<p>L'onglet contient les structures intermédiaires alimentant les TCD. Ce sont elles qui
+portent les règles métier, à réimplémenter en Python :</p>
+<ol>
+<li><code>Nb prospects</code> : lignes du suivi où <code>Contact = prospect</code>, avec Année, Mois, Date, Nom,
+   Canal ;</li>
+<li><code>Nb demandes</code> : lignes où <code>Action public = Demande</code>, avec Année, Mois, Nom, Canal,
+   Séances ;</li>
+<li><code>Contacts ayant répondus</code> : lignes où <code>Action photographe = Réponse</code> (approximation
+   actuelle de la notion de « réponse du contact ») ;</li>
+<li><code>Demandes par année, mois</code> : comptage des demandes par période ;</li>
+<li><code>Réponses par année, mois</code> : comptage des réponses par période ;</li>
+<li><code>Taux de ghosting par année, mois</code> : pour chaque période,</li>
+<li><code>Demandes</code> = nombre de demandes,</li>
+<li><code>Réponses</code> = nombre de réponses,</li>
+<li><code>Tx Ghosting Brut</code> = (Demandes − Réponses) / Demandes,</li>
+<li><code>Taux Ghosting</code> = maximum(0, Tx Ghosting Brut) : le taux ne peut pas être négatif ;</li>
+<li><code>RDV par année, canal</code> : lignes où <code>Action photographe = RDV</code>, groupées par Année et
+   Canal2.</li>
+</ol>
+<p>Principe structurant : ces structures intermédiaires ne deviennent <strong>pas</strong> des tables
+en base. Elles correspondent à des règles de calcul, donc à du code Python, éventuellement
+mises en cache. Seules les données saisies et les relevés GA sont stockées.</p>
+<p><strong>Exemple de règle de calcul</strong> — le taux de ghosting mensuel :</p>
+<pre class="mermaid">flowchart TD
+    A[&quot;📥 Lignes du suivi du mois&quot;] --&gt; B{&quot;Action public =&lt;br/&gt;Demande ou Réservation ?&quot;}
+    B -- &quot;oui, dédoublonnée par personne&quot; --&gt; D[&quot;🧮 Demandes du mois&quot;]
+    B -- non --&gt; C{&quot;Action public =&lt;br/&gt;Réponse, Paiement, RDV, Refus…&lt;br/&gt;(ni tiret, ni Demande,&lt;br/&gt;ni Réservation, ni Relance) ?&quot;}
+    C -- oui --&gt; R[&quot;💬 Réponses du mois&quot;]
+    C -- non --&gt; X[&quot;ignorée&quot;]
+    D --&gt; T[&quot;Taux brut = (Demandes − Réponses) / Demandes&quot;]
+    R --&gt; T
+    T --&gt; F[&quot;✅ Taux de ghosting = max(0, taux brut)&quot;]
+</pre>
+<h3>Règles réellement observées (vérification ligne à ligne)</h3>
+<p>La comparaison des tables intermédiaires avec l'onglet <code>Suivi</code> fait
+apparaître des règles partiellement implicites :</p>
+<ul>
+<li><strong>Demandes</strong> : la table <code>Nb demandes</code> (101 lignes) est entièrement
+  contenue dans les lignes du suivi avec <code>Action public</code> ∈ {<code>Demande</code>,
+  <code>Réservation</code>} (104 combinaisons possibles) : la règle « une demande =
+  Demande ou Réservation » est confirmée, et la table est simplement en
+  retard de 3 lignes sur les dernières saisies ;</li>
+<li><strong>Prospects</strong> : 91 lignes dans la table, 93 dans le suivi (même constat
+  de retard) ;</li>
+<li><strong>Réponses</strong> : la table <code>Contacts ayant répondus</code> (62 lignes) présente
+  des écarts avec toutes les règles candidates testées (y compris des
+  lignes absentes du suivi) : son origine exacte n'a pas pu être déterminée,
+  probablement une structure maintenue semi-manuellement. Une règle
+  explicite a donc été définie et validée avec l'utilisatrice (voir le
+  document d'architecture) ;</li>
+<li><strong>RDV</strong> : 28 lignes dans la table, 30 dans le suivi (retard de la table).</li>
+</ul>
+<p>Conclusion : les valeurs des TCD (91, 101, 62, 28…) proviennent de tables
+intermédiaires légèrement décalées par rapport aux dernières saisies. La
+règle « réponse » étant désormais explicite, l'application produira des
+valeurs légèrement différentes des TCD actuels sur le taux de ghosting :
+les écarts proviennent du caractère manuel des tables Excel, pas d'une
+erreur de calcul.</p>
+<h2>🧪 Valeurs témoins pour les tests</h2>
+<p>L'application devra reproduire les valeurs actuellement calculées (points de contrôle
+pour les tests automatisés) :</p>
+<ul>
+<li>Nombre de prospects : 43 en 2025, 48 en 2026, total 91 (table figée ;
+  93 lignes réelles dans le suivi) ;</li>
+<li>Nombre de demandes : 101 au total (règle « Demande + Réservation », dédoublonnée
+  par mois et par personne) ;</li>
+<li>Taux de ghosting global : 98 demandes, 62 réponses, taux 36,7 % (table figée) ;</li>
+<li>RDV par canal : 28 au total (table figée ; 30 lignes réelles dans le suivi).</li>
+</ul>
+<p>Ces valeurs servent de <strong>référence de fidélité</strong> : elles ont été relevées dans le
+classeur à l'analyse. Les tests automatisés (<code>tests/</code>), eux, portent sur un jeu de
+données <strong>synthétique et anonymisé</strong> (aucune donnée réelle de clientèle n'est
+versionnée dans le dépôt) ; les règles qu'ils vérifient sont celles documentées
+ci-dessus.</p>
+<h2>📌 Historique des points résolus</h2>
+<ul>
+<li>~~dans la liste des événements, le commentaire était tronqué~~ → corrigé :
+  retour à la ligne automatique dans la cellule (22 rem) et infobulle au survol
+  avec le texte intégral.</li>
+</ul>
+</main>
+<script src="../mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true });</script>
+</body>
+</html>

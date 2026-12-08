@@ -465,11 +465,11 @@ POST soumis à `_verifier_origine()`), sans JavaScript :
 
 ```mermaid
 flowchart LR
-    I[\"icône 🗑️ de la carte<br/>ou de l'écran du dossier\"] --> G[\"GET /dossier/{id}/supprimer<br/>confirmation_suppression_dossier.html\"]
-    G -- \"Oui, supprimer\" --> P[\"POST /dossier/{id}/supprimer<br/>vérification Origin\"]
-    P --> R[\"DossierRepository.supprimer()<br/>DELETE événements puis dossier<br/>valider()\"]
-    R --> L[\"303 → / <br/>bandeau Dossier supprimé.\"]
-    G -- \"Non\" --> L2[\"retour contextuel :<br/>/ (liste) ou /dossier/{id}\"]
+    I["icône 🗑️ de la carte<br/>ou de l'écran du dossier"] --> G["GET /dossier/{id}/supprimer<br/>confirmation_suppression_dossier.html"]
+    G -- "Oui, supprimer" --> P["POST /dossier/{id}/supprimer<br/>vérification Origin"]
+    P --> R["DossierRepository.supprimer()<br/>DELETE événements puis dossier<br/>valider()"]
+    R --> L["303 → / <br/>bandeau Dossier supprimé."]
+    G -- "Non" --> L2["retour contextuel :<br/>/ (liste) ou /dossier/{id}"]
 ```
 
 Points clés :
@@ -514,8 +514,8 @@ main finirait par diverger :
 ```mermaid
 flowchart LR
     C["contexte de page_evenements<br/>page, total_pages, URLs"] --> M["macro paginateur(position, …)<br/>evenements.html"]
-    M -->|position = haut| N1["&lt;nav aria-label=&quot;Pagination des dossiers — haut&quot;&gt;<br/>avant le premier groupe de dates"]
-    M -->|position = bas| N2["&lt;nav aria-label=&quot;Pagination des dossiers — bas&quot;&gt;<br/>après le dernier groupe"]
+    M -->|position = haut| N1["nav « Pagination des dossiers — haut »<br/>avant le premier groupe de dates"]
+    M -->|position = bas| N2["nav « Pagination des dossiers — bas »<br/>après le dernier groupe"]
 ```
 
 Points clés :

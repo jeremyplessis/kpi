@@ -13,6 +13,9 @@ technique. Retour à l'[index général](../README.md).
 
 ## 🔗 Lectures croisées
 
+- Dans l'application, les liens « changements » et « documentation » de l'en-tête
+  ouvrent des pages HTML **locales** 📄 : elles s'affichent correctement mises en
+  forme, dans un nouvel onglet, même sans connexion internet.
 - Après avoir [saisi vos événements](saisie-suivi.md), consultez leurs effets dans
   le [tableau de bord KPI](consultation-kpi.md).
 - Les valeurs des listes déroulantes se règlent depuis la page « Listes », décrite

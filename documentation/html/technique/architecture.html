@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🏗️ Proposition d&#x27;architecture de l&#x27;application KPI</title>
+<style>
+@font-face {
+    font-family: "Fraunces";
+    font-style: normal;
+    font-weight: 600;
+    src: url("../polices/fraunces-600.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 400;
+    src: url("../polices/red-hat-display-400.woff2")
+        format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 700;
+    src: url("../polices/red-hat-display-700.woff2")
+        format("woff2");
+}
+
+:root {
+    --jaune: #ECD981;
+    --bleu: #C1D3CE;
+    --vert-clair: #D1CF95;
+    --vert: #879675;
+    --beige: #F4F2ED;
+    --sapin: #353F38;
+    --sapin-doux: #757B74;
+    --vert-fonce: #475836;
+    --bord-clair: #D0D3C5;
+    --encre: var(--sapin);
+    --encre-doux: var(--sapin-doux);
+    --fond: var(--beige);
+    --carte: #FBFBF9;
+    --bord: var(--bord-clair);
+    --accent: var(--vert-fonce);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Red Hat Display", "Segoe UI", system-ui,
+        -apple-system, sans-serif;
+    color: var(--encre);
+    background-color: var(--fond);
+    background-image:
+        linear-gradient(rgba(135, 150, 117, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(135, 150, 117, .07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    line-height: 1.5;
+}
+main.contenu {
+    max-width: 50em;
+    margin: 1.5rem auto 3rem;
+    padding: 1.5rem 2rem;
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(53, 63, 56, .08);
+}
+h1, h2 {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+}
+h1 {
+    border-bottom: 2px solid var(--bord);
+    padding-bottom: 0.3em;
+    letter-spacing: .01em;
+}
+h2 {
+    border-bottom: 1px solid var(--bord);
+    padding-bottom: 0.2em;
+    margin-top: 1.8em;
+}
+a {
+    color: var(--accent);
+}
+table {
+    border-collapse: collapse;
+    margin: 1em 0;
+}
+th, td {
+    border: 1px solid var(--bord);
+    padding: 0.4em 0.7em;
+}
+th {
+    background: #E3E8E3;
+}
+code {
+    background: #EAE6DC;
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+    font-size: 0.9em;
+}
+pre {
+    background: #EAE6DC;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+}
+pre code {
+    background: none;
+    padding: 0;
+}
+pre.mermaid {
+    background: none;
+    border: none;
+    padding: 0;
+    overflow: visible;
+    text-align: center;
+}
+blockquote {
+    border-left: 4px solid var(--vert);
+    margin: 1em 0;
+    padding: 0.2em 1em;
+    color: var(--encre-doux);
+}
+img {
+    max-width: 100%;
+}
+</style>
+</head>
+<body>
+<main class="contenu">
+<h1>🏗️ Proposition d'architecture de l'application KPI</h1>
+<p>Proposition soumise à validation avant tout développement. L'objectif : une application
+autonome, simple, qui remplace le classeur <code>KPI.xlsx</code> pour l'activité
+Cécile Plessis Photographe.</p>
+<h2>✅ Décisions actées (28 octobre 2026)</h2>
+<ul>
+<li><strong>Interface</strong> : application web locale (FastAPI + Jinja2 + HTMX) ;</li>
+<li><strong>Déploiement</strong> : un seul ordinateur, lancement par icône de bureau ;</li>
+<li><strong>Google Analytics</strong> : Cécile a un accès administrateur à la propriété GA4, le
+  connecteur pourra être branché à l'étape 5 ;</li>
+<li><strong>Indicateurs en construction</strong> (« Nombre de visiteurs GA », « Nombre de
+  conversions ») : reportés à plus tard, le mode de calcul n'est pas encore défini.
+  L'architecture prévoit leur ajout ultérieur sans refonte.</li>
+</ul>
+<h2>🧰 Choix techniques proposés</h2>
+<table>
+<thead>
+<tr>
+<th>Composant</th>
+<th>Choix proposé</th>
+<th>Pourquoi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Langage</td>
+<td>Python 3.13</td>
+<td>Conforme au projet</td>
+</tr>
+<tr>
+<td>Base de données</td>
+<td>SQLite (fichier unique <code>kpi.sqlite3</code>)</td>
+<td>Aucun serveur, sauvegarde = copie de fichier, embarquée dans Python</td>
+</tr>
+<tr>
+<td>Interface</td>
+<td>Application web locale (FastAPI + Jinja2 + HTMX)</td>
+<td>Interface conviviale et moderne, aucune installation côté utilisatrice, PDF et graphiques faciles</td>
+</tr>
+<tr>
+<td>PDF</td>
+<td>WeasyPrint (rendu HTML vers PDF)</td>
+<td>Les écrans et les PDF partagent les mêmes gabarits ; mise en page riche</td>
+</tr>
+<tr>
+<td>Graphiques</td>
+<td>Chart.js (écrans)</td>
+<td>Interactif, léger</td>
+</tr>
+<tr>
+<td>Google Analytics</td>
+<td>API GA4 (bibliothèque <code>google-analytics-data</code>)</td>
+<td>Standard, relevés mensuels automatisables</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>unittest (bibliothèque standard)</td>
+<td>Conforme aux habitudes du projet</td>
+</tr>
+</tbody>
+</table>
+<h3>Pourquoi une application web locale plutôt qu'une application de bureau</h3>
+<p>Deux options étaient envisageables :</p>
+<ol>
+<li><strong>Application de bureau</strong> (PySide6/Qt ou Tkinter) : fenêtre native, mais interfaces
+   moins souples pour des tableaux de bord, PDF et graphiques plus laborieux, look daté
+   avec Tkinter.</li>
+<li><strong>Application web locale</strong> : l'application démarre un petit serveur sur l'ordinateur
+   et s'utilise dans le navigateur (aucune connexion internet nécessaire). C'est le choix
+   recommandé car la convivialité de la saisie et la richesse des écrans KPI
+   (tableaux, graphiques, filtres, export PDF) y sont bien plus simples à obtenir.
+   C'est aussi le plus évolutif si un jour l'outil doit devenir multi-entreprises ou
+   accessible à distance.</li>
+</ol>
+<p>Pour l'utilisatrice, le résultat concret : une icône « KPI » sur le bureau qui ouvre le
+navigateur sur l'application. Un script de lancement (et éventuellement un service
+système) masque totalement le serveur.</p>
+<p><strong>Vue d'ensemble des composants</strong> :</p>
+<pre class="mermaid">flowchart TB
+    subgraph poste[&quot;💻 Poste de l'utilisatrice (écoute sur 127.0.0.1 uniquement)&quot;]
+        NAV[&quot;🌐 Navigateur&lt;br/&gt;HTMX + Chart.js&quot;]
+        SERVEUR[&quot;🐍 FastAPI + Jinja2&lt;br/&gt;src/kpi/web/routes.py&quot;]
+        MOTEUR[&quot;🧮 Moteur de calcul des KPI&lt;br/&gt;src/kpi/kpi/indicateurs.py&quot;]
+        BDD[&quot;🗄️ SQLite&lt;br/&gt;kpi.sqlite3&quot;]
+        PDF[&quot;📄 WeasyPrint&lt;br/&gt;export PDF&quot;]
+    end
+    GA4[&quot;☁️ API Google Analytics 4&lt;br/&gt;(étape 5 : compte de service)&quot;]
+    NAV &lt;--&gt; SERVEUR
+    SERVEUR --&gt; MOTEUR
+    MOTEUR &lt;--&gt; BDD
+    SERVEUR --&gt; PDF
+    GA4 -. &quot;relevés mensuels (futur connecteur)&quot; .-&gt; BDD
+</pre>
+<h2>🌳 Arborescence du projet</h2>
+<pre><code>kpi/
+├── documentation/
+│   ├── technique/               # Documentation technique (ce volet)
+│   │   ├── analyse-classeur-excel.md
+│   │   ├── architecture.md   # ce document
+│   │   ├── import-initial.md
+│   │   └── README.md         # table des matières du volet
+│   └── utilisateur/             # Guides utilisateur (au fil du développement)
+│       └── …
+├── src/
+│   └── kpi/
+│       ├── __init__.py
+│       ├── app.py               # Point d'entrée CLI : démarre le serveur et ouvre le navigateur
+│       ├── bdd/
+│       │   ├── __init__.py
+│       │   ├── connexion.py     # Ouverture/initialisation de la base SQLite (schéma)
+│       │   └── modeles.py       # Classes d'accès aux données (pattern repository)
+│       ├── suivi.py             # Modèle métier EvenementSuivi
+│       ├── kpi/
+│       │   ├── __init__.py
+│       │   └── indicateurs.py    # Classe de base Indicateur + les 6 indicateurs (registre)
+│       └── web/
+│           ├── __init__.py
+│           ├── routes.py        # Toutes les routes FastAPI (saisie, listes, KPI)
+│           └── gabarits/        # Templates HTML (Jinja2)
+│               ├── base.html
+│               ├── saisie.html
+│               ├── confirmation_suppression.html
+│               ├── listes.html
+│               ├── kpi.html
+│               └── kpi_ghosting.html
+├── tests/
+│   ├── test_bdd.py              # Base de données et repositories
+│   ├── test_calculs_kpi.py      # Règles de calcul des indicateurs
+│   ├── test_import_excel.py     # Import du classeur (jeu synthétique)
+│   ├── test_web.py              # Écran de saisie et listes
+│   ├── test_kpi_web.py          # Écran de consultation des KPI
+│   └── test_lanceur.py          # Script de lancement KPI.command
+├── outils/
+│   └── import_initial.py       # Import du classeur KPI.xlsx (une fois)
+├── openspec/                    # Spécifications (propositions, changes, archives)
+├── README.md
+├── AGENTS.md
+└── pyproject.toml
+</code></pre>
+<blockquote>
+<p>La structure ci-dessus est la <strong>structure réelle</strong> du dépôt (les modules
+<code>referentiels.py</code>, <code>ga.py</code>, <code>rapports.py</code> prévus dans la proposition initiale
+n'ont pas été créés : les référentiels vivent dans <code>bdd/modeles.py</code>, les relevés
+GA sont de simples tables alimentées par l'import, et l'export PDF est prévu
+à l'étape 4 — voir la feuille de route ci-dessous).</p>
+</blockquote>
+<h2>🗄️ Modèle de données SQLite</h2>
+<p>Schéma relationnel complet (défini dans <code>src/kpi/bdd/connexion.py</code>, variable <code>SCHEMA</code>) :</p>
+<pre class="mermaid">erDiagram
+    personne ||--o{ suivi_activite : &quot;subit&quot;
+    personne ||--o{ dossier : &quot;ouvre&quot;
+    statut_contact ||--o{ personne : &quot;porte le statut (98)&quot;
+    prestation ||--o{ dossier : &quot;concerne (couple nom + détail)&quot;
+    dossier ||--o{ suivi_activite : &quot;regroupe&quot;
+    canal ||--o{ suivi_activite : &quot;canal entrant&quot;
+    canal ||--o{ suivi_activite : &quot;canal de réponse&quot;
+    provenance ||--o{ suivi_activite : &quot;vient de&quot;
+    prestation ||--o{ suivi_activite : &quot;porte sur (couple nom + détail)&quot;
+    action ||--o{ suivi_activite : &quot;action public&quot;
+    action ||--o{ suivi_activite : &quot;action photographe&quot;
+    personne {
+        int id PK
+        text nom
+        text telephone
+        text email
+        int statut_contact_id FK &quot;statut stocké (98)&quot;
+        text date_passage_client
+        int actif
+    }
+    prestation {
+        int id PK
+        text nom
+        text detail &quot;NULL = nom seul&quot;
+        int actif
+    }
+    dossier {
+        int id PK
+        int personne_id FK
+        int prestation_id FK &quot;couple (nom, détail)&quot;
+        text date_ouverture
+        text libelle
+    }
+    suivi_activite {
+        int id PK
+        text date
+        int ordre_saisie
+        int personne_id FK
+        int action_public_id FK
+        int canal_id FK
+        int provenance_id FK
+        int prestation_id FK &quot;couple (nom, détail)&quot;
+        int action_photographe_id FK
+        int canal2_id FK
+        int dossier_id FK
+        text commentaire
+    }
+    ga_visiteurs {
+        int annee PK
+        int mois PK
+        int visiteurs
+        text origine
+        text date_maj
+    }
+    ga_canaux {
+        int annee PK
+        int mois PK
+        text canal PK
+        int visiteurs
+        text origine
+        text date_maj
+    }
+    ga_requetes {
+        int annee PK
+        int mois PK
+        text requete PK
+        int occurrences
+        text origine
+        text date_maj
+    }
+</pre>
+<h3>Tables de référence (issues de l'onglet <code>Listes</code>)</h3>
+<p>Chaque référentiel est éditable dans l'application (écran de paramétrage), avec une
+colonne <code>actif</code> pour désactiver une valeur sans perdre l'historique.</p>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Contenu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>canal</code></td>
+<td>formulaire de contact, instagram, mail, téléphone, whatsapp, sms, calendly, mariages.net, studio, réservation site, réservation en ligne, formulaire + insta, autre</td>
+</tr>
+<tr>
+<td><code>provenance</code></td>
+<td>Google, Instagram, FB, Bouche à oreille, Prestataires, photographe, Galerie/Expo, exposition, Crèche ?, fourmillart, autre</td>
+</tr>
+<tr>
+<td><code>statut_contact</code></td>
+<td>prospect, client — référencé par la <strong>personne</strong> (98)</td>
+</tr>
+<tr>
+<td><code>prestation</code></td>
+<td>entité (nom, détail) : chaque couple « Mariage — Famille », « Séances », … est une ligne unique (98) ; un nom sans détail reste une ligne valide</td>
+</tr>
+<tr>
+<td><code>action</code></td>
+<td>Liste unique des actions (Demande, Paiement, RDV, Relance, Refus, Réservation, Réponse, Devis, Confirmation…), utilisée à la fois pour l'action du public et celle du photographe</td>
+</tr>
+<tr>
+<td><code>personne</code></td>
+<td>Personnes créées automatiquement à la saisie (nom, téléphone et email facultatifs, date de passage client datée automatiquement — D2)</td>
+</tr>
+</tbody>
+</table>
+<h3>Table principale</h3>
+<p><code>suivi_activite</code> : un enregistrement = un événement du parcours d'une personne.</p>
+<table>
+<thead>
+<tr>
+<th>Colonne</th>
+<th>Type</th>
+<th>Remarque</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>INTEGER PK</td>
+<td></td>
+</tr>
+<tr>
+<td>date</td>
+<td>DATE</td>
+<td>obligatoire</td>
+</tr>
+<tr>
+<td>ordre_saisie</td>
+<td>INTEGER</td>
+<td>rang de saisie (défini par l'import), départage des égalités</td>
+</tr>
+<tr>
+<td>personne_id</td>
+<td>FK</td>
+<td>obligatoire</td>
+</tr>
+<tr>
+<td>action_public_id</td>
+<td>FK</td>
+<td>peut être vide</td>
+</tr>
+<tr>
+<td>canal_id</td>
+<td>FK</td>
+<td></td>
+</tr>
+<tr>
+<td>provenance_id</td>
+<td>FK</td>
+<td></td>
+</tr>
+<tr>
+<td>prestation_id</td>
+<td>FK</td>
+<td>couple (nom, détail) de la prestation (98)</td>
+</tr>
+<tr>
+<td>action_photographe_id</td>
+<td>FK</td>
+<td></td>
+</tr>
+<tr>
+<td>canal2_id</td>
+<td>FK vers canal</td>
+<td></td>
+</tr>
+<tr>
+<td>dossier_id</td>
+<td>FK vers dossier, nullable</td>
+<td>dossier regroupant la demande (D2)</td>
+</tr>
+<tr>
+<td>commentaire</td>
+<td>TEXT</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><code>Année</code> et <code>Mois</code> ne sont pas stockés : déduits de <code>date</code> par des vues ou lors des
+calculs. Le suivi d'une entreprise est stocké tel quel ; l'ajout d'une colonne
+<code>entreprise_id</code> plus tard est envisageable si l'outil doit suivre plusieurs activités.</p>
+<h3>📂 Dossiers : contacts et parcours (D2)</h3>
+<p>Un <strong>dossier</strong> représente une demande et les événements qui en découlent. Il
+est porté par la table <code>dossier</code> (<code>personne_id</code>, <code>prestation_id</code> nullable,
+<code>date_ouverture</code>, <code>libelle</code> nullable) et référencé par
+<code>suivi_activite.dossier_id</code>. Les règles vivent dans
+<code>SuiviRepository._resoudre_dossier()</code> :</p>
+<pre class="mermaid">flowchart TD
+    E[&quot;Événement enregistré&quot;] --&gt; D{&quot;dossier du contexte&lt;br/&gt;(champ caché) ?&quot;}
+    D -- oui --&gt; A[&quot;rattaché à ce dossier&quot;]
+    D -- non --&gt; B{&quot;action ∈ Demande,&lt;br/&gt;Réservation ?&quot;}
+    B -- oui --&gt; C[&quot;nouveau dossier créé&lt;br/&gt;(date = événement, prestation reprise)&quot;]
+    B -- non --&gt; F{&quot;dossier ouvert&lt;br/&gt;pour la personne ?&quot;}
+    F -- oui --&gt; G[&quot;rattaché au dossier ouvert&lt;br/&gt;le plus récent&quot;]
+    F -- non --&gt; H[&quot;dossier_id = NULL&quot;]
+</pre>
+<p>Un dossier est <strong>ouvert</strong> tant qu'aucun de ses événements n'a
+<code>action_public = « Refus »</code> ni <code>action_photographe = « Confirmation »</code>
+(clôture) — voir <code>DossierRepository.ouvert_pour()</code>.</p>
+<p>À la saisie :</p>
+<ul>
+<li>les champs <strong>Téléphone</strong> et <strong>Email</strong> du formulaire ne sont enregistrés que
+  si la personne est nouvelle (jamais écrasés ensuite) ; un téléphone déjà
+  porté par une autre personne est refusé (<code>TelephoneUtiliseeError</code>, index
+  unique partiel <code>idx_personne_telephone</code>) ;</li>
+<li>la liste déroulante <strong>Dossier</strong> a disparu du formulaire (105) : le
+  rattachement ne se saisit pas. Depuis l'écran d'un dossier
+  (<code>?dossier=N</code>), le contexte voyage en champ caché
+  (<code>&lt;input type="hidden" name="dossier"&gt;</code> dans <code>saisie.html</code>) et
+  l'événement rejoint ce dossier, même pour une « Demande » ; sans
+  contexte, les règles ci-dessus s'appliquent. À la modification
+  (<code>modifier_evenement()</code>), le <code>dossier_id</code> stocké prime sur toute
+  valeur postée : le rattachement d'un événement est immuable ;</li>
+<li>le premier événement au statut « client » date
+  <code>personne.date_passage_client</code> (jamais écrasé).</li>
+</ul>
+<p>Les colonnes D2 sont ajoutées par migration idempotente dans
+<code>_migrer_schema()</code> (pattern <code>PRAGMA table_info</code> déjà utilisé pour
+<code>ordre_saisie</code>) : les bases existantes gardent <code>dossier_id</code> NULL partout et
+aucun événement n'est modifié.</p>
+<h4>🔄 Cycle de vie et fermeture explicite (amendement R1-R7)</h4>
+<p>La fermeture d'un dossier est <strong>explicite</strong> : colonnes <code>fermeture_motif</code>
+(<code>Confirmation</code>, <code>Refus</code> ou <code>Ghost</code>) et <code>fermeture_date</code> sur <code>dossier</code>
+(migration idempotente, toujours NULL pour un dossier ouvert).</p>
+<pre class="mermaid">stateDiagram-v2
+    [*] --&gt; Ouvert : « + Dossier » ou Demande/Réservation
+    Ouvert --&gt; FermeConfirmation : événement Confirmation ou Paiement
+    Ouvert --&gt; FermeRefus : événement Refus
+    Ouvert --&gt; FermeGhost : bouton « Ghost » (manuel)
+    FermeConfirmation --&gt; Ouvert : nouvel événement (réouverture)
+    FermeRefus --&gt; Ouvert : nouvel événement (réouverture)
+    FermeGhost --&gt; Ouvert : nouvel événement (réouverture)
+</pre>
+<ul>
+<li><strong>Confirmation / Refus / Paiement</strong> : déduits des événements (règles D2,
+  Paiement ajouté par la demande 89), les colonnes sont renseignées à
+  l'enregistrement (<code>SuiviRepository._maj_fermeture_dossier()</code>).</li>
+<li><strong>Ghost</strong> : fermeture manuelle uniquement (<code>POST /dossier/{id}/ghost</code>),
+  le contact ne répond plus.</li>
+<li><strong>Réouverture</strong> : l'ajout d'un événement à un dossier fermé efface sa
+  fermeture (<code>DossierRepository.rouvrir_si_ferme()</code>).</li>
+<li><strong>État affiché</strong> : motif de fermeture si fermé, sinon dernier événement
+  marquant (Réservation, RDV, Devis, Paiement), sinon « Demande »
+  (<code>DossierRepository.etat_affichage()</code>, avec repli par événement pour
+  les dossiers hérités sans colonnes).</li>
+</ul>
+<h4>🔄 Cycle de vie prospect → client (89)</h4>
+<p>Un dossier est <strong>abouti</strong> s'il est fermé et contient au moins un événement
+avec action photographe « Confirmation » ou « Paiement »
+(<code>DossierRepository.ACTIONS_ABOUTISSANTES</code>, <code>est_abouti()</code>). Toute
+personne d'un dossier abouti passe <strong>automatiquement et définitivement</strong>
+en statut « client » :</p>
+<ul>
+<li><strong>Déclencheur en direct</strong> : après application des règles de fermeture,
+  le crochet <code>SuiviRepository._maj_passage_client_dossier()</code> inscrit
+  <code>personne.date_passage_client = dossier.fermeture_date</code> si elle est
+  NULL (<code>PersonneRepository.enregistrer_passage_client()</code>, retourne
+  désormais un booléen d'écriture). Il couvre aussi le cas d'un Paiement
+  ajouté à un dossier <strong>déjà fermé</strong> (Ghost ou Refus) : le dossier devient
+  abouti sans être refermé.</li>
+<li><strong>Statut stocké (98)</strong> : le statut vit sur la personne
+  (<code>personne.statut_contact_id</code>, lu par
+  <code>DossierRepository.statut_personne()</code>) ; les événements ne portent
+  plus de statut. Il évolue par le passage client automatique (la date
+  l'emporte et le statut devient « client », définitif) et par la
+  modification manuelle du dossier
+  (<code>PersonneRepository.definir_statut()</code>, qui refuse la rétrogradation
+  d'une cliente). Les indicateurs « par statut » lisent ce statut
+  stocké (jointure à la lecture, champ <code>statut_personne</code> des
+  événements, défaut « prospect »).</li>
+<li><strong>Reprise des données existantes</strong> :
+  <code>DossierRepository.reprendre_dossiers_aboutis() -&gt; (nb fermés, nb
+  clientes)</code> est appelée au démarrage par
+  <code>ApplicationWeb._reprendre_cycle_vie()</code>, juste après le rattachement
+  des orphelins : les dossiers ouverts contenant un événement aboutissant
+  sont fermés (motif « Confirmation », daté du <strong>premier</strong> de ces
+  événements — même dateur que le déclencheur en direct), puis les
+  personnes des dossiers aboutis reçoivent la date de fermeture. La passe
+  est <strong>idempotente</strong> : <code>fermer()</code> n'écrit que si le dossier est ouvert,
+  <code>enregistrer_passage_client()</code> n'écrit que si la date est NULL.</li>
+</ul>
+<pre class="mermaid">flowchart TD
+    A[Événement ajouté / modifié] --&gt; B[&quot;_maj_fermeture_dossier&quot;]
+    B --&gt;|Refus public| C[fermer motif Refus]
+    B --&gt;|Confirmation ou Paiement photographe| D[&quot;fermer motif Confirmation&quot;]
+    B --&gt;|autre| E[rouvrir_si_ferme]
+    C &amp; D &amp; E --&gt; F{&quot;est_abouti ?&lt;/br&gt;fermé + Confirmation/Paiement&quot;}
+    F --&gt;|oui| G[&quot;date_passage_client = fermeture_date&lt;br/&gt;(si NULL)&quot;]
+    F --&gt;|non| H[aucun passage client]
+    G --&gt; I[&quot;statut_derive = « client »&lt;br/&gt;définitif&quot;]
+</pre>
+<h4>🏷️ Étiquettes du type de personne (prospect / client)</h4>
+<p>Le statut dérivé de la personne (<code>DossierRepository.statut_derive()</code> :
+« client » définitif dès que <code>date_passage_client</code> est renseignée, sinon
+dernier statut connu de ses événements — cycle de vie 89) s'affiche sous
+forme d'étiquette colorée dans la liste des dossiers (<code>evenements.html</code>,
+carte) et dans l'en-tête de l'écran du dossier (<code>dossier_detail.html</code>, à
+côté de l'étiquette « État »). La classe CSS est choisie par le filtre
+Jinja2 <code>classe_statut</code> (<code>src/kpi/web/routes.py</code>), ce qui centralise la
+règle :</p>
+<table>
+<thead>
+<tr>
+<th>Statut</th>
+<th>Classe</th>
+<th>Couleurs (palette officielle)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>client</code></td>
+<td><code>badge badge-client</code></td>
+<td>fond #E8E6D0, bord #ABA857, texte #475836 (nuances de vert)</td>
+</tr>
+<tr>
+<td><code>prospect</code></td>
+<td><code>badge badge-prospect</code></td>
+<td>fond #F1E3A1, bord #DAB941, texte #353F38 (nuances de jaune, texte sapin pour la lisibilité)</td>
+</tr>
+<tr>
+<td>autre / absent</td>
+<td><code>badge</code></td>
+<td>étiquette neutre, libellé « statut inconnu »</td>
+</tr>
+</tbody>
+</table>
+<p>La comparaison ignore la casse et les espaces ; toutes les couleurs
+proviennent de la charte graphique (spécification <code>charte-graphique</code>).</p>
+<pre class="mermaid">flowchart LR
+    S[statut_derive&lt;br/&gt;personne] --&gt; F[&quot;filtre classe_statut&quot;]
+    F --&gt;|client| B1[&quot;badge-client 🟢&quot;]
+    F --&gt;|prospect| B2[&quot;badge-prospect 🟡&quot;]
+    F --&gt;|inconnu / vide| B3[&quot;badge neutre&quot;]
+    B1 &amp; B2 &amp; B3 --&gt; L[Liste des dossiers&lt;br/&gt;+ écran du dossier]
+</pre>
+<h4>🎨 Code couleur du statut des dossiers (92)</h4>
+<p>Chaque carte de la liste porte un liseré gauche de 4 px dont la couleur,
+issue exclusivement de la palette officielle, code le statut du dossier.
+L'onglet de navigation vers « / » est libellé « Dossiers » (anciennement
+« Evénements ») ; routes et identifiants internes sont inchangés.</p>
+<p>La classe CSS est choisie par le filtre Jinja2 <code>classe_etat_dossier</code>
+(<code>src/kpi/web/routes.py</code>, même mécanisme que <code>classe_statut</code>) à partir
+des champs de la carte (<code>ferme</code>, <code>etat</code>, signaux) — aucune requête SQL
+supplémentaire :</p>
+<table>
+<thead>
+<tr>
+<th>Priorité</th>
+<th>Statut</th>
+<th>Classe</th>
+<th>Liseré / fond (palette)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>ghosté (fermé, motif Ghost)</td>
+<td><code>carte-ghoste</code></td>
+<td>#DAB941 / #F1EAC9 (jaune)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>fermé (Confirmation, Refus)</td>
+<td><code>carte-ferme</code></td>
+<td>#B4B6B1 / #EAE6DC, texte #757B74 (neutre)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>candidat au ghosting</td>
+<td><code>carte-candidat-ghost</code></td>
+<td>#DAB941 / #F1E3A1 (jaune)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>sans mouvement</td>
+<td><code>carte-sans-mouvement</code></td>
+<td>#92AFA6 / #E3E8E3 (bleu)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>en cours</td>
+<td><code>carte-en-cours</code></td>
+<td>#ABB59D / #D0D3C5 (vert)</td>
+</tr>
+</tbody>
+</table>
+<p>Le candidat au ghosting et le dossier ghosté partagent la famille jaune
+(le candidat est en route vers le ghosting) ; les badges texte et la
+nuance de fond les distinguent. Les signaux d'inactivité ne marquent que
+les dossiers ouverts (R8), donc jamais en conflit avec les statuts
+fermés. L'en-tête de l'écran du dossier (<code>dossier_detail.html</code>) reprend
+le même liseré : <code>page_dossier()</code> marque donc aussi les signaux de sa
+carte via <code>_marquer_signaux()</code>.</p>
+<pre class="mermaid">flowchart LR
+    C[carte du dossier&lt;br/&gt;ferme / etat / signaux] --&gt; F[&quot;filtre&lt;br/&gt;classe_etat_dossier&quot;]
+    F --&gt;|fermé + Ghost| G1[&quot;carte-ghoste 🟡&quot;]
+    F --&gt;|fermé| G2[&quot;carte-ferme ⚪&quot;]
+    F --&gt;|candidat ghost| G3[&quot;carte-candidat-ghost 🟡&quot;]
+    F --&gt;|sans mouvement| G4[&quot;carte-sans-mouvement 🔵&quot;]
+    F --&gt;|ouvert| G5[&quot;carte-en-cours 🟢&quot;]
+    G1 &amp; G2 &amp; G3 &amp; G4 &amp; G5 --&gt; L[Liste des dossiers&lt;br/&gt;+ en-tête du dossier]
+</pre>
+<h4>⏰ Signaux d'inactivité et paramètres (R1-R7)</h4>
+<p>Deux seuils indépendants, stockés dans la table <code>parametre</code>
+(<code>nom TEXT PRIMARY KEY, valeur TEXT</code>) et modifiables par l'utilisatrice :</p>
+<table>
+<thead>
+<tr>
+<th>Paramètre</th>
+<th>Défaut</th>
+<th>Effet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>seuil_alerte_jours</code></td>
+<td>7</td>
+<td>surbrillance « sans mouvement » de la carte</td>
+</tr>
+<tr>
+<td><code>seuil_inactivite_jours</code></td>
+<td>30</td>
+<td>badge « candidat au ghosting »</td>
+</tr>
+</tbody>
+</table>
+<p>Les deux signaux sont <strong>disjoints</strong> (R8) : au-delà du seuil de ghosting,
+le badge « candidat au ghosting » remplace la surbrillance et le dossier
+quitte la catégorie « sans mouvement » (décompte et vue filtrée).</p>
+<p>Le bandeau d'alertes de l'écran « Dossiers » compte les deux listes
+(<code>DossierRepository.compter_alertes()</code>), indépendamment des filtres, et
+chacune s'ouvre en un clic (<code>/?alerte=sans_mouvement</code> ou
+<code>/?alerte=candidat_ghost</code>) : ce sont des filtres présélectionnés de la
+liste des dossiers. Un dossier fermé n'alerte plus.</p>
+<h4>🔙 Rattachement rétroactif des orphelins (R1-R7)</h4>
+<p>Les événements sans dossier (données du classeur importées avant D2)
+sont rattachés <strong>automatiquement au démarrage de l'application web</strong>
+(<code>ApplicationWeb._rattacher_orphelins()</code>, idempotent — seuls les
+événements encore orphelins sont traités, trouvés via l'index
+<code>idx_suivi_dossier</code>). La logique vit dans
+<code>DossierRepository.rattacher_orphelins()</code> : rejeu des règles
+d'ouverture/rattachement par personne dans l'ordre de saisie, tout
+événement antérieur à une demande ouvre un dossier implicite — aucun
+événement n'est perdu. L'outil <code>outils/rattacher_dossiers.py</code> reste
+disponible pour un rapport sans écriture (<code>--dry-run</code>).</p>
+<h4>🗑️ Suppression d'un dossier depuis la liste (93)</h4>
+<p>Chaque carte de la liste porte une <strong>icône corbeille</strong> qui mène à une
+page de confirmation avant toute suppression. Le flux reprend le
+pattern éprouvé de la suppression d'événement (GET de confirmation,
+POST soumis à <code>_verifier_origine()</code>), sans JavaScript :</p>
+<pre class="mermaid">flowchart LR
+    I[&quot;icône 🗑️ de la carte&lt;br/&gt;ou de l'écran du dossier&quot;] --&gt; G[&quot;GET /dossier/{id}/supprimer&lt;br/&gt;confirmation_suppression_dossier.html&quot;]
+    G -- &quot;Oui, supprimer&quot; --&gt; P[&quot;POST /dossier/{id}/supprimer&lt;br/&gt;vérification Origin&quot;]
+    P --&gt; R[&quot;DossierRepository.supprimer()&lt;br/&gt;DELETE événements puis dossier&lt;br/&gt;valider()&quot;]
+    R --&gt; L[&quot;303 → / &lt;br/&gt;bandeau Dossier supprimé.&quot;]
+    G -- &quot;Non&quot; --&gt; L2[&quot;retour contextuel :&lt;br/&gt;/ (liste) ou /dossier/{id}&quot;]
+</pre>
+<p>Points clés :</p>
+<ul>
+<li><strong>Cascade complète</strong> (<code>DossierRepository.supprimer()</code> dans
+  <code>src/kpi/bdd/modeles.py</code>) : le dossier <strong>et tous ses événements</strong>
+  sont supprimés dans la même transaction. La personne est conservée.
+  Des événements détachés seraient reconstruits en dossier au
+  démarrage suivant par <code>rattacher_orphelins()</code> (R1-R7) : la cascade
+  est donc la seule sémantique cohérente ;</li>
+<li><strong>Icône sans lien imbriqué</strong> : un <code>&lt;a&gt;</code> ne peut pas contenir un
+  autre <code>&lt;a&gt;</code> ; chaque carte est donc enveloppée dans un
+  <code>&lt;article class="enveloppe-carte-dossier"&gt;</code> qui porte la classe de
+  statut (liseré conservé), contenant le lien principal et le
+  lien-icône positionné en absolu (<code>aria-label</code> explicite). Le
+  code couleur de la demande 92 est inchangé. L'écran du dossier
+  (<code>dossier_detail.html</code>) porte la même icône en flux, à droite du
+  nom de la personne dans son en-tête (même lien, même
+  <code>aria-label</code>, <code>position: static</code>) ;</li>
+<li><strong>Comptage des événements</strong> : la page de confirmation utilise
+  <code>SuiviRepository.lister_par_dossier()</code> (longueur de la liste) pour
+  annoncer précisément ce qui sera supprimé ;</li>
+<li><strong>Retour contextuel</strong> : l'icône de l'écran du dossier passe
+  <code>?retour=dossier</code> ; le lien « Non » de la confirmation ramène
+  alors à <code>/dossier/{id}</code> (« Non, revenir au dossier »), sinon à
+  « / » (« Non, revenir aux dossiers ») ;</li>
+<li><strong>Sécurité</strong> : 404 si dossier inconnu, 403 si <code>Origin</code> externe,
+  <code>valider()</code> / <code>annuler()</code> autour de la transaction ;</li>
+<li><strong>Indicateurs</strong> : les événements supprimés disparaissent des KPI
+  (un dossier supprimé est une erreur de saisie) ; aucun indicateur
+  n'est modifié.</li>
+</ul>
+<h4>📄 Paginateur dupliqué en haut et en bas (95)</h4>
+<p>La barre de pagination de la liste des dossiers (5 dates par page,
+<code>page_evenements</code> dans <code>src/kpi/web/routes.py</code>) s'affiche désormais
+<strong>en haut et en bas</strong> de la liste. Le bloc <code>&lt;nav class="pagination"&gt;</code>
+vit dans une <strong>macro Jinja2</strong> (<code>paginateur()</code>) définie dans
+<code>evenements.html</code> et appelée deux fois — une copie HTML dupliquée à la
+main finirait par diverger :</p>
+<pre class="mermaid">flowchart LR
+    C[&quot;contexte de page_evenements&lt;br/&gt;page, total_pages, URLs&quot;] --&gt; M[&quot;macro paginateur(position, …)&lt;br/&gt;evenements.html&quot;]
+    M --&gt;|position = haut| N1[&quot;nav « Pagination des dossiers — haut »&lt;br/&gt;avant le premier groupe de dates&quot;]
+    M --&gt;|position = bas| N2[&quot;nav « Pagination des dossiers — bas »&lt;br/&gt;après le dernier groupe&quot;]
+</pre>
+<p>Points clés :</p>
+<ul>
+<li><strong>Deux <code>&lt;nav&gt;</code> distincts pour l'accessibilité</strong> : chaque appel reçoit
+  un <code>aria-label</code> différencié, sinon deux régions de navigation
+  identiques se confondent au lecteur d'écran ;</li>
+<li><strong>Icônes vectorielles type lecteur multimédia (amendements du
+  test manuel)</strong> : les glyphes Unicode ⏮ ◀ ▶ ⏭ sont remplacés par
+  des <strong>SVG inline</strong> (triangles seuls pour précédente/suivante,
+  triangle + barre pour première/dernière) sur des <strong>boutons
+  ronds</strong> — le glyphe Unicode varie selon l'OS (émojis colorés hors
+  charte sur certains systèmes), le SVG est identique partout.
+  Couleur par <code>currentColor</code> (<code>--accent</code>), aucune police ni
+  dépendance externe. Le <strong>texte reste le fallback
+  systématique</strong> : <code>aria-label</code> + <code>title</code> sur le <code>&lt;a&gt;</code>, SVG
+  <code>aria-hidden="true"</code> — l'icône n'est jamais seule porteuse du
+  sens. Les <code>&lt;a&gt;</code> gardent la sémantique de liens (navigation GET,
+  pas de JavaScript) ;</li>
+<li><strong>Liens « première / dernière page » (amendement du test
+  manuel)</strong> : la route fournit <code>url_page_premiere</code>
+  (<code>_url_page(_requete, 1)</code>) et <code>url_page_derniere</code>
+  (<code>_url_page(_requete, _total_pages)</code>), calculées par le même
+  <code>_url_page()</code> (filtres conservés) ;</li>
+<li><strong>Boutons toujours visibles, grisés et inertes sans effet
+  (amendement du test manuel)</strong> : les quatre boutons restent
+  rendus sur une liste multi-pages ; sans effet, le <code>&lt;a&gt;</code> devient
+  un <code>&lt;span class="desactive" aria-disabled="true"&gt;</code> <strong>sans
+  <code>href</code></strong> — inerte naturellement (non cliquable, non focusable,
+  aucun JavaScript), grisé avec la palette (bord <code>--bord</code>, icône
+  <code>--encre-doux</code>), sans survol. « Première page » et « Page
+  précédente » sont inertes en page 1, « Page suivante » et
+  « Dernière page » sur la dernière page ;</li>
+<li><strong>Aucun changement de calcul</strong> : pagination (clamp de la page,
+  conservation des filtres dans les URLs) inchangée côté Python, la
+  macro consomme les variables existantes du contexte ;</li>
+<li><strong>Toujours conditionnés par <code>total_pages &gt; 1</code></strong> et par la présence
+  de groupes : page unique ou liste vide ⇒ aucun paginateur.</li>
+</ul>
+<h3>✏️ Modification des informations d'un dossier (98)</h3>
+<p>Les informations d'un dossier <strong>hors événements</strong> se corrigent sans
+toucher à l'historique : une icône ✏️ à côté de l'icône de suppression
+dans l'en-tête de l'écran du dossier, et la même icône sur chaque carte
+de la liste, ouvrent
+le formulaire <code>/dossier/&lt;id&gt;/modifier</code> (gabarit
+<code>modifier_dossier.html</code>) :</p>
+<table>
+<thead>
+<tr>
+<th>Bloc</th>
+<th>Champs</th>
+<th>Règles</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Personne</td>
+<td>nom (<strong>figé</strong>, pas de réaffectation), téléphone, email, statut</td>
+<td>téléphone unique hors personne courante ; une cliente ne peut pas redevenir « prospect » (passage client définitif)</td>
+</tr>
+<tr>
+<td>Prestation</td>
+<td>nom, détail</td>
+<td>obligatoires en nom ; le couple (nom, détail) inconnu est créé automatiquement (<code>ReferentielRepository.obtenir_ou_creer_couple()</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>L'enregistrement (<code>POST /dossier/&lt;id&gt;/modifier</code>, origine vérifiée)
+met à jour <code>personne</code> (coordonnées, statut stocké) et
+<code>dossier.prestation_id</code> (le couple), puis redirige avec un bandeau
+« Dossier modifié. » ; en cas d'erreur le
+formulaire est réaffiché avec les valeurs saisies (statut 400).</p>
+<p><strong>Retour contextuel</strong> : « Enregistrer » (succès), « Annuler » et
+« Fermer » ramènent à l'écran
+du dossier, sauf quand le formulaire a été ouvert depuis l'icône ✏️
+d'une carte — son lien porte alors <code>retour=liste</code> (même convention que
+le <code>retour=dossier</code> de la suppression, 93) et le retour ramène à la
+liste. Le paramètre est propagé par un champ caché pour rester valable
+sur le formulaire réaffiché après une erreur ; toute autre valeur est
+ignorée (repli sur l'écran du dossier).</p>
+<pre class="mermaid">flowchart LR
+    L[&quot;Icône ✏️ d'une carte&lt;br/&gt;ou de l'en-tête du dossier&quot;] --&gt; F[&quot;Formulaire /dossier/id/modifier&quot;]
+    F --&gt; V{&quot;Champs valides ?&quot;}
+    V -- non --&gt; F
+    V -- oui --&gt; M[&quot;personne : coordonnées + statut stocké&lt;br/&gt;dossier : prestation = couple (nom, détail)&quot;]
+    M --&gt; R{&quot;Ouvert depuis&lt;br/&gt;une carte (retour=liste) ?&quot;}
+    R -- non --&gt; D[&quot;Écran du dossier&lt;br/&gt;bandeau « Dossier modifié. »&quot;]
+    R -- oui --&gt; T[&quot;Liste des dossiers&lt;br/&gt;bandeau « Dossier modifié. »&quot;]
+</pre>
+<h3>🔄 Migration des données existantes (98)</h3>
+<p>Trois entités — <strong>Dossier</strong>, <strong>Personne</strong> (porte le statut),
+<strong>Prestation</strong> (porte le détail). La migration s'exécute à l'ouverture
+de la base (<code>BaseDonnees._migrer_schema()</code>), idempotente :</p>
+<ol>
+<li><code>personne.statut_contact_id</code> est ajoutée, puis remplie : statut du
+   <strong>dernier événement porteur</strong> de chaque personne, « client » si
+   <code>date_passage_client</code> est renseignée ;</li>
+<li>la table <code>prestation</code> est reconstruite en <code>(nom, detail)</code> — la
+   contrainte <code>nom UNIQUE</code> est levée par la procédure officielle
+   SQLite (clés étrangères désactivées, copie à identifiants
+   conservés), un index unique <code>(nom, COALESCE(detail, ''))</code> garantit
+   l'unicité des couples ;</li>
+<li>chaque événement reçoit le couple (sa prestation, son détail) ;
+   chaque dossier reçoit le couple (sa prestation, dernier détail
+   connu de ses événements) ;</li>
+<li>les colonnes <code>suivi_activite.statut_contact_id</code> et
+   <code>detail_prestation_id</code> sont supprimées (index retirés d'abord), de
+   même que la table <code>detail_prestation</code>.</li>
+</ol>
+<p>Un second démarrage ne modifie rien. Le retour arrière reste la
+restauration d'une copie du fichier <code>kpi.sqlite3</code> — depuis la demande
+110, une sauvegarde horodatée est créée automatiquement avant toute
+modification effective (voir
+<a href="sauvegarde-bdd.html">sauvegarde-bdd.md</a>). L'import initial
+est aligné : les couples sont créés pour les événements importés, le
+statut de chaque personne reçoit le <strong>dernier statut saisi</strong> de ses
+lignes (les lignes sans statut ne l'effacent pas), la colonne
+« DetailPrestation » de l'onglet <code>Listes</code> est ignorée.</p>
+<h3>📥 Tables Google Analytics</h3>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Clé</th>
+<th>Contenu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ga_visiteurs</code></td>
+<td>(annee, mois)</td>
+<td>nombre de visiteurs du mois</td>
+</tr>
+<tr>
+<td><code>ga_canaux</code></td>
+<td>(annee, mois, canal)</td>
+<td>visiteurs du mois par canal</td>
+</tr>
+<tr>
+<td><code>ga_requetes</code></td>
+<td>(annee, mois, requete)</td>
+<td>occurrences de la requête</td>
+</tr>
+</tbody>
+</table>
+<p>Chaque relevé porte une date de mise à jour et une origine (<code>manuel</code> ou <code>api</code>), pour
+recharger un mois sans créer de doublons.</p>
+<h3>🚫 Ce qui n'est PAS en base</h3>
+<p>Les structures de l'onglet <code>Données KPI</code> (comptages, taux de ghosting…) ne sont pas des
+données : ce sont des règles de calcul, donc du code Python. Elles seront recalculées
+à la demande.</p>
+<h2>📈 Les indicateurs (KPI)</h2>
+<p>Chaque indicateur est une classe Python dérivant d'une classe de base commune :</p>
+<pre><code class="language-python">class Indicateur:
+    &quot;&quot;&quot;Classe de base de tous les indicateurs KPI.&quot;&quot;&quot;
+
+    libelle: str
+    description: str
+
+    def calculer(self, _debut: date, _fin: date) -&gt; ResultatIndicateur:
+        &quot;&quot;&quot;Calcule l'indicateur sur la période donnée.&quot;&quot;&quot;
+        raise NotImplementedError
+</code></pre>
+<p>Les indicateurs implémentés (registre <code>REGISTRE_INDICATEURS</code> dans
+<code>src/kpi/kpi/indicateurs.py</code>) :</p>
+<table>
+<thead>
+<tr>
+<th>Indicateur</th>
+<th>Classe</th>
+<th>Règle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nombre de prospects</td>
+<td><code>NbProspects</code></td>
+<td>lignes de suivi avec statut <code>prospect</code>, groupées par année, mois et canal</td>
+</tr>
+<tr>
+<td>Nombre de demandes</td>
+<td><code>NbDemandes</code></td>
+<td>lignes avec action public ∈ {<code>Demande</code>, <code>Réservation</code>}, dédoublonnées par (mois, personne), groupées par année, mois et canal</td>
+</tr>
+<tr>
+<td>Taux de ghosting</td>
+<td><code>TauxGhosting</code></td>
+<td>par mois : (demandes − réponses) / demandes, borné à 0 (voir règle « réponse » ci-dessous)</td>
+</tr>
+<tr>
+<td>RDV par canal</td>
+<td><code>RdvParCanal</code></td>
+<td>lignes avec action photographe <code>RDV</code>, groupées par année et canal de réponse</td>
+</tr>
+<tr>
+<td>Nombre de conversions</td>
+<td><code>NbConversions</code></td>
+<td>événements « Confirmation » du photographe, par année, statut et canal</td>
+</tr>
+<tr>
+<td>Taux de conversion</td>
+<td><code>TauxConversion</code></td>
+<td>confirmations / demandes non ghostées ouvertes à fin de période, en %, par année, statut et canal</td>
+</tr>
+<tr>
+<td>Nombre de visiteurs GA</td>
+<td>—</td>
+<td>reporté à plus tard (connecteur GA4, étape 5)</td>
+</tr>
+</tbody>
+</table>
+<h3>💬 Règle « réponse d'un contact » (validée le 28 octobre 2026)</h3>
+<p>L'analyse du classeur montre que la table Excel « Contacts ayant répondus »
+ne suit aucun filtre simple identifiable : une règle explicite a donc été
+définie puis validée avec l'utilisatrice :</p>
+<blockquote>
+<p>Une personne a « répondu » sur un mois donné si au moins une ligne du
+suivi de ce mois porte une action du public autre qu'une demande, un
+tiret ou une relance (c'est-à-dire : Réponse, Confirmation, Paiement,
+RDV, Refus, Échanges…). Une « Relance » est en effet une action du
+photographe, pas une réponse du contact (point à confirmer avec
+l'utilisatrice lors des tests).</p>
+</blockquote>
+<p>Le taux de ghosting se lit comme un ratio de flux mensuels (personnes
+ayant demandé ce mois-ci / personnes ayant répondu ce mois-ci), et non
+comme le suivi d'une cohorte de demandes ; le taux est borné à 0.</p>
+<p>L'ajout d'un nouvel indicateur = une nouvelle classe + un gabarit d'affichage : aucune
+modification du reste de l'application. Les tests vérifieront les règles documentées
+et les valeurs témoins du classeur (voir le document d'analyse), en gardant à l'esprit
+que les tables Excel intermédiaires sont légèrement en retard sur les saisies.</p>
+<h2>✍️ Parcours de saisie proposé</h2>
+<p>L'ordre actuel des colonnes Excel est perfectible. Proposition d'un formulaire
+organisé en trois groupes logiques, pré-rempli et avec valeurs mémorisées :</p>
+<ol>
+<li><strong>Quand</strong> : date (aujourd'hui par défaut) — depuis la demande 111,
+   la personne et ses coordonnées ne se saisissent plus ici : elles sont
+   portées par le dossier d'ouverture ;</li>
+<li><strong>La demande</strong> : action du public, canal entrant, provenance ;</li>
+<li><strong>La réponse</strong> : action du photographe, canal utilisé, commentaire.</li>
+</ol>
+<p>Confort prévu : les listes déroulantes proposent les valeurs actives en premier,
+préremplissage contextuel (canal, provenance, canal de réponse) depuis le
+dernier événement de la personne du dossier, correction immédiate d'une ligne
+récente. La prestation, elle aussi portée par le dossier, ne se saisit plus
+depuis la demande 111 (elle reste saisissable sur les formulaires de dossier
+« + Dossier » et modification).</p>
+<h3>📐 Mise en page du formulaire (90)</h3>
+<p>Le gabarit <code>saisie.html</code> sert les trois écrans du formulaire d'événement :
+l'ajout (<code>/evenements/nouveau</code>), la modification
+(<code>/evenements/{id}/modifier</code>) et le ré-affichage après erreur (400).
+Depuis la refonte des dossiers (R1-R7) il n'affiche plus que le formulaire :
+l'ancienne grille CSS à deux colonnes (<code>.disposition</code> avec
+<code>.colonne-saisie</code> à gauche, <code>.colonne-liste</code> à droite) a été retirée
+(demande 90) et ses habillages supprimés de <code>base.html</code>. La carte du
+formulaire est donc un enfant direct du conteneur de page (largeur
+maximale 1240 px) et la grille des champs (<code>.grille</code>,
+<code>repeat(auto-fit, minmax(210px, 1fr))</code>) répartit les champs sur
+plusieurs colonnes selon la largeur disponible.</p>
+<pre class="mermaid">flowchart LR
+    A[&quot;saisie.html&lt;br/&gt;(ajout, modification, erreur)&quot;] --&gt; B[&quot;conteneur de page&lt;br/&gt;max 1240 px&quot;]
+    B --&gt; C[&quot;carte du formulaire&lt;br/&gt;pleine largeur&quot;]
+    C --&gt; D[&quot;grille auto-fit&lt;br/&gt;champs sur plusieurs colonnes&quot;]
+</pre>
+<p>Un test web (<code>tests/test_web.py</code>, <code>TestEcranSaisie</code>) garantit
+l'anti-régression : le rendu ne doit plus contenir les classes
+<code>disposition</code> ni <code>colonne-saisie</code>.</p>
+<p><strong>Retour contextuel de l'abandon (106)</strong> : « Fermer » (en-tête) suit
+l'URL d'abandon, dérivée de
+la clé de contexte <code>dossier_actif</code> posée par les routes — à l'ajout
+depuis <code>?dossier=N</code> (95), en modification depuis le <code>dossier_id</code> stocké
+de l'événement (chargé par <code>page_modifier</code> et conservé par
+<code>_reafficher_formulaire</code> après une erreur, 106). L'abandon ramène donc
+à l'écran du dossier d'où vient le formulaire — la liste des
+événements pour une correction — avec repli sur la liste des dossiers
+quand aucun dossier n'est en contexte ; le gabarit n'a pas eu à
+changer, seule la route alimente la clé.</p>
+<p><strong>Effacement local de « Tout effacer » (107)</strong> : « Tout effacer »
+(actions) n'est plus un abandon mais un bouton
+<code>type="button"</code> (<code>#tout-effacer</code>) qui, côté client et sans recharger la
+page, vide exactement six champs — <code>action_public</code>, <code>canal</code>,
+<code>provenance</code>, <code>action_photographe</code>, <code>canal2</code>, <code>commentaire</code>. Un
+<code>type="reset"</code> ne conviendrait pas : il restaurerait les valeurs au
+chargement (valeurs de l'événement en correction, préremplissages à
+l'ajout) au lieu de les vider. Le champ date (bloc « Quand », 111) et
+le champ caché <code>dossier</code> (105) ne sont pas visés : le script cible les
+champs par <code>id</code>, ce qui rend tout nouvel champ oublié visible à la
+relecture.</p>
+<pre class="mermaid">flowchart LR
+    A[&quot;clic « Tout effacer »&lt;br/&gt;(#tout-effacer)&quot;] --&gt; B[&quot;script inline&lt;br/&gt;saisie.html&quot;]
+    B --&gt; C[&quot;six champs vidés&lt;br/&gt;(demande + réponse)&quot;]
+    B --&gt; D[&quot;date et champ caché&lt;br/&gt;dossier inchangés&quot;]
+</pre>
+<h3>🧾 Formulaire d'événement réduit : personne et prestation portées par le dossier (111)</h3>
+<p>Depuis la demande 111, l'événement ne saisit <strong>que le parcours</strong> : la
+personne (nom, téléphone, email) et la prestation (nom, détail) sont
+des informations du <strong>dossier</strong>, pas de l'événement. Le formulaire
+(<code>saisie.html</code>) se réduit au bloc « Quand » (la seule date) et aux
+blocs « La demande » / « La réponse » ; le champ caché <code>dossier</code>
+(105) voyage toujours à l'ajout.</p>
+<ul>
+<li><strong>Ajout</strong> : la route <code>/evenements/nouveau</code> exige un paramètre
+  <code>?dossier=N</code> valide — sans paramètre, redirection vers la liste des
+  dossiers (l'écran n'existe plus hors dossier) ; dossier inconnu :</li>
+<li>Le POST <code>/evenements</code> sans champ <code>dossier</code> valide n'écrit rien
+  et ramène à la liste.</li>
+<li><strong>Personne et prestation à l'enregistrement</strong> : les routes chargent
+  le dossier et alimentent les valeurs internes (<code>personne</code>,
+  <code>prestation</code>, <code>detail_prestation</code>) depuis <code>dossier.personne_id</code> et
+  <code>dossier.prestation_id</code> — jamais depuis le POST
+  (<code>CHAMPS_FORMULAIRE</code> ne contient plus ces champs). La ligne
+  <code>suivi_activite</code> reste dénormalisée (<code>personne_id</code>, <code>prestation_id</code>)
+  : aucun changement de schéma.</li>
+<li><strong>Modification</strong> : l'événement stocké est rechargé avant validation
+  et ses valeurs <code>personne</code> / <code>prestation</code> / <code>dossier</code> prévalent sur
+  tout POST forgé ; la correction ne touche que la date et le parcours.</li>
+<li><strong>Logique retirée</strong> : détection de doublon de nom, message « personne
+  existante réutilisée », <code>_verifier_coordonnees</code> et gestion de
+  <code>TelephoneUtiliseError</code> disparaissent des routes d'événement (elles
+  restent la règle des formulaires « + Dossier » et modification de
+  dossier) ; le contrôle « personne obligatoire » disparaît de
+  <code>_verifier_saisie</code> (la date reste seule obligatoire).</li>
+<li><strong>Règles automatiques d'ouverture / rattachement</strong> (<code>Demande</code> ou
+  <code>Réservation</code> ouvre un dossier, sinon rattachement au dossier ouvert
+  le plus récent) : plus jamais déclenchées par le web, elles restent la
+  règle de l'import initial (<code>outils/import_initial.py</code>) et de
+  l'outil de rattachement rétroactif (<code>outils/rattacher_dossiers.py</code>).</li>
+<li>Le contexte du formulaire d'événement (<code>_contexte_page</code>) n'embarque
+  plus que les référentiels du parcours (action, canal, provenance) ;
+  <code>_contexte_formulaire</code> (personnes, prestations) reste réservé aux
+  formulaires de dossier.</li>
+</ul>
+<pre class="mermaid">flowchart TD
+    A[&quot;Écran d'un dossier&lt;br/&gt;?dossier=N&quot;] --&gt; B[&quot;Formulaire d'événement&lt;br/&gt;date + parcours&quot;]
+    B --&gt; C{&quot;POST /evenements&lt;br/&gt;dossier valide ?&quot;}
+    C --&gt;|non| D[&quot;aucun enregistrement&lt;br/&gt;retour liste des dossiers&quot;]
+    C --&gt;|oui| E[&quot;personne ← dossier.personne_id&lt;br/&gt;prestation ← dossier.prestation_id&quot;]
+    E --&gt; F[&quot;suivi_activite&lt;br/&gt;(dossier_id du contexte)&quot;]
+    G[&quot;import initial /&lt;br/&gt;rattachement rétroactif&quot;] --&gt; H[&quot;règles automatiques&lt;br/&gt;d'ouverture (D2)&quot;]
+</pre>
+<h3>🔎 Remontée automatique des informations d'une personne connue (94)</h3>
+<p>Le formulaire « + Dossier » (<code>nouveau_dossier.html</code>, routes
+<code>page_nouveau_dossier</code> et <code>creer_dossier</code>) fait remonter sans
+rechargement le téléphone, l'email et le statut d'une personne dès que
+le nom saisi la reconnaît. La correspondance se fait par <strong>nom
+normalisé</strong> (minuscules, sans accents, sans espaces), exactement la
+même clé que l'anti-doublon <code>PersonneRepository.normaliser_nom()</code> :
+taper « justine tetu » reconnaît « Justine Têtu ».</p>
+<p>Le principe : <strong>les données voyagent avec la page, pas par requête</strong>.
+L'application est locale et le référentiel des personnes tient en
+quelques centaines de lignes — embarquer les données évite une route
+supplémentaire et l'ajout d'une dépendance (HTMX n'est pas utilisé par
+les gabarits). <code>ApplicationWeb._personnes_connues()</code> construit, pour
+chaque personne active, <code>{nom, cle, telephone, email, statut}</code> où
+<code>cle</code> est calculée côté serveur et <code>statut</code> est le statut dérivé
+(<code>DossierRepository.statut_derive()</code> : « client » définitif dès que la
+date de passage client est renseignée, sinon statut du dernier
+événement). Ces données ne sont embarquées que par les écrans
+« + Dossier » (pas par <code>_contexte_formulaire</code>, partagé avec le
+formulaire d'événement).</p>
+<pre class="mermaid">flowchart LR
+    A[&quot;page_nouveau_dossier&quot;] --&gt; B[&quot;_personnes_connues()&lt;br/&gt;nom, cle, telephone, email, statut&quot;]
+    B --&gt; C[&quot;script application/json&lt;br/&gt;embarqué dans la page&quot;]
+    C --&gt; D[&quot;JS inline : écoute 'input' du champ nom&quot;]
+    D --&gt; E{&quot;cle normalisée&lt;br/&gt;dans les données ?&quot;}
+    E --&gt;|oui| F[&quot;remplit #telephone, #email,&lt;br/&gt;#statut_contact (statut dérivé)&quot;]
+    E --&gt;|non| G[&quot;vide les trois champs&lt;br/&gt;(nouvelle personne)&quot;]
+</pre>
+<p>Le script inline recalcule la clé du nom frappé (NFKD sans accents,
+minuscules, sans espaces — miroir exact de <code>normaliser_nom()</code>) et ne
+fait que comparer des chaînes : toute évolution de la règle reste
+côté Python. Sans JavaScript, le formulaire fonctionne comme avant :
+saisie manuelle, validations serveur identiques.</p>
+<p>À l'enregistrement (<code>creer_dossier</code>), les coordonnées sont
+<strong>désormais prises en compte aussi pour une personne existante</strong> :
+un téléphone ou un email non vide met à jour la fiche
+(<code>PersonneRepository.definir_coordonnees()</code>), un champ vide laisse la
+coordonnée enregistrée inchangée — sans cette règle, une soumission
+sans JavaScript effacerait des coordonnées légitimes. Le contrôle
+d'unicité est étendu dans ce cas : <code>_verifier_coordonnees(...,
+_personne_existante=True)</code> refuse un téléphone porté par une
+<strong>autre</strong> personne (<code>PersonneRepository.telephone_utilise_par_autre()</code>,
+exclusion de la personne visée : son propre téléphone resoumis reste
+valide). Le formulaire d'événement garde le comportement historique
+(coordonnées ignorées pour une personne existante).</p>
+<p>Un test web (<code>tests/test_web.py</code>, <code>TestBoutonDossier</code>) couvre les
+données embarquées (clés normalisées, statuts dérivés), la mise à
+jour des coordonnées, l'inchangé sur champ vide et le refus du
+téléphone d'une autre personne.</p>
+<h2>📄 Écrans de restitution et export PDF</h2>
+<ul>
+<li>Un écran « Tableau de bord » : sélecteur de période (année, mois, personnalisé),
+  cartes de synthèse, tableaux et graphiques, un bloc par indicateur —
+  <strong>fait</strong> (<code>/kpi</code>, gabarits <code>kpi.html</code> et <code>kpi_ghosting.html</code>) ;</li>
+<li>Un bouton « Exporter en PDF » sur chaque écran : le PDF reprend la période et les
+  filtres affichés, avec tableaux et graphiques (rendu serveur via WeasyPrint) —
+  <strong>à venir</strong> (WeasyPrint n'est pas encore dans les dépendances ; voir la
+  proposition OpenSpec <code>export-pdf-kpi</code>) ;</li>
+<li>Le PDF sera produit à partir des mêmes données que l'écran : aucune divergence
+  possible entre ce qui est affiché et ce qui est exporté.</li>
+</ul>
+<h2>🌐 Récupération automatique Google Analytics</h2>
+<p>Prévu dans un second temps, l'architecture le rend simple : les tables GA étant déjà en
+base, un connecteur GA4 (compte de service Google, fichier de clé local) viendra
+alimenter les mêmes tables via l'API <code>google-analytics-data</code> (la disponibilité
+des requêtes de recherche dans cette API reste à vérifier lors de cette
+étape : les dimensions exposées par l'API pourront différer du relevé
+manuel). Un écran permettra de
+lancer une récupération manuelle et de voir la date du dernier relevé ; une exécution
+mensuelle automatique pourra être ajoutée ensuite. La première année, l'import manuel
+du classeur servira de relais.</p>
+<h2>🗺️ Feuille de route de développement</h2>
+<table>
+<thead>
+<tr>
+<th>Étape</th>
+<th>Contenu</th>
+<th>Tests associés</th>
+<th>État</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Socle : base SQLite, référentiels, import initial du classeur</td>
+<td>import sans doublon, valeurs témoins</td>
+<td>✅ terminé</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Moteur de calcul des KPI existants</td>
+<td>fidélité aux règles documentées (prospects, demandes, ghosting, RDV, conversions)</td>
+<td>✅ terminé</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Écran de saisie du suivi</td>
+<td>validation des champs, création de personne, correction, suppression, protection des requêtes croisées</td>
+<td>✅ terminé</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Écrans de consultation KPI + export PDF</td>
+<td><code>test_kpi_web.py</code> (tableau de bord, filtres, détail)</td>
+<td>🟡 tableau de bord fait, export PDF à venir</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Connecteur GA4</td>
+<td>mois de test, idempotence des rechargements</td>
+<td>⏳ à venir</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Indicateurs GA (visiteurs, conversions GA) et documentation complète</td>
+<td>selon les règles définies alors</td>
+<td>⏳ à venir</td>
+</tr>
+</tbody>
+</table>
+<h2>✅ Points à valider avant de démarrer</h2>
+<p>Tous les points de cadrage ont été actés le 28 octobre 2026 (interface,
+environnement, accès GA4, indicateurs reportés, règle « réponse »). Le
+parcours de saisie (étape 3) a été développé et sera validé avec Cécile
+lors des tests utilisateurs ; la classification des « Relances » comme
+action du photographe sera confirmée à cette occasion.</p>
+</main>
+<script src="../mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true });</script>
+</body>
+</html>
