@@ -12,6 +12,10 @@
 <div class="bandeau bandeau-info">{{ message_info }}</div>
 {% endif %}
 
+{% if message_erreur is defined and message_erreur %}
+<div class="bandeau bandeau-erreur">{{ message_erreur }}</div>
+{% endif %}
+
 <div class="carte">
   <div class="entete-formulaire">
     <h2 class="section">Dossier — {{ personne.nom }}</h2>

@@ -553,12 +553,19 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertEqual(self._client.post("/evenements/999/supprimer").status_code, 404)
 
     def test_suppression_avec_confirmation(self) -> None:
-        """La suppression exige une page de confirmation explicite."""
+        """La suppression exige une page de confirmation explicite.
+
+        Valeur témoin : dossier de deux événements — la page de
+        confirmation rappelle la personne et la date, puis la
+        suppression confirmée n'efface qu'un événement (122 : le
+        dossier garde toujours au moins un événement).
+        """
         _dossier = creer_dossier(self._chemin_base, "Alice Martin")
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-01-14", "dossier": str(_dossier)},
-        )
+        for _jour in ("2025-01-14", "2025-01-20"):
+            self._client.post(
+                "/evenements",
+                data={"date": _jour, "dossier": str(_dossier)},
+            )
         _base = BaseDonnees(self._chemin_base)
         try:
             _identifiant = SuiviRepository(_base).lister()[0].id
@@ -570,9 +577,57 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn("Alice Martin", _reponse.text)
         self.assertIn("irréversible", _reponse.text)
-        self.assertEqual(self._compter(), 1)
+        self.assertIn("Oui, supprimer", _reponse.text)
+        self.assertEqual(self._compter(), 2)
 
         # La confirmation supprime effectivement l'événement.
+        _reponse = self._client.post(f"/evenements/{_identifiant}/supprimer")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(self._compter(), 1)
+
+    def test_confirmation_sans_bouton_pour_le_dernier_evenement(self) -> None:
+        """L'unique événement d'un dossier n'est pas supprimable (122).
+
+        Valeur témoin : dossier d'Alice avec un seul événement — la
+        confirmation n'offre aucun bouton « Oui, supprimer » et
+        explique la règle.
+        """
+        _identifiant, _dossier_id = self._evenement_attache()
+        _reponse = self._client.get(f"/evenements/{_identifiant}/supprimer")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertNotIn("Oui, supprimer", _reponse.text)
+        self.assertIn(
+            "Un dossier doit toujours conserver au moins un événement",
+            _reponse.text,
+        )
+        self.assertIn(
+            f'<a class="discret" href="/dossier/{_dossier_id}">',
+            _reponse.text,
+        )
+
+    def test_post_refuse_pour_le_dernier_evenement(self) -> None:
+        """Le POST forgé sur l'unique événement est refusé (122).
+
+        Valeur témoin : dossier d'Alice avec un seul événement —
+        l'événement existe toujours et l'écran du dossier affiche le
+        bandeau d'erreur.
+        """
+        _identifiant, _dossier_id = self._evenement_attache()
+        _reponse = self._client.post(f"/evenements/{_identifiant}/supprimer")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(f"/dossier/{_dossier_id}", str(_reponse.url))
+        self.assertIn("bandeau-erreur", _reponse.text)
+        self.assertIn(
+            "Un dossier doit toujours contenir au moins un événement",
+            _reponse.text,
+        )
+        self.assertEqual(self._compter(), 1)
+
+    def test_suppression_evenement_sans_dossier_possible(self) -> None:
+        """Un événement sans dossier reste supprimable (122)."""
+        _identifiant = self._creer_evenement_orphelin("Alice Martin")
+        _reponse = self._client.get(f"/evenements/{_identifiant}/supprimer")
+        self.assertIn("Oui, supprimer", _reponse.text)
         _reponse = self._client.post(f"/evenements/{_identifiant}/supprimer")
         self.assertEqual(_reponse.status_code, 200)
         self.assertEqual(self._compter(), 0)
@@ -581,9 +636,15 @@ class TestEcranSaisie(unittest.TestCase):
         """« Non » en confirmation ramène aux événements du dossier (108).
 
         Valeur témoin : événement rattaché au dossier 1 via l'action
-        « Demande » — le lien de refus vise ``/dossier/1``, pas « / ».
+        « Demande », avec un second événement dans le dossier pour que
+        la suppression reste proposée (122) — le lien de refus vise
+        ``/dossier/1``, pas « / ».
         """
         _identifiant, _dossier_id = self._evenement_attache()
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-20", "dossier": str(_dossier_id)},
+        )
         _reponse = self._client.get(f"/evenements/{_identifiant}/supprimer")
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn(

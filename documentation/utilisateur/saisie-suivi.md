@@ -387,7 +387,8 @@ Points importants :
 
 > 💡 Pour supprimer **un seul événement** d'un dossier (sans toucher au
 > reste), ouvrez l'écran du dossier et utilisez le lien « Supprimer » de
-> cet événement.
+> cet événement. Attention : **le dernier événement d'un dossier ne peut
+> pas être supprimé** (voir ci-dessous).
 
 La page de confirmation de suppression d'un événement rappelle sa date et
 sa personne. Deux choix s'offrent à vous :
@@ -405,6 +406,31 @@ flowchart LR
     A["🗑️ Lien « Supprimer »<br/>d'un événement"] --> B["⚠️ Page de confirmation<br/>date et personne"]
     B -- "Oui, supprimer" --> C["💥 Événement supprimé<br/>retour à l'écran du dossier"]
     B -- "Non, revenir aux événements du dossier" --> D["📂 Liste des événements<br/>du dossier"]
+```
+
+### 🔒 Le dernier événement d'un dossier ne peut pas être supprimé
+
+Un dossier représente une relation suivie avec une personne : il doit
+toujours contenir **au moins un événement**. Si vous ouvrez la
+confirmation de suppression du **seul** événement d'un dossier, la page
+n'offre pas de bouton « Oui, supprimer » : elle vous explique la règle
+et vous propose seulement de revenir aux événements du dossier.
+
+**Exemple** : le dossier de Alice Martin ne contient que la demande du
+14/01/2025. Le lien « Supprimer » de cet événement ouvre la
+confirmation, qui affiche « l'événement […] est le seul de son dossier :
+il ne peut pas être supprimé ». Alice garde donc sa trace ; dès qu'un
+second événement est enregistré, la suppression redevient possible.
+
+> 💡 Pour faire disparaître **toute** la trace d'une relation, supprimez
+> le **dossier entier** depuis son écran (bouton 🗑️) : le dossier et
+> tous ses événements disparaissent ensemble, après confirmation.
+
+```mermaid
+flowchart LR
+    A["🗑️ Supprimer le dernier<br/>événement d'un dossier"] --> B["🔒 Confirmation sans bouton<br/>« il ne peut pas être supprimé »"]
+    B --> C["📂 Retour aux événements<br/>du dossier"]
+    B -. "Pour tout effacer" .-> D["🗑️ Supprimer le dossier entier<br/>(confirmation, cascade)"]
 ```
 
 ## 🎛️ Paramétrer les listes

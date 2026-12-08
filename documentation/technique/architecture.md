@@ -509,6 +509,44 @@ Points clés :
   (un dossier supprimé est une erreur de saisie) ; aucun indicateur
   n'est modifié.
 
+#### 🔒 Préservation du dernier événement d'un dossier (122)
+
+Un dossier existe par les événements qui le composent : il doit
+toujours en contenir **au moins un**. L'invariant est appliqué à
+trois niveaux, du dépôt à l'interface :
+
+| Niveau | Emplacement | Effet |
+|---|---|---|
+| Dépôt | `SuiviRepository.supprimer()` (`src/kpi/bdd/modeles.py`) | `ValueError` si l'événement est le seul de son dossier ; garde via `SuiviRepository.compter_par_dossier()` (COUNT, index `idx_suivi_dossier`) |
+| Confirmation | `page_supprimer()` + `confirmation_suppression.html` | plus de bouton « Oui, supprimer » : la page explique la règle et propose le retour contextuel (108) |
+| POST | `supprimer_evenement()` (`src/kpi/web/routes.py`) | refus du POST forgé → redirection `/dossier/{id}?erreur=…`, bandeau d'erreur de `dossier_detail.html` |
+
+```mermaid
+flowchart LR
+    A["🗑️ Supprimer un événement"] --> B{"Dernier événement<br/>du dossier ?"}
+    B -- "Non" --> C["⚠️ Confirmation classique<br/>bouton « Oui, supprimer »"]
+    B -- "Oui (page)" --> D["🔒 Page explicative<br/>sans bouton de suppression"]
+    B -- "Oui (POST forgé)" --> E["⛔ ValueError du dépôt<br/>303 → /dossier/{id}?erreur=…"]
+    E --> F["📂 Écran du dossier<br/>bandeau bandeau-erreur"]
+    C --> G["💥 Suppression transactionnelle"]
+```
+
+Points clés :
+
+- **Source de vérité dans le dépôt** : la garde vit dans
+  `SuiviRepository.supprimer()`, pas seulement dans la route — tout
+  futur appelant (script, import) hérite de l'invariant. Le 404
+  « événement inconnu » est levé par la route **avant** l'appel au
+  dépôt, pour ne pas confondre inexistence et refus ;
+- **Événements orphelins exclus** : un événement sans dossier
+  (`dossier_id` NULL, héritages de l'import) reste supprimable —
+  l'invariant protège les dossiers, pas les événements isolés ;
+- **Cascade inchangée (93)** : supprimer le dossier entier supprime
+  tous ses événements, y compris le dernier — c'est l'issue
+  documentée à l'utilisatrice pour effacer toute la trace ;
+- **Pas de migration** : l'invariant est applicatif ; aucun état
+  existant n'a jamais été un dossier vide légal.
+
 #### 📄 Paginateur dupliqué en haut et en bas (95)
 
 La barre de pagination de la liste des dossiers (5 dates par page,

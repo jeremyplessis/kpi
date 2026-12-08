@@ -630,6 +630,75 @@ class TestSuiviRepository(unittest.TestCase):
         self.assertEqual(_lu.ordre_saisie, 1)
         self.assertEqual(_lu.commentaire, "après")
 
+    def test_compter_par_dossier(self) -> None:
+        """Un dossier fraîchement ouvert contient exactement 1 événement."""
+        _id = self._suivi.ajouter(
+            EvenementSuivi(
+                date=date(2025, 6, 1),
+                personne="Alice Martin",
+                action_public="Demande",
+            )
+        )
+        _dossier_id = self._suivi.obtenir(_id).dossier_id
+        self.assertIsNotNone(_dossier_id)
+        self.assertEqual(self._suivi.compter_par_dossier(_dossier_id), 1)
+
+    def test_suppression_dernier_evenement_refusee(self) -> None:
+        """Le dernier événement d'un dossier ne peut pas être supprimé (122).
+
+        Valeur témoin : Alice ouvre un dossier par une « Demande » ;
+        cet événement unique ne peut pas être supprimé et existe toujours
+        après la tentative.
+        """
+        _id = self._suivi.ajouter(
+            EvenementSuivi(
+                date=date(2025, 6, 1),
+                personne="Alice Martin",
+                action_public="Demande",
+            )
+        )
+        with self.assertRaises(ValueError):
+            self._suivi.supprimer(_id)
+        self.assertIsNotNone(self._suivi.obtenir(_id))
+
+    def test_suppression_possible_a_deux_evenements(self) -> None:
+        """À deux événements, la suppression redevient possible (122).
+
+        Valeur témoin : le dossier d'Alice contient 2 événements ;
+        le second est supprimé sans erreur, puis le dernier (le
+        premier) est refusé.
+        """
+        _id1 = self._suivi.ajouter(
+            EvenementSuivi(
+                date=date(2025, 6, 1),
+                personne="Alice Martin",
+                action_public="Demande",
+            )
+        )
+        _id2 = self._suivi.ajouter(
+            EvenementSuivi(date=date(2025, 6, 2), personne="Alice Martin")
+        )
+        _dossier_id = self._suivi.obtenir(_id1).dossier_id
+        self.assertEqual(self._suivi.compter_par_dossier(_dossier_id), 2)
+        self._suivi.supprimer(_id2)
+        self.assertIsNone(self._suivi.obtenir(_id2))
+        with self.assertRaises(ValueError):
+            self._suivi.supprimer(_id1)
+
+    def test_suppression_evenement_sans_dossier(self) -> None:
+        """Un événement sans dossier reste supprimable (122)."""
+        _id = self._suivi.ajouter(
+            EvenementSuivi(date=date(2025, 6, 3), personne="Bob Dupont")
+        )
+        self.assertIsNone(self._suivi.obtenir(_id).dossier_id)
+        self._suivi.supprimer(_id)
+        self.assertIsNone(self._suivi.obtenir(_id))
+
+    def test_suppression_identifiant_inconnu(self) -> None:
+        """Supprimer un identifiant inexistant lève une erreur explicite."""
+        with self.assertRaises(ValueError):
+            self._suivi.supprimer(999)
+
 
 class TestPersonneNormalisation(unittest.TestCase):
     """Tests de la normalisation des noms et de la détection de doublons."""

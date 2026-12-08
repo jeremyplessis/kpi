@@ -1761,13 +1761,42 @@ class SuiviRepository:
     def supprimer(self, _identifiant: int) -> None:
         """Supprime définitivement un événement.
 
-        :raises ValueError: si aucun événement ne porte cet identifiant.
+        Le dernier événement d'un dossier ne peut pas être supprimé :
+        un dossier contient toujours au moins un événement (122).
+        Pour supprimer toute la trace d'une relation, supprimer le
+        dossier entier (cascade, demande 93).
+
+        :raises ValueError: si aucun événement ne porte cet identifiant
+            ou s'il est le dernier événement de son dossier.
         """
-        _curseur = self._base.connexion.execute(
+        _evenement = self.obtenir(_identifiant)
+        if _evenement is None:
+            raise ValueError(f"Événement inconnu : {_identifiant}")
+        if (
+            _evenement.dossier_id is not None
+            and self.compter_par_dossier(_evenement.dossier_id) == 1
+        ):
+            raise ValueError(
+                "Un dossier doit toujours contenir au moins un événement : "
+                "supprimer le dossier entier pour effacer sa trace."
+            )
+        self._base.connexion.execute(
             "DELETE FROM suivi_activite WHERE id = ?", (_identifiant,)
         )
-        if _curseur.rowcount == 0:
-            raise ValueError(f"Événement inconnu : {_identifiant}")
+
+    def compter_par_dossier(self, _dossier_id: int) -> int:
+        """Retourne le nombre d'événements rattachés à un dossier.
+
+        Sert de garde à la suppression : un dossier ne doit jamais se
+        retrouver vide (122). Valeur témoin : un dossier fraîchement
+        ouvert par une « Demande » contient exactement 1 événement.
+        """
+        _curseur = self._base.connexion.execute(
+            "SELECT COUNT(*) AS total FROM suivi_activite"
+            " WHERE dossier_id = ?",
+            (_dossier_id,),
+        )
+        return int(_curseur.fetchone()["total"])
 
     def compter(self) -> int:
         """Retourne le nombre total d'événements enregistrés."""
