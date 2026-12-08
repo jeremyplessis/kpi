@@ -24,8 +24,6 @@ via un montage `StaticFiles` (`/static`).
 
 **Non-Goals:**
 
-- Rendu des schémas mermaid : les blocs restent affichés comme blocs de
-  code (amélioration possible ultérieure, p. ex. bibliothèque embarquée).
 - Recherche plein texte, sommaire interactif, export PDF de la doc.
 - Empaquetage des pages HTML dans le wheel (usage local depuis le dépôt).
 
@@ -67,13 +65,37 @@ page `.html` correspondante. Les liens relatifs étant conservés tels quels
 sinon, la navigation fonctionne à la fois servie par l'application et
 ouverte directement depuis le système de fichiers.
 
-### 4. Pages autonomes, style embarqué
+### 4. Pages autonomes, style embarqué — charte graphique
 
-Chaque page embarque une feuille de style unique (typographie sobre,
-tableaux et code lisibles, largeur maximale), injectée par le script dans
-un gabarit HTML minimal. Aucune ressource externe (CDN, police web) :
-la page est consultable hors ligne. Pas d'horodatage de génération dans la
-page, pour une régénération identique octet pour octet.
+Chaque page embarque une feuille de style unique reprenant la charte
+**Cécile Plessis Photographe** (nov. 2026) : palette beige/sapin/vert,
+motif papier millimétré en arrière-plan, contenu présenté dans une
+carte blanche arrondie, liens et accents en vert foncé, titres
+`Fraunces` et corps `Red Hat Display`. **Les polices sont embarquées**
+(sous-ensemble latin, ~96 Ko de woff2 dans `documentation/html/polices/`,
+commités comme `mermaid.min.js`) et déclarées par `@font-face` avec un
+chemin relatif propre à la profondeur de chaque page : Fraunces 600
+pour les titres, Red Hat Display 400 pour le corps et 700 pour le
+gras. Contrairement à l'application, les pages ne chargent **aucune
+police en ligne**, pour tenir l'exigence « aucune ressource externe,
+consultable hors ligne » ; en cas d'absence des fichiers, les replis
+système (Georgia, Segoe UI) prennent le relais. Aucun horodatage de
+génération dans la page, pour une régénération identique octet pour
+octet.
+
+### 4 bis. Schémas mermaid rendus par une bibliothèque embarquée
+
+Décision actée en cours d'implémentation (retour du test manuel) : les
+blocs ```` ```mermaid ```` sont convertis en `<pre class="mermaid">` et
+rendus en diagrammes SVG côté navigateur par `mermaid.min.js` (v11,
+~3,4 Mo), **commité une fois** dans `documentation/html/`. Chaque page
+qui contient au moins un schéma référence la bibliothèque par un chemin
+relatif (racine ou `../` selon la profondeur) et l'initialise ; les pages
+sans schéma ne la chargent pas.
+
+*Alternatives rejetées* : lien CDN (casse la consultation hors ligne,
+contredit la spec) ; pré-rendu à la génération via mermaid-cli
+(nécessite Node + Chromium, lourd et fragile pour générer la doc).
 
 ### 5. Service local : montage `StaticFiles` sur `/documentation`
 
@@ -113,9 +135,11 @@ locales (les gabarits restent inchangés).
   hors du dépôt (wheel non éditable)] → Hors usage réel du projet (lanceur
   local, installation éditable) ; le montage renvoie alors 404, signalé
   proprement.
-- [Blocs mermaid affichés comme code] → Accepté en v1 (Non-Goal) ;
-  l'amélioration (bibliothèque embarquée dans `static/`) reste possible
-  sans changer les specs.
+- [Blocs mermaid affichés comme code] → Obsolète : la bibliothèque
+  embarquée les rend en diagrammes (décision 4 bis).
+- [Bibliothèque `mermaid.min.js` (~3,4 Mo) dans le dépôt] → Fichier
+  vendored, commité une seule fois ; le nettoyage des orphelins ne
+  touche que les fichiers `.html`, elle est préservée.
 
 ## Migration Plan
 

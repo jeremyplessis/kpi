@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🖨️ Génération HTML de la documentation</title>
+<style>
+@font-face {
+    font-family: "Fraunces";
+    font-style: normal;
+    font-weight: 600;
+    src: url("../polices/fraunces-600.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 400;
+    src: url("../polices/red-hat-display-400.woff2")
+        format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 700;
+    src: url("../polices/red-hat-display-700.woff2")
+        format("woff2");
+}
+
+:root {
+    --jaune: #ECD981;
+    --bleu: #C1D3CE;
+    --vert-clair: #D1CF95;
+    --vert: #879675;
+    --beige: #F4F2ED;
+    --sapin: #353F38;
+    --sapin-doux: #757B74;
+    --vert-fonce: #475836;
+    --bord-clair: #D0D3C5;
+    --encre: var(--sapin);
+    --encre-doux: var(--sapin-doux);
+    --fond: var(--beige);
+    --carte: #FBFBF9;
+    --bord: var(--bord-clair);
+    --accent: var(--vert-fonce);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Red Hat Display", "Segoe UI", system-ui,
+        -apple-system, sans-serif;
+    color: var(--encre);
+    background-color: var(--fond);
+    background-image:
+        linear-gradient(rgba(135, 150, 117, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(135, 150, 117, .07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    line-height: 1.5;
+}
+main.contenu {
+    max-width: 50em;
+    margin: 1.5rem auto 3rem;
+    padding: 1.5rem 2rem;
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(53, 63, 56, .08);
+}
+h1, h2 {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+}
+h1 {
+    border-bottom: 2px solid var(--bord);
+    padding-bottom: 0.3em;
+    letter-spacing: .01em;
+}
+h2 {
+    border-bottom: 1px solid var(--bord);
+    padding-bottom: 0.2em;
+    margin-top: 1.8em;
+}
+a {
+    color: var(--accent);
+}
+table {
+    border-collapse: collapse;
+    margin: 1em 0;
+}
+th, td {
+    border: 1px solid var(--bord);
+    padding: 0.4em 0.7em;
+}
+th {
+    background: #E3E8E3;
+}
+code {
+    background: #EAE6DC;
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+    font-size: 0.9em;
+}
+pre {
+    background: #EAE6DC;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+}
+pre code {
+    background: none;
+    padding: 0;
+}
+pre.mermaid {
+    background: none;
+    border: none;
+    padding: 0;
+    overflow: visible;
+    text-align: center;
+}
+blockquote {
+    border-left: 4px solid var(--vert);
+    margin: 1em 0;
+    padding: 0.2em 1em;
+    color: var(--encre-doux);
+}
+img {
+    max-width: 100%;
+}
+</style>
+</head>
+<body>
+<main class="contenu">
+<h1>🖨️ Génération HTML de la documentation</h1>
+<p>Ce guide décrit l'outillage qui produit les <strong>versions HTML</strong> de la
+documentation du projet et du <code>CHANGELOG.md</code> (115) : comment les
+régénérer, où elles vivent, et comment l'application les sert localement.</p>
+<h2>🎯 Pourquoi des versions HTML ?</h2>
+<p>L'en-tête de l'application comporte deux liens — « changements » et
+« documentation ». Ils pointent vers des pages HTML <strong>servies par
+l'application elle-même</strong>, consultables hors ligne et correctement
+mises en forme, plutôt que vers des fichiers markdown bruts publiés
+sur GitHub. Les sources markdown restent la référence : les pages HTML
+sont un contenu <strong>dérivé</strong>, jamais édité à la main.</p>
+<h2>🚀 Générer les pages</h2>
+<p>Depuis la racine du projet :</p>
+<pre><code class="language-bash">.venv/bin/python -m outils.generer_html
+</code></pre>
+<p>Le script convertit chaque source couverte en une page HTML
+autonome (charte graphique embarquée, aucune ressource externe) :</p>
+<table>
+<thead>
+<tr>
+<th>Source markdown</th>
+<th>Page générée</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>README.md</code> (racine)</td>
+<td><code>documentation/html/accueil.html</code></td>
+</tr>
+<tr>
+<td><code>CHANGELOG.md</code></td>
+<td><code>documentation/html/changelog.html</code></td>
+</tr>
+<tr>
+<td><code>documentation/README.md</code></td>
+<td><code>documentation/html/README.html</code></td>
+</tr>
+<tr>
+<td><code>documentation/technique/*.md</code></td>
+<td><code>documentation/html/technique/*.html</code></td>
+</tr>
+<tr>
+<td><code>documentation/utilisateur/*.md</code></td>
+<td><code>documentation/html/utilisateur/*.html</code></td>
+</tr>
+</tbody>
+</table>
+<p>Les liens relatifs entre documents sont réécrits vers les pages <code>.html</code>
+correspondantes (y compris les liens de dossier, qui visent le
+<code>README.html</code> du dossier). Les URL externes sont conservées telles
+quelles.</p>
+<h2>🎨 Charte graphique</h2>
+<p>Les pages reprennent la charte <strong>Cécile Plessis Photographe</strong> : palette
+(beige <code>#F4F2ED</code>, sapin <code>#353F38</code>, vert <code>#879675</code>, vert foncé <code>#475836</code>),
+motif papier millimétré en arrière-plan, contenu dans une carte blanche
+arrondie, titres <strong>Fraunces</strong> et corps <strong>Red Hat Display</strong>. Les polices
+sont <strong>embarquées</strong> (sous-ensemble latin, woff2 dans
+<code>documentation/html/polices/</code>, commitées comme <code>mermaid.min.js</code>) et
+déclarées par <code>@font-face</code> avec un chemin relatif propre à la profondeur
+de la page — aucun chargement en ligne, la page reste consultable <strong>hors
+ligne</strong> ; en cas d'absence des fichiers, des replis système (Georgia,
+Segoe UI) prennent le relais. Le style est embarqué dans chaque page
+(aucune balise <code>&lt;link&gt;</code>, aucun CDN).</p>
+<h2>🧜 Schémas mermaid rendus en diagrammes</h2>
+<p>Les blocs <code>```mermaid</code> des sources sont convertis en
+<code>&lt;pre class="mermaid"&gt;</code> et rendus <strong>en diagrammes vectoriels</strong> par la
+bibliothèque <a href="https://mermaid.js.org/"><code>mermaid.min.js</code></a> (v11,
+~3,4 Mo), <strong>commitée dans <code>documentation/html/</code></strong> : aucun accès réseau
+n'est nécessaire, la page reste consultable hors ligne. Seules les
+pages contenant au moins un schéma chargent la bibliothèque, par un
+chemin relatif (<code>mermaid.min.js</code> ou <code>../mermaid.min.js</code> selon la
+profondeur). Le nettoyage des pages orphelines ne touche que les
+fichiers <code>.html</code> : la bibliothèque est préservée.</p>
+<h2>🔁 Un script rejouable</h2>
+<ul>
+<li><strong>Sortie déterministe</strong> : aucun horodatage n'est inséré ; relancer
+  le script sur des sources inchangées ne produit <strong>aucune
+  différence</strong> dans <code>git diff</code>.</li>
+<li><strong>Pages orphelines supprimées</strong> : une page dont la source markdown
+  a disparu est retirée à la régénération.</li>
+<li><strong>Sources vérifiées</strong> : si <code>README.md</code>, <code>CHANGELOG.md</code> ou le dossier
+  <code>documentation/</code> est absent, le script s'arrête avec une erreur
+  explicite, sans rien écrire.</li>
+</ul>
+<pre class="mermaid">flowchart LR
+    A[&quot;📄 Sources markdown&lt;br/&gt;documentation/ · CHANGELOG.md · README.md&quot;]
+    B[&quot;🖨️ outils/generer_html.py&lt;br/&gt;conversion + réécriture des liens&quot;]
+    C[&quot;🌳 documentation/html/&lt;br/&gt;pages autonomes commitées&quot;]
+    D[&quot;🌐 Application&lt;br/&gt;montage /documentation&quot;]
+    E[&quot;👓 Consultation locale&lt;br/&gt;liens de l'en-tête&quot;]
+    A --&gt; B
+    B --&gt; C
+    C --&gt; D
+    D --&gt; E
+</pre>
+<h2>🌐 Service par l'application</h2>
+<p><code>ApplicationWeb</code> (<code>src/kpi/web/routes.py</code>) monte le dossier
+<code>documentation/html/</code> via <code>StaticFiles(html=True)</code> sur le préfixe
+<code>/documentation</code>. Deux routes sont exposées à l'en-tête :</p>
+<ul>
+<li>« changements » → <code>/documentation/changelog.html</code></li>
+<li>« documentation » → <code>/documentation/utilisateur/README.html</code></li>
+</ul>
+<p>Le dossier est résolu depuis la racine du dépôt (installation
+éditable, usage local via <code>KPI.command</code>). Une page inexistante répond
+<code>404</code>.</p>
+<h2>✅ À faire après chaque mise à jour de la documentation</h2>
+<p>Chaque fois qu'un fichier markdown couvert est modifié (ou le
+<code>CHANGELOG.md</code>), <strong>régénérer les pages</strong> et committer les deux ensemble
+— le diff git rend visible tout oubli :</p>
+<pre><code class="language-bash">.venv/bin/python -m outils.generer_html
+git status --short documentation/html/   # doit montrer les pages à jour
+</code></pre>
+<h2>🧪 Tests</h2>
+<p><code>tests/test_generer_html.py</code> couvre la génération sur des sources
+synthétiques : couverture, rendu markdown (titres, listes, tableaux,
+code, émojis), réécriture des liens, déterminisme, suppression des
+orphelins et erreur sur source manquante. Les tests de l'en-tête
+(<code>tests/test_web.py</code>) vérifient le service local des pages et
+l'absence d'URL <code>github.com</code> dans l'en-tête.</p>
+</main>
+<script src="../mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true });</script>
+</body>
+</html>

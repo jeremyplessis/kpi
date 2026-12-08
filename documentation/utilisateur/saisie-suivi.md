@@ -365,9 +365,9 @@ n'efface rien immédiatement : une
 
 ```mermaid
 flowchart LR
-    A[\"🗑️ Icône corbeille<br/>sur la carte ou l'écran du dossier\"] --> B[\"⚠️ Page de confirmation<br/>personne, prestation,<br/>nombre d'événements\"]
-    B -- "Oui, supprimer" --> C[\"💥 Dossier + événements supprimés<br/>retour à la liste\"]
-    B -- "Non" --> D[\"Retour d'où vous venez :<br/>la liste ou le dossier\"]
+    A["🗑️ Icône corbeille<br/>sur la carte ou l'écran du dossier"] --> B["⚠️ Page de confirmation<br/>personne, prestation,<br/>nombre d'événements"]
+    B -- "Oui, supprimer" --> C["💥 Dossier + événements supprimés<br/>retour à la liste"]
+    B -- "Non" --> D["Retour d'où vous venez :<br/>la liste ou le dossier"]
 ```
 
 Points importants :
@@ -402,9 +402,9 @@ sa personne. Deux choix s'offrent à vous :
 
 ```mermaid
 flowchart LR
-    A[\"🗑️ Lien « Supprimer »<br/>d'un événement\"] --> B[\"⚠️ Page de confirmation<br/>date et personne\"]
-    B -- \"Oui, supprimer\" --> C[\"💥 Événement supprimé<br/>retour à l'écran du dossier\"]
-    B -- \"Non, revenir aux événements du dossier\" --> D[\"📂 Liste des événements<br/>du dossier\"]
+    A["🗑️ Lien « Supprimer »<br/>d'un événement"] --> B["⚠️ Page de confirmation<br/>date et personne"]
+    B -- "Oui, supprimer" --> C["💥 Événement supprimé<br/>retour à l'écran du dossier"]
+    B -- "Non, revenir aux événements du dossier" --> D["📂 Liste des événements<br/>du dossier"]
 ```
 
 ## 🎛️ Paramétrer les listes

@@ -11,9 +11,9 @@ comme n'importe quelle page de l'application.
 ## What Changes
 
 - Ajout d'un script de génération (`outils/generer_html.py`) qui convertit
-  toute la documentation markdown du projet — volets `documentation/technique/`
-  et `documentation/utilisateur/` ainsi que `CHANGELOG.md` — en pages HTML
-  autonomes.
+  toute la documentation markdown du projet — le `README.md` racine, les
+  volets `documentation/technique/` et `documentation/utilisateur/` ainsi
+  que `CHANGELOG.md` — en pages HTML autonomes.
 - Les fichiers HTML générés sont **commités dans le dépôt** à côté des
   sources markdown, dans un répertoire dédié (par ex. `documentation/html/`).
 - L'application web sert localement ces pages HTML via des routes dédiées.

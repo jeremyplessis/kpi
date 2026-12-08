@@ -12,7 +12,6 @@ redirection.
 
 from datetime import date
 from pathlib import Path
-from subprocess import run as _run_subprocess
 from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, HTTPException, Request
@@ -35,6 +34,12 @@ from kpi.kpi.indicateurs import (
     TauxGhosting,
 )
 from kpi.suivi import EvenementSuivi
+
+#: Routes locales des pages HTML servies par l'application (115) :
+#: CHANGELOG et table des matières du volet utilisateur, générées par
+#: ``outils/generer_html.py`` dans ``documentation/html/``.
+URL_CHANGELOG_HTML = "/documentation/changelog.html"
+URL_DOCUMENTATION_HTML = "/documentation/utilisateur/README.html"
 
 #: Tables de référence proposées sur la page « Listes » (98 : le détail
 # fait partie de la prestation, plus de référentiel detail_prestation).
@@ -215,13 +220,26 @@ class ApplicationWeb:
         self.modeles.env.filters["classe_statut"] = classe_statut
         self.modeles.env.filters["classe_etat_dossier"] = classe_etat_dossier
         self.modeles.env.globals["version"] = __version__
-        self.modeles.env.globals["url_changelog"] = self._url_changelog()
-        _url_documentation = self._url_documentation()
-        self.modeles.env.globals["url_documentation"] = _url_documentation
+        self.modeles.env.globals["url_changelog"] = URL_CHANGELOG_HTML
+        self.modeles.env.globals["url_documentation"] = URL_DOCUMENTATION_HTML
         self.application = FastAPI(title="Suivi d'activité")
         _dossier_statique = Path(__file__).parent / "static"
         self.application.mount(
             "/static", StaticFiles(directory=str(_dossier_statique)), name="static"
+        )
+        # Pages HTML locales de la documentation et du CHANGELOG (115) :
+        # générées par ``outils/generer_html.py`` et servies telles quelles.
+        # Le dossier est résolu depuis la racine du dépôt (installation
+        # éditaire, usage local) ; s'il est absent, le montage répond 404.
+        _dossier_html = (
+            Path(__file__).resolve().parents[3] / "documentation" / "html"
+        )
+        self.application.mount(
+            "/documentation",
+            StaticFiles(
+                directory=str(_dossier_html), html=True, check_dir=False
+            ),
+            name="documentation",
         )
         self._rattacher_orphelins()
         self._reprendre_cycle_vie()
@@ -313,33 +331,6 @@ class ApplicationWeb:
     def _ouvrir_base(self) -> BaseDonnees:
         """Ouvre une connexion vers la base (le schéma est créé au besoin)."""
         return BaseDonnees(self.chemin_base)
-
-    # ------------------------------------------------------------------
-    # Lien vers le CHANGELOG publié sur GitHub
-    # ------------------------------------------------------------------
-
-    #: URL de base du dépôt GitHub pour consulter les fichiers publiés.
-    _URL_GITHUB = "https://github.com/jeremyplessis/kpi"
-
-    def _branche_courante(self) -> str:
-        """Retourne le nom de la branche git courante, « main » en repli."""
-        try:
-            _resultat = _run_subprocess(
-                ["git", "rev-parse", "--abbrev-ref", "HEAD"],
-                capture_output=True, text=True, timeout=5, check=True,
-            )
-            return _resultat.stdout.strip() or "main"
-        except Exception:
-            return "main"
-
-    def _url_changelog(self) -> str:
-        """URL du CHANGELOG.md de la branche courante, sur github.com."""
-        return f"{self._URL_GITHUB}/blob/{self._branche_courante()}/CHANGELOG.md"
-
-    def _url_documentation(self) -> str:
-        """URL de la documentation utilisateurice (README) sur github.com."""
-        _chemin = "documentation/utilisateur/README.md"
-        return f"{self._URL_GITHUB}/blob/{self._branche_courante()}/{_chemin}"
 
     # ------------------------------------------------------------------
     # Écran « Evénements » : liste des dossiers (R7)

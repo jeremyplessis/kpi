@@ -2,18 +2,18 @@
 
 ## Purpose
 
-Offrir une version HTML de toute la documentation du projet (index général, volets technique et utilisateur) et du CHANGELOG, générée par un script à partir des sources markdown, commitée dans le dépôt et servie localement par l'application pour une consultation hors ligne, mise en forme.
+Offrir une version HTML de toute la documentation du projet (README racine, index général, volets technique et utilisateur) et du CHANGELOG, générée par un script à partir des sources markdown, commitée dans le dépôt et servie localement par l'application pour une consultation hors ligne, mise en forme.
 
 ## ADDED Requirements
 
 ### Requirement: Génération des versions HTML
 
-Le script de génération SHALL convertir en pages HTML autonomes tous les fichiers markdown de `documentation/` (index général, volets `technique/` et `utilisateur/`) ainsi que le fichier `CHANGELOG.md`.
+Le script de génération SHALL convertir en pages HTML autonomes tous les fichiers markdown de `documentation/` (index général, volets `technique/` et `utilisateur/`), le fichier `CHANGELOG.md` et le `README.md` à la racine du dépôt.
 
 #### Scenario: Couverture de la génération
 
 - **WHEN** le script de génération est exécuté sur le dépôt
-- **THEN** chaque fichier `.md` de `documentation/` (index général, volets `technique/` et `utilisateur/`) ainsi que `CHANGELOG.md` possède une page HTML correspondante dans le répertoire des fichiers générés
+- **THEN** chaque fichier `.md` de `documentation/` (index général, volets `technique/` et `utilisateur/`), ainsi que `CHANGELOG.md` et le `README.md` racine, possède une page HTML correspondante dans le répertoire des fichiers générés
 - **AND** l'arborescence des pages HTML reflète celle des sources markdown
 
 #### Scenario: Source manquante
@@ -36,6 +36,21 @@ Chaque page HTML générée SHALL être autonome : elle embarque sa feuille de s
 - **WHEN** un document source comporte un lien relatif vers un autre document markdown couvert
 - **THEN** la page HTML générée contient un lien vers la page HTML correspondante du document visé
 - **AND** ce lien aboutit à une page HTML existante
+
+### Requirement: Rendu des schémas mermaid
+
+Les schémas mermaid des sources markdown SHALL être rendus en diagrammes dans les pages HTML, par une bibliothèque JavaScript embarquée dans le répertoire des pages générées, sans accès réseau.
+
+#### Scenario: Schéma rendu en diagramme
+
+- **WHEN** une page HTML contenant un bloc de code mermaid est ouverte dans un navigateur, sans connexion réseau
+- **THEN** le schéma est affiché sous forme de diagramme vectoriel et non de texte brut
+
+#### Scenario: Bibliothèque locale
+
+- **WHEN** la page charge la bibliothèque de rendu
+- **THEN** elle la référence par un chemin relatif vers un fichier présent dans le répertoire des pages générées
+- **AND** une page sans schéma mermaid ne charge pas la bibliothèque
 
 ### Requirement: Script rejouable
 

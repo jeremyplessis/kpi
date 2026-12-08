@@ -2214,7 +2214,11 @@ class TestBornesAnneesMois(unittest.TestCase):
 
 
 class TestLienChangelog(unittest.TestCase):
-    """Tests du lien « changements » vers le CHANGELOG publié sur GitHub."""
+    """Tests du lien « changements » vers la page HTML locale du CHANGELOG.
+
+    Valeur témoin : la page est servie par l'application elle-même,
+    sous ``/documentation/changelog.html``, sans aucune URL github.com.
+    """
 
     def setUp(self) -> None:
         """Prépare une base temporaire et le client de test."""
@@ -2237,12 +2241,12 @@ class TestLienChangelog(unittest.TestCase):
         self._dossier.cleanup()
 
     def test_lien_changelog_nouvel_onglet(self) -> None:
-        """L'en-tête contient un lien target=_blank vers github.com."""
+        """L'en-tête contient un lien target=_blank vers la page locale."""
         _reponse = self._client.get("/")
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn('target="_blank"', _reponse.text)
-        self.assertIn("github.com/jeremyplessis/kpi/blob/", _reponse.text)
-        self.assertIn("/CHANGELOG.md", _reponse.text)
+        self.assertIn('href="/documentation/changelog.html"', _reponse.text)
+        self.assertNotIn("github.com", _reponse.text)
 
     def test_lien_changelog_attributs(self) -> None:
         """Le lien porte rel=noopener et le mot « changements »."""
@@ -2250,36 +2254,29 @@ class TestLienChangelog(unittest.TestCase):
         self.assertIn('rel="noopener"', _reponse.text)
         self.assertIn("changements", _reponse.text)
 
-    def test_url_changelog_branche_courante(self) -> None:
-        """L'URL globale contient la branche courante (ou main en repli)."""
+    def test_url_changelog_locale(self) -> None:
+        """L'URL globale du lien vise la page servie par l'application."""
         _url = self._application.modeles.env.globals["url_changelog"]
-        self.assertTrue(
-            _url.endswith("/CHANGELOG.md"),
-            f"URL inattendue : {_url}",
-        )
-        self.assertIn("github.com/jeremyplessis/kpi/blob/", _url)
+        self.assertEqual(_url, "/documentation/changelog.html")
 
-    def test_branche_courante_repli_main(self) -> None:
-        """git indisponible → la branche retournée est « main »."""
-        from unittest.mock import patch
+    def test_page_changelog_servie(self) -> None:
+        """La page HTML du CHANGELOG est servie localement (200)."""
+        _reponse = self._client.get("/documentation/changelog.html")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("CHANGELOG", _reponse.text)
 
-        with patch(
-            "kpi.web.routes._run_subprocess", side_effect=FileNotFoundError
-        ):
-            self.assertEqual(self._application._branche_courante(), "main")
-
-    def test_route_changelog_interne_absente(self) -> None:
-        """Pas de page interne /changelog : le lien est externe."""
-        _reponse = self._client.get("/changelog")
+    def test_chemin_documentation_inconnu(self) -> None:
+        """Une page demandée inexistante répond 404."""
+        _reponse = self._client.get("/documentation/inexistant.html")
         self.assertEqual(_reponse.status_code, 404)
 
 
 class TestLienDocumentation(unittest.TestCase):
-    """Tests du lien « documentation » vers la documentation utilisateurice.
+    """Tests du lien « documentation » vers la page HTML locale (115).
 
-    Valeur témoin : l'URL est construite sur le même modèle que celle du
-    CHANGELOG (github.com, branche courante) mais vise la table des
-    matières du volet documentation/utilisateur/ du dépôt.
+    Valeur témoin : la table des matières du volet utilisateur est
+    servie par l'application sous
+    ``/documentation/utilisateur/README.html``, sans github.com.
     """
 
     def setUp(self) -> None:
@@ -2303,12 +2300,15 @@ class TestLienDocumentation(unittest.TestCase):
         self._dossier.cleanup()
 
     def test_lien_documentation_nouvel_onglet(self) -> None:
-        """L'en-tête contient le lien « documentation » vers github.com."""
+        """L'en-tête contient le lien « documentation » vers la page locale."""
         _reponse = self._client.get("/")
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn("changements", _reponse.text)
         self.assertIn("documentation", _reponse.text)
-        self.assertIn("/documentation/utilisateur/README.md", _reponse.text)
+        self.assertIn(
+            'href="/documentation/utilisateur/README.html"', _reponse.text
+        )
+        self.assertNotIn("github.com", _reponse.text)
 
     def test_lien_documentation_attributs(self) -> None:
         """Le lien porte target=_blank, rel=noopener, après « changements »."""
@@ -2325,27 +2325,17 @@ class TestLienDocumentation(unittest.TestCase):
             "« documentation » doit suivre « changements » dans l'en-tête",
         )
 
-    def test_url_documentation_branche_courante(self) -> None:
-        """L'URL globale vise le README du volet utilisateur sur GitHub."""
+    def test_url_documentation_locale(self) -> None:
+        """L'URL globale du lien vise la page servie par l'application."""
         _url = self._application.modeles.env.globals["url_documentation"]
-        self.assertTrue(
-            _url.endswith("/documentation/utilisateur/README.md"),
-            f"URL inattendue : {_url}",
-        )
-        self.assertIn("github.com/jeremyplessis/kpi/blob/", _url)
+        self.assertEqual(_url, "/documentation/utilisateur/README.html")
 
-    def test_url_documentation_repli_main(self) -> None:
-        """git indisponible → l'URL pointe vers la branche main."""
-        from unittest.mock import patch
-
-        with patch(
-            "kpi.web.routes._run_subprocess", side_effect=FileNotFoundError
-        ):
-            _url = self._application._url_documentation()
-        self.assertTrue(
-            _url.endswith("main/documentation/utilisateur/README.md"),
-            f"URL de repli inattendue : {_url}",
-        )
+    def test_page_documentation_servie(self) -> None:
+        """La page HTML est servie localement, autonome (style embarqué)."""
+        _reponse = self._client.get("/documentation/utilisateur/README.html")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("<style>", _reponse.text)
+        self.assertIn("<title>", _reponse.text)
 
     def test_version_absente_en_tete_nu(self) -> None:
         """Sans version, ni lien « changements » ni lien « documentation »."""
@@ -2359,8 +2349,8 @@ class TestLienDocumentation(unittest.TestCase):
         self.assertNotIn("changements", _html)
         self.assertNotIn("documentation", _html)
 
-    def test_route_documentation_interne_absente(self) -> None:
-        """Pas de page interne /documentation : le lien est externe."""
+    def test_route_documentation_sans_index(self) -> None:
+        """/documentation sans page d'index : réponse 404 explicite."""
         _reponse = self._client.get("/documentation")
         self.assertEqual(_reponse.status_code, 404)
 
