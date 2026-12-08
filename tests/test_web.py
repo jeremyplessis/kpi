@@ -929,6 +929,25 @@ class TestListeDossiers(unittest.TestCase):
         self.assertIn('class="badge badge-client">client<',
                       _reponse.text)
 
+    def test_etiquettes_apres_renommage_des_statuts(self) -> None:
+        """Les badges suivent le rôle canonique après renommage (117).
+
+        Valeur témoin : « prospect » renommé « lead » ; l'étiquette
+        garde le jaune du rôle « prospect » tout en affichant le
+        nouveau nom.
+        """
+        self._client.post(
+            "/listes/renommer",
+            data={
+                "table": "statut_contact",
+                "ancienne": "prospect",
+                "nouvelle": "lead",
+            },
+        )
+        _reponse = self._client.get("/")
+        self.assertIn('class="badge badge-prospect">lead<',
+                      _reponse.text)
+
     def test_carte_statut_inconnu_etiquette_neutre(self) -> None:
         """Un dossier sans statut dérivé affiche une étiquette neutre."""
         _dossier_id = creer_dossier(
@@ -1316,6 +1335,34 @@ class TestGestionListes(unittest.TestCase):
         _reponse = self._client.get("/listes")
         self.assertIn("disabled", _reponse.text)
         self.assertIn("retrait impossible", _reponse.text)
+
+    def test_retrait_valeur_obligatoire_refuse(self) -> None:
+        """Retirer une valeur obligatoire est refusé, base inchangée (117).
+
+        Valeur témoin : « non défini » n'est utilisé par aucun événement ;
+        le retrait est néanmoins refusé avec le message dédié et la
+        valeur reste dans la liste.
+        """
+        _reponse = self._client.post(
+            "/listes/retirer",
+            data={"table": "canal", "ancienne": "non défini"},
+        )
+        self.assertIn(
+            "valeur obligatoire pour le fonctionnement", _reponse.text
+        )
+        # La valeur est toujours dans la liste (champ du formulaire de
+        # retrait, distinguant « non défini » de « non définie »).
+        self.assertIn(
+            'value="non défini"', self._client.get("/listes").text
+        )
+
+    def test_bouton_retirer_desactive_si_obligatoire(self) -> None:
+        """Le bouton Retirer d'une valeur obligatoire est désactivé (117)."""
+        _reponse = self._client.get("/listes")
+        self.assertIn("badge-obligatoire", _reponse.text)
+        self.assertIn(
+            "Valeur obligatoire pour le fonctionnement", _reponse.text
+        )
 
     def test_rajout_reactive_une_valeur_retiree(self) -> None:
         """Ré-ajouter une valeur retirée la remet dans la liste."""

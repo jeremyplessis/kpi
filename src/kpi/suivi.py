@@ -24,6 +24,10 @@ class EvenementSuivi:
     #: jamais saisi : les événements ne portent plus de
     #: statut depuis la demande 98).
     statut_personne: str | None = None
+    #: Rôle canonique du statut obligatoire (« client » ou « prospect »),
+    #: résolu par l'identité suivie en base (117) : il survit au
+    #: renommage du statut, contrairement au nom.
+    statut_obligatoire: str | None = None
     action_public: str | None = None
     canal: str | None = None
     provenance: str | None = None

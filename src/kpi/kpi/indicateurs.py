@@ -97,16 +97,21 @@ class NbProspects(Indicateur):
 
     libelle: ClassVar[str] = "Nombre de prospects"
     description: ClassVar[str] = (
-        "Événements du suivi dont la personne a le statut stocké "
-        "« prospect », regroupés par année, mois et canal."
+        "Événements du suivi dont la personne a le statut obligatoire "
+        "« prospect » (résolu par rôle canonique, 117), regroupés par "
+        "année, mois et canal."
     )
     dimensions: ClassVar[tuple[str, ...]] = ("année", "mois", "canal")
 
     def calculer(self, _evenements: Sequence[EvenementSuivi]) -> list[LigneIndicateur]:
-        """Compte les événements de prospects par (année, mois, canal)."""
+        """Compte les événements de prospects par (année, mois, canal).
+
+        Le statut est comparé par rôle canonique (117) : un renommage du
+        statut obligatoire « prospect » ne change pas le comptage.
+        """
         _comptes: dict[tuple, int] = defaultdict(int)
         for _evenement in _evenements:
-            if _evenement.statut_personne == "prospect":
+            if _evenement.statut_obligatoire == "prospect":
                 _cle = (_evenement.annee, _evenement.mois, _evenement.canal or "(vide)")
                 _comptes[_cle] += 1
         return [

@@ -37,7 +37,7 @@
     </p>
     <p>
       <span class="badge badge-etat">État : {{ etat }}</span>
-      <span class="{{ carte.statut | classe_statut if carte and carte.statut else 'badge' }}">{{ carte.statut if carte and carte.statut else "statut inconnu" }}</span>
+      <span class="{{ carte.statut_role | classe_statut if carte and carte.statut_role else 'badge' }}">{{ carte.statut if carte and carte.statut else "statut inconnu" }}</span>
       {% if carte and carte.candidat_ghost %}
       <span class="badge badge-ghost">candidat au ghosting</span>
       {% elif carte and carte.sans_mouvement %}

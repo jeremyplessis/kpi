@@ -35,7 +35,9 @@
         <tbody>
           {% for _valeur in _liste.valeurs %}
           <tr>
-            <td>{{ _valeur.nom }}</td>
+            <td>{{ _valeur.nom }}{% if _valeur.obligatoire %}
+              <span class="badge badge-obligatoire">obligatoire</span>
+              {% endif %}</td>
             <td>
               {% if _valeur.utilisation %}
               {{ _valeur.utilisation }} événement(s)
@@ -55,7 +57,9 @@
                 <input type="hidden" name="table" value="{{ _liste.cle }}">
                 <input type="hidden" name="ancienne" value="{{ _valeur.nom }}">
                 <button type="submit" class="secondaire discret-bouton"
-                        {% if _valeur.utilisation %}disabled
+                        {% if _valeur.obligatoire %}disabled
+                        title="Valeur obligatoire pour le fonctionnement de l'application : retrait impossible"
+                        {% elif _valeur.utilisation %}disabled
                         title="Valeur utilisée par {{ _valeur.utilisation }} événement(s) : retrait impossible"{% endif %}>
                   Retirer
                 </button>

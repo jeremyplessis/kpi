@@ -201,6 +201,13 @@ erDiagram
 Chaque référentiel est éditable dans l'application (écran de paramétrage), avec une
 colonne `actif` pour désactiver une valeur sans perdre l'historique.
 
+Certaines valeurs sont **obligatoires** (117) : « client » et « prospect »
+pour les statuts, « non définie » / « non défini » pour chaque liste. Elles
+sont garanties présentes et actives à l'ouverture de la base, impossible à
+retirer (même non utilisées) et résolues par identité pour que leur
+renommage ne casse ni le moteur KPI ni le cycle de vie — voir
+[valeurs-obligatoires.md](valeurs-obligatoires.md).
+
 | Table | Contenu |
 |---|---|
 | `canal` | formulaire de contact, instagram, mail, téléphone, whatsapp, sms, calendly, mariages.net, studio, réservation site, réservation en ligne, formulaire + insta, autre |
