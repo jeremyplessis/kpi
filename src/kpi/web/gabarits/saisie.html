@@ -55,7 +55,7 @@
         novalidate>
 
     <fieldset>
-      <legend>Qui et quand</legend>
+      <legend>Quand</legend>
       <div class="grille">
         <div class="{% if erreurs is defined and erreurs.get('date') %}champ-erreur{% endif %}">
           <label for="date">Date</label>
@@ -64,48 +64,18 @@
           <p class="message-erreur">{{ erreurs.date }}</p>
           {% endif %}
         </div>
-        <div class="{% if erreurs is defined and erreurs.get('personne') %}champ-erreur{% endif %}">
-          <label for="personne">Personne</label>
-          <input type="text" id="personne" name="personne" list="personnes"
-                 value="{{ valeurs.personne }}" required autocomplete="off">
-          <datalist id="personnes">
-            {% for _personne in personnes %}
-            <option value="{{ _personne }}"></option>
-            {% endfor %}
-          </datalist>
-          <p class="aide">Un nom absent de la liste sera créé automatiquement.</p>
-          {% if erreurs is defined and erreurs.get('personne') %}
-          <p class="message-erreur">{{ erreurs.personne }}</p>
-          {% endif %}
-        </div>
-        <div class="{% if erreurs is defined and erreurs.get('telephone') %}champ-erreur{% endif %}">
-          <label for="telephone">Téléphone</label>
-          <input type="tel" id="telephone" name="telephone"
-                 value="{{ valeurs.telephone }}" autocomplete="off">
-          <p class="aide">Enregistré uniquement si la personne est nouvelle.</p>
-          {% if erreurs is defined and erreurs.get('telephone') %}
-          <p class="message-erreur">{{ erreurs.telephone }}</p>
-          {% endif %}
-        </div>
-        <div>
-          <label for="email">Email</label>
-          <input type="email" id="email" name="email"
-                 value="{{ valeurs.email }}" autocomplete="off">
-          <p class="aide">Enregistré uniquement si la personne est nouvelle.</p>
-        </div>
+        {# La personne (nom, téléphone, email) et la prestation ne se
+           saisissent pas ici (111) : elles sont portées par le dossier
+           d'ouverture, qui voyage en champ caché (105). #}
+        {% if identifiant is not defined %}
+        <input type="hidden" name="dossier" value="{{ valeurs.dossier }}">
+        {% endif %}
       </div>
     </fieldset>
 
     <fieldset>
       <legend>La demande</legend>
       <div class="grille">
-        {{ champ_select('prestation', 'Prestation', referentiels.prestation, valeurs.prestation) }}
-        {{ champ_select('detail_prestation', 'Détail', referentiels.detail_prestation, valeurs.detail_prestation) }}
-        {# Le rattachement au dossier ne se saisit pas (105) : le
-           contexte d'ouverture, s'il existe, voyage en champ caché. #}
-        {% if valeurs.dossier and identifiant is not defined %}
-        <input type="hidden" name="dossier" value="{{ valeurs.dossier }}">
-        {% endif %}
         {{ champ_select('action_public', 'Action du contact', referentiels.action, valeurs.action_public) }}
         {{ champ_select('canal', 'Canal du contact', referentiels.canal, valeurs.canal) }}
         {{ champ_select('provenance', 'Provenance', referentiels.provenance, valeurs.provenance) }}
@@ -136,10 +106,11 @@
 {% block scripts %}
 <script>
   // « Tout effacer » vide les champs de la demande et de la réponse
-  // sans quitter le formulaire ni recharger la page (107). Les champs
-  // « Qui et quand » (date, personne, téléphone, email) et les
-  // références de prestation ne bougent pas, pas plus que le champ
-  // caché « dossier » qui porte le rattachement (105).
+  // sans quitter le formulaire ni recharger la page (107). Le champ
+  // « Quand » (date) ne bouge pas, pas plus que le champ caché
+  // « dossier » qui porte le rattachement (105) — la personne et la
+  // prestation ne se saisissent plus ici : elles sont portées par le
+  // dossier (111).
   var toutEffacer = document.getElementById("tout-effacer");
   if (toutEffacer) {
     toutEffacer.addEventListener("click", function () {
