@@ -44,12 +44,20 @@ fonctions pures sur ces événements, sans accès à la base. La table
 
 ### D1 — Catalogue centralisé dans la couche `bdd`
 
-Une constante unique `VALEURS_OBLIGATOIRES` dans `src/kpi/bdd/modeles.py`
-(tuple de `(table, rôle, nom, détail)`, `détail` valant `None` sauf pour
-`prestation` où le couple est (« non définie », sans détail)). Les rôles
-distinguent chaque valeur (« statut_client », « statut_prospect »,
-« action_non_definie », « canal_non_defini », « provenance_non_definie »,
+Une constante unique `VALEURS_OBLIGATOIRES` dans un module dédié
+`src/kpi/bdd/obligatoires.py` (tuple de `(table, rôle, nom, détail)`,
+`détail` valant `None` sauf pour `prestation` où le couple est
+(« non définie », sans détail)). Les rôles distinguent chaque valeur
+(« statut_client », « statut_prospect », « action_non_definie »,
+« canal_non_defini », « provenance_non_definie »,
 « prestation_non_definie »).
+
+*Pourquoi un module dédié plutôt que `modeles.py`* : `modeles.py`
+importe déjà `connexion.py`, et l'amorçage (D3) a besoin du catalogue
+depuis `connexion.py` — placer le catalogue dans `modeles.py` créerait
+une dépendance circulaire. Le module `obligatoires.py` n'importe aucun
+autre module du paquet : `connexion.py` (amorce) et `modeles.py`
+(garde-fou, résolution) l'importent sans cycle.
 
 *Alternative rejetée* : durcir les noms dans chaque module consommateur —
 sources de désynchronisation multiples.
