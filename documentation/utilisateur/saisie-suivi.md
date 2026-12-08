@@ -60,8 +60,8 @@ flowchart TD
 > événement est pré-rempli : action « Demande », canal « instagram », provenance
 > « Instagram ». Créez le dossier : vous arrivez sur son écran, prêt à suivre
 > la demande de bout en bout. Quand elle vous répond, cliquez simplement sur
-> « Ajouter un événement » — Léa est déjà présélectionnée et l'événement
-> rejoint automatiquement son dossier.
+> « Ajouter un événement » : Léa et sa prestation « Mariage — Famille »
+> sont celles du dossier, l'événement le rejoint automatiquement.
 
 L'écran « **Dossiers** » (le premier onglet de la navigation, anciennement
 « Evénements ») affiche la **liste des dossiers** : c'est votre tableau
@@ -112,9 +112,9 @@ L'écran d'un dossier récapitule tout ce qui concerne la demande :
 - la **liste de ses événements**, du premier au dernier, chacun modifiable
   (« Modifier ») ou supprimable (« Supprimer », avec écran de confirmation,
   la suppression est définitive) ;
-- le bouton « **Ajouter un événement** » : le formulaire s'ouvre avec la
-  personne déjà présélectionnée ; l'événement rejoint automatiquement
-  ce dossier ;
+- le bouton « **Ajouter un événement** » : le formulaire s'ouvre dans le
+  contexte de ce dossier — la personne et la prestation de l'événement
+  sont celles du dossier, l'événement le rejoint automatiquement ;
 - l'icône « **✏️** », à côté de la corbeille 🗑️ à droite du nom :
   corrige les informations du dossier sans toucher aux événements
   (voir ci-dessous) ;
@@ -127,40 +127,57 @@ L'écran d'un dossier récapitule tout ce qui concerne la demande :
 
 Que vous **ajoutiez** un événement ou **corrigiez** un événement existant
 (lien « Modifier » d'une ligne), le formulaire occupe **toute la largeur
-de l'écran** : les champs s'y répartissent sur plusieurs colonnes (la
-date à côté de la personne, les listes déroulantes côte à côte) pour une
-lecture plus confortable. En cas d'erreur d'enregistrement, le formulaire
-réapparaît à l'identique, avec la saisie conservée et les champs à
-corriger signalés.
+de l'écran** pour une lecture plus confortable. En cas d'erreur
+d'enregistrement, le formulaire réapparaît à l'identique, avec la saisie
+conservée et les champs à corriger signalés.
 
-Le formulaire d'événement ne comporte **pas de champ statut** : le type
-prospect ou client appartient à la personne (il se règle à la création
-du dossier ou par l'icône ✏️ du dossier), pas aux
-événements.
+Le formulaire d'événement est **volontairement minimal** : il ne saisit
+que le parcours. Trois blocs seulement :
+
+- **Quand** — la date de l'événement (seul champ de ce bloc) ;
+- **La demande** — Action du contact, Canal du contact, Provenance ;
+- **La réponse de la photographe** — Action de la photographe, Canal de
+  réponse, Commentaire.
+
+La **personne** (nom, téléphone, email) et la **prestation** (nom et
+détail) ne s'y saisissent pas : elles sont portées par le **dossier**
+d'ouverture. L'ajout d'un événement n'est possible que depuis l'écran
+d'un dossier, et l'événement enregistré porte la personne et la
+prestation de ce dossier. La correction d'un événement ne peut donc ni
+changer sa personne, ni changer sa prestation : pour cela, corrigez le
+dossier (icône ✏️).
+
+> 📝 **Exemple** — Depuis le dossier de Justine (prestation
+> « Mariage — Samedi »), vous cliquez « Ajouter un événement »,
+> choisissez la date du 14/06/2026, l'action « Demande », le canal
+> « instagram » et enregistrez : l'événement rejoint le dossier de
+> Justine avec sa prestation « Mariage — Samedi », sans que rien de
+> tout cela n'ait à être ressaisi.
+
+Le formulaire ne comporte **pas de champ statut** : le type prospect ou
+client appartient à la personne (il se règle à la création du dossier ou
+par l'icône ✏️ du dossier), pas aux événements.
 
 Il ne comporte **pas non plus de champ dossier** : le rattachement d'un
 événement à son dossier ne se choisit pas. Depuis l'écran d'un dossier,
-l'événement rejoint ce dossier automatiquement ; depuis la liste des
-dossiers, une **Demande** ou une **Réservation** ouvre un nouveau dossier
-et les autres actions complètent le dossier en cours de la personne. La
-correction d'un événement ne change jamais son dossier : c'est une
-information figée, déjà portée par l'événement.
+l'événement rejoint ce dossier automatiquement — il n'existe plus de
+saisie « sans dossier » : ouvrez d'abord un dossier (bouton
+« + Dossier ») pour y ajouter des événements. La correction d'un
+événement ne change jamais son dossier : c'est une information figée.
 
 Le lien « **Fermer** », en haut à droite du formulaire, vous ramène
 d'où vous venez. Pour **corriger un événement** (lien « Modifier » d'une
 ligne), il ramène à **l'écran du dossier** et à sa liste
 d'événements, d'où la correction avait été ouverte ; si l'événement
 n'est rattaché à aucun dossier, il ramène à la liste des dossiers.
-Pour **ajouter un événement**, il ramène à l'écran du dossier quand
-le formulaire a été ouvert depuis ce dossier, sinon à la liste des
-dossiers.
+Pour **ajouter un événement**, il ramène à l'écran du dossier depuis
+lequel le formulaire a été ouvert.
 
 Le bouton « **Tout effacer** », sous le bouton d'enregistrement, ne
 quitte pas le formulaire : il vide d'un clic les champs de la demande
 et de la réponse — **Action du contact**, **Canal du contact**,
 **Provenance**, **Action de la photographe**, **Canal de réponse** et
-**Commentaire** — sans toucher au reste. La date, la personne, le
-téléphone, l'email, la prestation et le détail restent en place, et
+**Commentaire** — sans toucher au reste. La date reste en place, et
 l'événement continue d'être rattaché à son dossier.
 
 Un dossier se ferme de quatre façons : un **Refus** du contact, une

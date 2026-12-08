@@ -699,15 +699,18 @@ que les tables Excel intermédiaires sont légèrement en retard sur les saisies
 L'ordre actuel des colonnes Excel est perfectible. Proposition d'un formulaire
 organisé en trois groupes logiques, pré-rempli et avec valeurs mémorisées :
 
-1. **Qui et quand** : date (aujourd'hui par défaut), personne (recherche avec
-   création à la volée, autocomplétion sur les noms existants), statut
-   (prospect/client) ;
-2. **La demande** : prestation, détail, action du public, canal entrant, provenance ;
+1. **Quand** : date (aujourd'hui par défaut) — depuis la demande 111,
+   la personne et ses coordonnées ne se saisissent plus ici : elles sont
+   portées par le dossier d'ouverture ;
+2. **La demande** : action du public, canal entrant, provenance ;
 3. **La réponse** : action du photographe, canal utilisé, commentaire.
 
 Confort prévu : les listes déroulantes proposent les valeurs actives en premier,
-recherche incrémentale sur les personnes, bouton « nouvelle ligne pour la même
-personne » après enregistrement, correction immédiate d'une ligne récente.
+préremplissage contextuel (canal, provenance, canal de réponse) depuis le
+dernier événement de la personne du dossier, correction immédiate d'une ligne
+récente. La prestation, elle aussi portée par le dossier, ne se saisit plus
+depuis la demande 111 (elle reste saisissable sur les formulaires de dossier
+« + Dossier » et modification).
 
 ### 📐 Mise en page du formulaire (90)
 
@@ -752,15 +755,66 @@ page, vide exactement six champs — `action_public`, `canal`,
 `provenance`, `action_photographe`, `canal2`, `commentaire`. Un
 `type="reset"` ne conviendrait pas : il restaurerait les valeurs au
 chargement (valeurs de l'événement en correction, préremplissages à
-l'ajout) au lieu de les vider. Les champs « Qui et quand » et le champ
-caché `dossier` (105) ne sont pas visés : le script cible les champs
-par `id`, ce qui rend tout nouvel champ oublié visible à la relecture.
+l'ajout) au lieu de les vider. Le champ date (bloc « Quand », 111) et
+le champ caché `dossier` (105) ne sont pas visés : le script cible les
+champs par `id`, ce qui rend tout nouvel champ oublié visible à la
+relecture.
 
 ```mermaid
 flowchart LR
     A["clic « Tout effacer »<br/>(#tout-effacer)"] --> B["script inline<br/>saisie.html"]
     B --> C["six champs vidés<br/>(demande + réponse)"]
-    B --> D["date, personne, téléphone,<br/>email, prestation, dossier<br/>inchangés"]
+    B --> D["date et champ caché<br/>dossier inchangés"]
+```
+
+### 🧾 Formulaire d'événement réduit : personne et prestation portées par le dossier (111)
+
+Depuis la demande 111, l'événement ne saisit **que le parcours** : la
+personne (nom, téléphone, email) et la prestation (nom, détail) sont
+des informations du **dossier**, pas de l'événement. Le formulaire
+(`saisie.html`) se réduit au bloc « Quand » (la seule date) et aux
+blocs « La demande » / « La réponse » ; le champ caché `dossier`
+(105) voyage toujours à l'ajout.
+
+- **Ajout** : la route `/evenements/nouveau` exige un paramètre
+  `?dossier=N` valide — sans paramètre, redirection vers la liste des
+  dossiers (l'écran n'existe plus hors dossier) ; dossier inconnu :
+  404. Le POST `/evenements` sans champ `dossier` valide n'écrit rien
+  et ramène à la liste.
+- **Personne et prestation à l'enregistrement** : les routes chargent
+  le dossier et alimentent les valeurs internes (`personne`,
+  `prestation`, `detail_prestation`) depuis `dossier.personne_id` et
+  `dossier.prestation_id` — jamais depuis le POST
+  (`CHAMPS_FORMULAIRE` ne contient plus ces champs). La ligne
+  `suivi_activite` reste dénormalisée (`personne_id`, `prestation_id`)
+  : aucun changement de schéma.
+- **Modification** : l'événement stocké est rechargé avant validation
+  et ses valeurs `personne` / `prestation` / `dossier` prévalent sur
+  tout POST forgé ; la correction ne touche que la date et le parcours.
+- **Logique retirée** : détection de doublon de nom, message « personne
+  existante réutilisée », `_verifier_coordonnees` et gestion de
+  `TelephoneUtiliseError` disparaissent des routes d'événement (elles
+  restent la règle des formulaires « + Dossier » et modification de
+  dossier) ; le contrôle « personne obligatoire » disparaît de
+  `_verifier_saisie` (la date reste seule obligatoire).
+- **Règles automatiques d'ouverture / rattachement** (`Demande` ou
+  `Réservation` ouvre un dossier, sinon rattachement au dossier ouvert
+  le plus récent) : plus jamais déclenchées par le web, elles restent la
+  règle de l'import initial (`outils/import_initial.py`) et de
+  l'outil de rattachement rétroactif (`outils/rattacher_dossiers.py`).
+- Le contexte du formulaire d'événement (`_contexte_page`) n'embarque
+  plus que les référentiels du parcours (action, canal, provenance) ;
+  `_contexte_formulaire` (personnes, prestations) reste réservé aux
+  formulaires de dossier.
+
+```mermaid
+flowchart TD
+    A["Écran d'un dossier<br/>?dossier=N"] --> B["Formulaire d'événement<br/>date + parcours"]
+    B --> C{"POST /evenements<br/>dossier valide ?"}
+    C -->|non| D["aucun enregistrement<br/>retour liste des dossiers"]
+    C -->|oui| E["personne ← dossier.personne_id<br/>prestation ← dossier.prestation_id"]
+    E --> F["suivi_activite<br/>(dossier_id du contexte)"]
+    G["import initial /<br/>rattachement rétroactif"] --> H["règles automatiques<br/>d'ouverture (D2)"]
 ```
 
 ### 🔎 Remontée automatique des informations d'une personne connue (94)

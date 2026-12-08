@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -50,6 +51,38 @@ REFERENTIELS_TEST = {
     "canal": ["mail", "téléphone", "instagram"],
     "provenance": ["Google", "Instagram"],
 }
+
+
+def creer_dossier(
+    _chemin_base,
+    _personne: str = "Alice Martin",
+    _prestation: str | None = None,
+    _detail: str | None = None,
+    _date_ouverture: str = "2025-01-14",
+) -> int:
+    """Crée une personne et son dossier, retourne l'id du dossier (111).
+
+    La création d'un événement exige le contexte d'un dossier : les
+    tests peuplent la base directement plutôt que de passer par le
+    formulaire web d'événement.
+    """
+    _base = BaseDonnees(_chemin_base)
+    try:
+        _personne_id = PersonneRepository(_base).obtenir_ou_creer(_personne)
+        _prestation_id = (
+            ReferentielRepository(_base).obtenir_ou_creer_couple(
+                _prestation, _detail
+            )
+            if _prestation
+            else None
+        )
+        _dossier_id = DossierRepository(_base).creer(
+            _personne_id, _date_ouverture, _prestation_id
+        )
+        _base.valider()
+        return _dossier_id
+    finally:
+        _base.fermer()
 
 
 class TestEcranSaisie(unittest.TestCase):
@@ -94,11 +127,37 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertIn("Aucun dossier", _reponse.text)
 
     def test_page_saisie_avec_formulaire(self) -> None:
-        """Le formulaire d'ajout s'affiche sur /evenements/nouveau."""
-        _reponse = self._client.get("/evenements/nouveau")
+        """Le formulaire d'ajout s'affiche dans le contexte d'un dossier (111)."""
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
         self.assertEqual(_reponse.status_code, 200)
-        self.assertIn("Qui et quand", _reponse.text)
+        self.assertIn("Quand", _reponse.text)
         self.assertIn("Nouvel événement", _reponse.text)
+
+    def test_page_saisie_sans_dossier_retour_liste(self) -> None:
+        """Sans contexte de dossier, plus de formulaire : retour à la liste (111)."""
+        _reponse = self._client.get("/evenements/nouveau")
+        self.assertEqual(_reponse.history[-1].status_code, 303)
+        self.assertEqual(urlparse(str(_reponse.url)).path, "/")
+        self.assertIn("Dossiers", _reponse.text)
+        self.assertNotIn("Nouvel événement", _reponse.text)
+
+    def test_page_saisie_dossier_inconnu_404(self) -> None:
+        """Un identifiant de dossier inconnu est refusé (111)."""
+        _reponse = self._client.get("/evenements/nouveau?dossier=999")
+        self.assertEqual(_reponse.status_code, 404)
+
+    def test_formulaire_sans_champs_dossier_identite(self) -> None:
+        """Personne, coordonnées et prestation absentes du formulaire (111)."""
+        _dossier = creer_dossier(
+            self._chemin_base, "Alice Martin", "Mariage", "Samedi"
+        )
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
+        self.assertEqual(_reponse.status_code, 200)
+        for _champ in ("personne", "telephone", "email",
+                       "prestation", "detail_prestation"):
+            self.assertNotIn(f'name="{_champ}"', _reponse.text)
+        self.assertNotIn("<datalist", _reponse.text)
 
     def test_formulaire_en_pleine_largeur(self) -> None:
         """Ajout et modification occupent toute la largeur (D90).
@@ -108,7 +167,8 @@ class TestEcranSaisie(unittest.TestCase):
         les habillages ``disposition`` / ``colonne-saisie``.
         """
         # Écran d'ajout.
-        _reponse = self._client.get("/evenements/nouveau")
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
         self.assertEqual(_reponse.status_code, 200)
         self.assertNotIn("disposition", _reponse.text)
         self.assertNotIn("colonne-saisie", _reponse.text)
@@ -116,7 +176,7 @@ class TestEcranSaisie(unittest.TestCase):
         # Écran de modification.
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
+            data={"date": "2025-01-14", "dossier": str(_dossier),
                   "action_public": "Demande"},
         )
         _base = BaseDonnees(self._chemin_base)
@@ -137,17 +197,19 @@ class TestEcranSaisie(unittest.TestCase):
 
     def test_apres_enregistrement_formulaire_reste_visible(self) -> None:
         """La redirection après enregistrement ouvre l'écran du dossier (R7)."""
+        _dossier = creer_dossier(self._chemin_base)
         _reponse = self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
+            data={"date": "2025-01-14", "dossier": str(_dossier),
                   "action_public": "Demande"},
         )
-        self.assertIn("/dossier/", str(_reponse.url))
+        self.assertIn(f"/dossier/{_dossier}", str(_reponse.url))
         self.assertIn("Ajouter un événement", _reponse.text)
 
     def test_bouton_fermer_masque_le_formulaire(self) -> None:
         """Quand le formulaire est visible, « Fermer » est à côté du titre."""
-        _reponse = self._client.get("/evenements/nouveau")
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
         # « Fermer » est dans l'en-tête du formulaire, à côté du titre.
         self.assertIn('entete-formulaire', _reponse.text)
         _m = re.search(
@@ -158,7 +220,8 @@ class TestEcranSaisie(unittest.TestCase):
 
     def test_formulaire_sans_lien_gerer_listes(self) -> None:
         """Le lien « Gérer les listes » n'est plus dans le formulaire."""
-        _reponse = self._client.get("/evenements/nouveau")
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
         self.assertNotIn("Gérer les listes", _reponse.text)
         # Le lien « Listes » reste dans la barre de navigation.
         self.assertIn('href="/listes"', _reponse.text)
@@ -166,21 +229,21 @@ class TestEcranSaisie(unittest.TestCase):
     def test_enregistrement_et_redirection(self) -> None:
         """Un enregistrement valide crée l'événement puis confirme.
 
-        Le message rappelle que le formulaire est prêt pour la même
-        personne, et l'événement est bien durable en base (lu depuis une
-        seconde connexion) avant l'affichage.
+        La personne et la prestation viennent du dossier (111) :
+        l'événement enregistré porte « Alice Martin » et la prestation
+        « Séances — Famille » du dossier, jamais du formulaire.
         """
+        _dossier = creer_dossier(
+            self._chemin_base, "Alice Martin", "Séances", "Famille"
+        )
         _reponse = self._client.post(
             "/evenements",
             data={
                 "date": "2025-01-14",
-                "personne": "Alice Martin",
-
+                "dossier": str(_dossier),
                 "action_public": "Demande",
                 "canal": "mail",
                 "provenance": "Google",
-                "prestation": "Séances",
-                "detail_prestation": "Famille",
                 "action_photographe": "",
                 "canal2": "",
                 "commentaire": "Premier contact",
@@ -189,7 +252,7 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertEqual(_reponse.status_code, 200)
         # La redirection a bien eu lieu (303) avant l'affichage final.
         self.assertEqual(_reponse.history[-1].status_code, 303)
-        self.assertIn("/dossier/", str(_reponse.url))
+        self.assertIn(f"/dossier/{_dossier}", str(_reponse.url))
         self.assertIn("Événement enregistré", _reponse.text)
         self.assertIn("Alice Martin", _reponse.text)
         self.assertEqual(self._compter(), 1)
@@ -202,25 +265,50 @@ class TestEcranSaisie(unittest.TestCase):
             _base.fermer()
         self.assertEqual(len(_evenements), 1)
         self.assertEqual(_evenements[0].personne, "Alice Martin")
+        self.assertEqual(_evenements[0].prestation, "Séances")
+        self.assertEqual(_evenements[0].detail_prestation, "Famille")
         self.assertEqual(_evenements[0].commentaire, "Premier contact")
+
+    def test_enregistrement_sans_dossier_refuse(self) -> None:
+        """Un POST sans dossier valide n'écrit rien et revient à la liste (111)."""
+        _reponse = self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "action_public": "Demande"},
+        )
+        self.assertEqual(_reponse.history[-1].status_code, 303)
+        self.assertEqual(urlparse(str(_reponse.url)).path, "/")
+        self.assertEqual(self._compter(), 0)
+
+    def test_enregistrement_dossier_inconnu_refuse(self) -> None:
+        """Un POST visant un dossier inconnu n'écrit rien (111)."""
+        _reponse = self._client.post(
+            "/evenements",
+            data={"date": "2025-01-14", "dossier": "999",
+                  "action_public": "Demande"},
+        )
+        self.assertEqual(_reponse.history[-1].status_code, 303)
+        self.assertEqual(urlparse(str(_reponse.url)).path, "/")
+        self.assertEqual(self._compter(), 0)
 
     def test_personne_pre_replie_apres_enregistrement(self) -> None:
         """Après un enregistrement, l'écran du dossier montre la personne."""
+        _dossier = creer_dossier(self._chemin_base, "Bob Dupont")
         _reponse = self._client.post(
             "/evenements",
-            data={"date": "2025-02-01", "personne": "Bob Dupont",
+            data={"date": "2025-02-01", "dossier": str(_dossier),
                   "action_public": "Demande", "commentaire": ""},
         )
-        self.assertIn("/dossier/", str(_reponse.url))
+        self.assertIn(f"/dossier/{_dossier}", str(_reponse.url))
         self.assertIn("Bob Dupont", _reponse.text)
 
     def test_date_invalide_conserve_le_formulaire(self) -> None:
         """Une date invalide est refusée sans perdre la saisie."""
+        _dossier = creer_dossier(self._chemin_base)
         _reponse = self._client.post(
             "/evenements",
             data={
                 "date": "pas-une-date",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier),
                 "commentaire": "Saisie gardée",
             },
         )
@@ -229,21 +317,34 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertIn("Saisie gardée", _reponse.text)
         self.assertEqual(self._compter(), 0)
 
-    def test_personne_vide_refusee(self) -> None:
-        """Un nom composé d'espaces est refusé, rien n'est enregistré."""
-        _reponse = self._client.post(
-            "/evenements",
-            data={"date": "2025-01-14", "personne": "   "},
-        )
-        self.assertEqual(_reponse.status_code, 400)
-        self.assertIn("Le nom de la personne est obligatoire", _reponse.text)
-        self.assertEqual(self._compter(), 0)
+    def test_post_personne_ignore(self) -> None:
+        """Un POST forgé avec un champ personne est ignoré (111).
 
-    def test_nouvelle_personne_creee(self) -> None:
-        """Un nom inconnu est accepté : la personne est créée à la saisie."""
+        La personne de l'événement est celle du dossier : aucune valeur
+        postée ne peut la changer, aucune personne n'est créée.
+        """
+        _dossier = creer_dossier(self._chemin_base, "Alice Martin")
         self._client.post(
             "/evenements",
-            data={"date": "2025-03-02", "personne": "Chloé Bernard"},
+            data={"date": "2025-01-14", "dossier": str(_dossier),
+                  "personne": "   "},
+        )
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenements = SuiviRepository(_base).lister()
+            _personnes = PersonneRepository(_base).lister()
+        finally:
+            _base.fermer()
+        self.assertEqual(len(_evenements), 1)
+        self.assertEqual(_evenements[0].personne, "Alice Martin")
+        self.assertEqual(_personnes, ["Alice Martin"])
+
+    def test_evenement_porte_la_personne_du_dossier(self) -> None:
+        """L'événement enregistré porte la personne du dossier (111)."""
+        _dossier = creer_dossier(self._chemin_base, "Chloé Bernard")
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-03-02", "dossier": str(_dossier)},
         )
         _base = BaseDonnees(self._chemin_base)
         try:
@@ -254,21 +355,24 @@ class TestEcranSaisie(unittest.TestCase):
 
     def test_html_echappe(self) -> None:
         """Un commentaire contenant du HTML est affiché tel quel, échappé."""
+        _dossier = creer_dossier(self._chemin_base, "Dave")
         self._client.post(
             "/evenements",
-            data={"date": "2025-04-01", "personne": "Dave",
+            data={"date": "2025-04-01", "dossier": str(_dossier),
                   "action_public": "Demande",
                   "commentaire": "<b>gras</b>"},
         )
-        _reponse = self._client.get("/dossier/1")
+        _reponse = self._client.get(f"/dossier/{_dossier}")
         self.assertNotIn("<b>gras</b>", _reponse.text)
         self.assertIn("&lt;b&gt;gras&lt;/b&gt;", _reponse.text)
 
     def test_modification(self) -> None:
         """La correction modifie l'événement existant, sans en créer un autre."""
+        _dossier = creer_dossier(self._chemin_base, "Alice Martin")
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin", "action_public": "Demande"},
+            data={"date": "2025-01-14", "dossier": str(_dossier),
+                  "action_public": "Demande"},
         )
         _base = BaseDonnees(self._chemin_base)
         try:
@@ -280,12 +384,13 @@ class TestEcranSaisie(unittest.TestCase):
         _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn("Modifier un événement", _reponse.text)
-        self.assertIn('value="Alice Martin"', _reponse.text)
+        # La personne ne s'affiche pas dans le formulaire (111).
+        self.assertNotIn('name="personne"', _reponse.text)
 
         # La correction remplace les valeurs, sans créer de doublon.
         _reponse = self._client.post(
             f"/evenements/{_identifiant}/modifier",
-            data={"date": "2025-01-20", "personne": "Alice Martin", "action_public": "Paiement"},
+            data={"date": "2025-01-20", "action_public": "Paiement"},
         )
         self.assertEqual(_reponse.status_code, 200)
         self.assertEqual(self._compter(), 1)
@@ -296,6 +401,7 @@ class TestEcranSaisie(unittest.TestCase):
             _base.fermer()
         self.assertEqual(_evenement.action_public, "Paiement")
         self.assertEqual(_evenement.date, date(2025, 1, 20))
+        self.assertEqual(_evenement.personne, "Alice Martin")
 
     def _href_fermer(self, _reponse) -> str:
         """Extrait l'URL du lien « Fermer » de l'en-tête du formulaire."""
@@ -311,9 +417,10 @@ class TestEcranSaisie(unittest.TestCase):
 
     def _evenement_attache(self) -> tuple[int, int]:
         """Crée un événement rattaché, retourne (id, dossier)."""
+        _dossier = creer_dossier(self._chemin_base, "Alice Martin")
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
+            data={"date": "2025-01-14", "dossier": str(_dossier),
                   "action_public": "Demande"},
         )
         _base = BaseDonnees(self._chemin_base)
@@ -323,6 +430,25 @@ class TestEcranSaisie(unittest.TestCase):
             _base.fermer()
         self.assertIsNotNone(_evenement.dossier_id)
         return _evenement.id, _evenement.dossier_id
+
+    def _creer_evenement_orphelin(self, _personne: str) -> int:
+        """Insère un événement sans dossier (données historiques, 111).
+
+        La création web exige un dossier : les événements détachés ne
+        proviennent plus que de l'import ou de bases existantes, insérés
+        ici directement via le repository.
+        """
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenement = EvenementSuivi(
+                date=date(2025, 1, 14), personne=_personne,
+                action_photographe="Relance",
+            )
+            _identifiant = SuiviRepository(_base).ajouter(_evenement)
+            _base.valider()
+            return _identifiant
+        finally:
+            _base.fermer()
 
     def test_fermer_modification_ramene_au_dossier(self) -> None:
         """« Fermer » en modification ramène aux événements (106).
@@ -359,8 +485,8 @@ class TestEcranSaisie(unittest.TestCase):
             '       "action_photographe", "canal2", "commentaire"]'
         )
         _identifiant, _dossier_id = self._evenement_attache()
+        # L'ajout n'existe plus que contextualisé par un dossier (111).
         for _url in (
-            "/evenements/nouveau",
             f"/evenements/nouveau?dossier={_dossier_id}",
             f"/evenements/{_identifiant}/modifier",
         ):
@@ -388,7 +514,7 @@ class TestEcranSaisie(unittest.TestCase):
         _identifiant, _dossier_id = self._evenement_attache()
         _reponse = self._client.post(
             f"/evenements/{_identifiant}/modifier",
-            data={"date": "", "personne": "Alice Martin"},
+            data={"date": ""},
         )
         self.assertEqual(_reponse.status_code, 400)
         self.assertEqual(
@@ -397,16 +523,7 @@ class TestEcranSaisie(unittest.TestCase):
 
     def test_fermer_modification_sans_dossier_repli_liste(self) -> None:
         """Événement détaché : abandon sur la liste des dossiers."""
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
-                  "action_photographe": "Relance"},
-        )
-        _base = BaseDonnees(self._chemin_base)
-        try:
-            _identifiant = SuiviRepository(_base).lister()[0].id
-        finally:
-            _base.fermer()
+        _identifiant = self._creer_evenement_orphelin("Alice Martin")
         _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
         self.assertEqual(_reponse.status_code, 200)
         self.assertEqual(self._href_fermer(_reponse), "/")
@@ -420,8 +537,9 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertEqual(
             self._href_fermer(_reponse), f"/dossier/{_dossier_id}"
         )
+        # Sans dossier, l'écran n'existe plus : retour à la liste (111).
         _reponse = self._client.get("/evenements/nouveau")
-        self.assertEqual(self._href_fermer(_reponse), "/")
+        self.assertEqual(urlparse(str(_reponse.url)).path, "/")
 
     def test_identifiant_inconnu_refuse(self) -> None:
         """Un identifiant inexistant renvoie 404, sans écrire en base."""
@@ -436,9 +554,10 @@ class TestEcranSaisie(unittest.TestCase):
 
     def test_suppression_avec_confirmation(self) -> None:
         """La suppression exige une page de confirmation explicite."""
+        _dossier = creer_dossier(self._chemin_base, "Alice Martin")
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin"},
+            data={"date": "2025-01-14", "dossier": str(_dossier)},
         )
         _base = BaseDonnees(self._chemin_base)
         try:
@@ -479,16 +598,7 @@ class TestEcranSaisie(unittest.TestCase):
         Valeur témoin : événement sans dossier (action « Relance ») —
         le lien de refus vise « / ».
         """
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
-                  "action_photographe": "Relance"},
-        )
-        _base = BaseDonnees(self._chemin_base)
-        try:
-            _identifiant = SuiviRepository(_base).lister()[0].id
-        finally:
-            _base.fermer()
+        _identifiant = self._creer_evenement_orphelin("Alice Martin")
         _reponse = self._client.get(f"/evenements/{_identifiant}/supprimer")
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn(
@@ -509,22 +619,25 @@ class TestEcranSaisie(unittest.TestCase):
 
     def test_rafraichissement_ne_double_pas(self) -> None:
         """Recharger la page après enregistrement n'ajoute rien."""
+        _dossier = creer_dossier(self._chemin_base)
         for _ in range(2):
             self._client.post(
                 "/evenements",
-                data={"date": "2025-01-14", "personne": "Alice Martin"},
+                data={"date": "2025-01-14", "dossier": str(_dossier)},
             )
         # Deux soumissions explicites = deux événements, c'est voulu.
         self.assertEqual(self._compter(), 2)
-        # Mais un simple GET de la page de confirmation n'écrit rien.
-        self._client.get("/?personne=Alice%20Martin&enregistre=1")
+        # Mais un simple GET de l'écran du dossier n'écrit rien.
+        self._client.get(f"/dossier/{_dossier}?enregistre=1")
         self.assertEqual(self._compter(), 2)
 
     def test_evenements_recents_affiches(self) -> None:
         """Les dossiers enregistrés apparaissent dans la liste (R7)."""
+        _dossier = creer_dossier(self._chemin_base)
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin", "action_public": "Demande"},
+            data={"date": "2025-01-14", "dossier": str(_dossier),
+                  "action_public": "Demande"},
         )
         _reponse = self._client.get("/")
         self.assertIn("Alice Martin", _reponse.text)
@@ -537,35 +650,38 @@ class TestEcranSaisie(unittest.TestCase):
             "pour un mariage en juin 2025 avec une cinquantaine d invites, "
             "budget serre, a suivre rapidement."
         )
+        _dossier = creer_dossier(self._chemin_base)
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
+            data={"date": "2025-01-14", "dossier": str(_dossier),
                   "action_public": "Demande",
                   "commentaire": _commentaire_long},
         )
-        _reponse = self._client.get("/dossier/1")
+        _reponse = self._client.get(f"/dossier/{_dossier}")
         self.assertIn(_commentaire_long, _reponse.text)
 
     def test_commentaire_title(self) -> None:
         """La cellule commentaire a un attribut title avec le commentaire complet."""
         _commentaire = "Rendez-vous confirmé pour le 15 mars à 14h au studio."
+        _dossier = creer_dossier(self._chemin_base, "Bob Dupont")
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Bob Dupont",
+            data={"date": "2025-01-14", "dossier": str(_dossier),
                   "action_public": "Demande",
                   "commentaire": _commentaire},
         )
-        _reponse = self._client.get("/dossier/1")
+        _reponse = self._client.get(f"/dossier/{_dossier}")
         self.assertIn(f'title="{_commentaire}"', _reponse.text)
 
     def test_commentaire_sans_title_si_vide(self) -> None:
         """Pas d'attribut title quand le commentaire est vide."""
+        _dossier = creer_dossier(self._chemin_base, "Chloé Bernard")
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Chloé Bernard",
+            data={"date": "2025-01-14", "dossier": str(_dossier),
                   "action_public": "Demande", "commentaire": ""},
         )
-        _reponse = self._client.get("/dossier/1")
+        _reponse = self._client.get(f"/dossier/{_dossier}")
         self.assertNotIn('class="commentaire" title=', _reponse.text)
 
     def test_commentaire_css_sans_troncature(self) -> None:
@@ -576,11 +692,12 @@ class TestEcranSaisie(unittest.TestCase):
 
     def test_action_inconnue_refusee(self) -> None:
         """Une action absente du référentiel est refusée, rien n'est enregistré."""
+        _dossier = creer_dossier(self._chemin_base)
         _reponse = self._client.post(
             "/evenements",
             data={
                 "date": "2025-01-14",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier),
                 "action_public": "rdv programmé 20/02",
             },
         )
@@ -599,11 +716,12 @@ class TestEcranSaisie(unittest.TestCase):
 
     def test_action_connue_acceptee(self) -> None:
         """Une action active du référentiel est acceptée normalement."""
+        _dossier = creer_dossier(self._chemin_base)
         _reponse = self._client.post(
             "/evenements",
             data={
                 "date": "2025-01-14",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier),
                 "action_public": "Demande",
             },
         )
@@ -616,11 +734,12 @@ class TestEcranSaisie(unittest.TestCase):
         self._client.post(
             "/listes/retirer", data={"table": "action", "ancienne": "Paiement"}
         )
+        _dossier = creer_dossier(self._chemin_base)
         _reponse = self._client.post(
             "/evenements",
             data={
                 "date": "2025-01-14",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier),
                 "action_photographe": "Paiement",
             },
         )
@@ -630,20 +749,11 @@ class TestEcranSaisie(unittest.TestCase):
 
     def test_modification_action_inconnue_refusee(self) -> None:
         """La modification avec une action inconnue est refusée (400)."""
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin", "action_public": "Demande"},
-        )
-        _base = BaseDonnees(self._chemin_base)
-        try:
-            _identifiant = SuiviRepository(_base).lister()[0].id
-        finally:
-            _base.fermer()
+        _identifiant, _ = self._evenement_attache()
         _reponse = self._client.post(
             f"/evenements/{_identifiant}/modifier",
             data={
                 "date": "2025-01-14",
-                "personne": "Alice Martin",
                 "action_public": "Ghost",
             },
         )
@@ -651,33 +761,30 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertIn("ne figure pas dans la liste des actions", _reponse.text)
 
     def test_pre_remplissage_depuis_dernier_evenement(self) -> None:
-        """?personne= pré-remplit prestation/canal/provenance du dernier événement (98 : sans statut)."""
+        """Le dossier pré-remplit canal/provenance du dernier événement (111).
+
+        La prestation ne se pré-remplit plus : le champ a disparu du
+        formulaire, la prestation est portée par le dossier.
+        """
+        _dossier = creer_dossier(
+            self._chemin_base, "Alice Martin", "Mariage", "Famille"
+        )
         self._client.post(
             "/evenements",
             data={
                 "date": "2025-01-14",
-                "personne": "Alice Martin",
-
-                "prestation": "Mariage",
-                "detail_prestation": "Famille",
+                "dossier": str(_dossier),
                 "canal": "mail",
                 "provenance": "Google",
                 "action_public": "Demande",
             },
         )
-        _reponse = self._client.get("/evenements/nouveau?dossier=1")
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
         self.assertEqual(_reponse.status_code, 200)
-        # Plus de champ statut dans le formulaire d'événement (98).
+        # Plus de champ statut ni prestation dans le formulaire (98, 111).
         self.assertNotIn('id="statut_contact"', _reponse.text)
+        self.assertNotIn('name="prestation"', _reponse.text)
         # Les valeurs du dernier événement sont sélectionnées dans les listes.
-        self.assertRegex(
-            _reponse.text,
-            r'<option value="Mariage" selected>Mariage</option>',
-        )
-        self.assertRegex(
-            _reponse.text,
-            r'<option value="Famille" selected>Famille</option>',
-        )
         self.assertRegex(
             _reponse.text,
             r'<option value="mail" selected>mail</option>',
@@ -686,87 +793,42 @@ class TestEcranSaisie(unittest.TestCase):
             _reponse.text,
             r'<option value="Google" selected>Google</option>',
         )
-        # La personne du dossier est pré-remplie.
-        self.assertIn('value="Alice Martin"', _reponse.text)
+        # La personne ne s'affiche pas : elle est portée par le dossier.
+        self.assertNotIn('name="personne"', _reponse.text)
 
-    def test_pre_remplissage_personne_sans_evenement(self) -> None:
-        """Sans dossier, le formulaire d'événement part vierge."""
-        _reponse = self._client.get("/evenements/nouveau")
+    def test_pre_remplissage_dossier_sans_evenement(self) -> None:
+        """Un dossier sans événement antérieur : formulaire vierge."""
+        _dossier = creer_dossier(self._chemin_base, "Alice Martin")
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
         self.assertEqual(_reponse.status_code, 200)
-        # Aucun statut sélectionné, personne vide.
+        # Aucune valeur de parcours sélectionnée (option vide « — »).
         self.assertNotRegex(
             _reponse.text,
             r'<option value="prospect" selected>',
         )
-        self.assertNotIn('value="Alice Martin"', _reponse.text)
-
-    def test_saisie_sans_personne_pas_de_pre_remplissage(self) -> None:
-        """Sans dossier, aucun champ contextuel n'est pré-rempli."""
-        self._client.post(
-            "/evenements",
-            data={
-                "date": "2025-01-14",
-                "personne": "Alice Martin",
-
-                "canal": "mail",
-            },
-        )
-        _reponse = self._client.get("/evenements/nouveau")
-        self.assertEqual(_reponse.status_code, 200)
-        # Aucun statut sélectionné (sauf l'option vide « — »).
         self.assertNotRegex(
             _reponse.text,
-            r'<option value="prospect" selected>',
+            r'<option value="mail" selected>',
         )
 
-    def test_doublon_personne_reutilisee(self) -> None:
-        """« justine têtu » est rattaché à « Justine Têtu » existante.
+    def test_evenement_ne_cree_ni_ne_reutilise_personne(self) -> None:
+        """Le formulaire d'événement ne touche pas à la table personne (111).
 
-        Aucune nouvelle personne n'est créée, et un message informatif
-        accompagne la redirection.
+        L'anti-doublon et la création de personne relèvent des
+        formulaires de dossier (« + Dossier », modification).
         """
+        _dossier = creer_dossier(self._chemin_base, "Justine Têtu")
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Justine Têtu",
+            data={"date": "2025-01-14", "dossier": str(_dossier),
                   "action_public": "Demande"},
         )
-        _reponse = self._client.post(
-            "/evenements",
-            data={"date": "2025-01-15", "personne": "justine têtu",
-                  "action_public": "Demande"},
-        )
-        self.assertEqual(_reponse.status_code, 200)
-        self.assertIn("Personne existante réutilisée", _reponse.text)
-        self.assertIn("Justine Têtu", _reponse.text)
-        # Une seule personne en base.
         _base = BaseDonnees(self._chemin_base)
         try:
-            from kpi.bdd.modeles import PersonneRepository
             self.assertEqual(
                 PersonneRepository(_base).lister(), ["Justine Têtu"]
             )
-            # Deux événements, rattachés à la même personne.
-            self.assertEqual(SuiviRepository(_base).compter(), 2)
-        finally:
-            _base.fermer()
-
-    def test_nouveau_nom_cree_personne(self) -> None:
-        """Un nom sans équivalent normalisé crée bien une nouvelle personne."""
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin"},
-        )
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-01-15", "personne": "Bob Dupont"},
-        )
-        _base = BaseDonnees(self._chemin_base)
-        try:
-            from kpi.bdd.modeles import PersonneRepository
-            self.assertEqual(
-                sorted(PersonneRepository(_base).lister()),
-                ["Alice Martin", "Bob Dupont"],
-            )
+            self.assertEqual(SuiviRepository(_base).compter(), 1)
         finally:
             _base.fermer()
 
@@ -789,24 +851,21 @@ class TestListeDossiers(unittest.TestCase):
             _base.fermer()
         self._application = ApplicationWeb(self._chemin_base)
         self._client = TestClient(self._application.application)
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
-                  "action_public": "Demande",
-                  "prestation": "Mariage", "detail_prestation": "Famille"},
-        )
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-03-02", "personne": "Bob Dupont",
-                  "action_public": "Demande",
-                  "prestation": "Séances"},
-        )
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-02-10", "personne": "Chloé Bernard",
-                  "action_public": "Demande",
-                  "prestation": "Mariage"},
-        )
+        # Trois dossiers sur des dates distinctes (111 : le dossier
+        # porte la personne et la prestation, l'événement le parcours).
+        for _personne, _prestation, _detail, _date in (
+            ("Alice Martin", "Mariage", "Famille", "2025-01-14"),
+            ("Bob Dupont", "Séances", None, "2025-03-02"),
+            ("Chloé Bernard", "Mariage", None, "2025-02-10"),
+        ):
+            _dossier_id = creer_dossier(
+                self._chemin_base, _personne, _prestation, _detail, _date
+            )
+            self._client.post(
+                "/evenements",
+                data={"date": _date, "dossier": str(_dossier_id),
+                      "action_public": "Demande"},
+            )
         # Statuts stockés sur les personnes (98) : Alice prospect,
         # Bob client (définitif), Chloé prospect.
         _base = BaseDonnees(self._chemin_base)
@@ -872,10 +931,14 @@ class TestListeDossiers(unittest.TestCase):
 
     def test_carte_statut_inconnu_etiquette_neutre(self) -> None:
         """Un dossier sans statut dérivé affiche une étiquette neutre."""
+        _dossier_id = creer_dossier(
+            self._chemin_base, "Dave Sansstatut", "Mariage",
+            _date_ouverture="2025-04-01",
+        )
         self._client.post(
             "/evenements",
-            data={"date": "2025-04-01", "personne": "Dave Sansstatut",
-                  "action_public": "Demande", "prestation": "Mariage"},
+            data={"date": "2025-04-01", "dossier": str(_dossier_id),
+                  "action_public": "Demande"},
         )
         _reponse = self._client.get("/")
         self.assertIn('class="badge">statut inconnu<', _reponse.text)
@@ -972,11 +1035,15 @@ class TestPaginationDossiers(unittest.TestCase):
         self._application = ApplicationWeb(self._chemin_base)
         self._client = TestClient(self._application.application)
         for _jour in range(1, 7):
+            _dossier_id = creer_dossier(
+                self._chemin_base, f"Personne {_jour}",
+                _date_ouverture=f"2025-01-{_jour:02d}",
+            )
             self._client.post(
                 "/evenements",
                 data={
                     "date": f"2025-01-{_jour:02d}",
-                    "personne": f"Personne {_jour}",
+                    "dossier": str(_dossier_id),
                     "action_public": "Demande",
                 },
             )
@@ -1092,11 +1159,15 @@ class TestPaginationDossiers(unittest.TestCase):
         « Première page » et « Dernière page » (et les adjacentes).
         """
         for _jour in range(7, 12):
+            _dossier_id = creer_dossier(
+                self._chemin_base, f"Personne {_jour}",
+                _date_ouverture=f"2025-01-{_jour:02d}",
+            )
             self._client.post(
                 "/evenements",
                 data={
                     "date": f"2025-01-{_jour:02d}",
-                    "personne": f"Personne {_jour}",
+                    "dossier": str(_dossier_id),
                     "action_public": "Demande",
                 },
             )
@@ -1142,9 +1213,10 @@ class TestGestionListes(unittest.TestCase):
             _base.fermer()
         self._application = ApplicationWeb(self._chemin_base)
         self._client = TestClient(self._application.application)
+        _dossier_id = creer_dossier(self._chemin_base)
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
+            data={"date": "2025-01-14", "dossier": str(_dossier_id),
                   "canal": "mail", "action_public": "Demande"},
         )
 
@@ -1170,7 +1242,10 @@ class TestGestionListes(unittest.TestCase):
         self.assertIn("ajouté à la liste", _reponse.text)
         _reponse = self._client.get("/listes")
         self.assertIn("tiktok", _reponse.text)
-        _reponse = self._client.get("/evenements/nouveau")
+        _dossier_id = creer_dossier(self._chemin_base)
+        _reponse = self._client.get(
+            f"/evenements/nouveau?dossier={_dossier_id}"
+        )
         self.assertIn("tiktok", _reponse.text)
 
     def test_ajout_de_valeur_vide_refuse(self) -> None:
@@ -2409,115 +2484,66 @@ class TestContactsDossiersWeb(unittest.TestCase):
             _base.fermer()
 
     def test_formulaire_sans_champ_dossier(self) -> None:
-        """Le formulaire propose téléphone et email, aucun dossier (105)."""
-        _reponse = self._client.get("/evenements/nouveau")
+        """Le dossier voyage en champ caché, aucune coordonnée (105, 111)."""
+        _dossier_id = creer_dossier(self._chemin_base)
+        _reponse = self._client.get(
+            f"/evenements/nouveau?dossier={_dossier_id}"
+        )
         self.assertEqual(_reponse.status_code, 200)
-        self.assertIn('id="telephone"', _reponse.text)
-        self.assertIn('id="email"', _reponse.text)
         self.assertNotIn('id="dossier"', _reponse.text)
-        self.assertNotIn('name="dossier"', _reponse.text)
+        self.assertNotIn('id="telephone"', _reponse.text)
+        self.assertNotIn('id="email"', _reponse.text)
         self.assertNotIn("— Automatique —", _reponse.text)
         self.assertIn(
-            "Enregistré uniquement si la personne est nouvelle", _reponse.text
+            f'name="dossier" value="{_dossier_id}"', _reponse.text
         )
 
-    def test_personne_nouvelle_avec_coordonnees(self) -> None:
-        """Une personne nouvelle enregistre le téléphone et l'email saisis."""
+    def test_evenement_ignore_les_coordonnees_postees(self) -> None:
+        """Le formulaire d'événement n'écrit aucune coordonnée (111).
+
+        Téléphone et email se gèrent sur le dossier (« + Dossier »,
+        modification du dossier) : un POST forgé les ignore.
+        """
+        _dossier_id = creer_dossier(self._chemin_base, "Alice Martin")
         self._client.post(
             "/evenements",
             data={
                 "date": "2026-06-28",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier_id),
                 "telephone": "06 12 34 56 78",
                 "email": "alice@exemple.fr",
             },
         )
         _personne = self._lire_personne("Alice Martin")
         assert _personne is not None
-        self.assertEqual(_personne.telephone, "06 12 34 56 78")
-        self.assertEqual(_personne.email, "alice@exemple.fr")
-
-    def test_personne_existante_coordonnees_ignorees(self) -> None:
-        """Une personne existante garde ses coordonnées d'origine."""
-        self._client.post(
-            "/evenements",
-            data={"date": "2026-06-28", "personne": "Alice Martin"},
-        )
-        self._client.post(
-            "/evenements",
-            data={
-                "date": "2026-07-01",
-                "personne": "Alice Martin",
-                "telephone": "06 12 34 56 78",
-            },
-        )
-        _personne = self._lire_personne("Alice Martin")
-        assert _personne is not None
         self.assertIsNone(_personne.telephone)
-
-    def test_telephone_doublon_refuse(self) -> None:
-        """Le téléphone d'une autre personne bloque l'enregistrement."""
-        self._client.post(
-            "/evenements",
-            data={
-                "date": "2026-06-28",
-                "personne": "Alice Martin",
-                "telephone": "06 12 34 56 78",
-            },
-        )
-        _reponse = self._client.post(
-            "/evenements",
-            data={
-                "date": "2026-06-29",
-                "personne": "Bob Dupont",
-                "telephone": "06 12 34 56 78",
-            },
-        )
-        self.assertEqual(_reponse.status_code, 400)
-        # Le message est échappé pour l'affichage HTML (&#39; pour ').
-        self.assertIn(
-            "est déjà celui d&#39;une autre personne", _reponse.text
-        )
-        # Rien n'a été enregistré : ni événement, ni personne.
-        self.assertIsNone(self._lire_personne("Bob Dupont"))
-        _base = BaseDonnees(self._chemin_base)
-        try:
-            self.assertEqual(SuiviRepository(_base).compter(), 1)
-        finally:
-            _base.fermer()
+        self.assertIsNone(_personne.email)
 
     def test_contexte_dossier_en_champ_cache(self) -> None:
         """Depuis l'écran d'un dossier, le contexte voyage en champ caché.
 
-        Valeur témoin : une Demande ouvre le dossier 1 ; le formulaire
-        ouvert avec ``?dossier=1`` n'affiche aucun champ dossier, mais
-        émet un champ caché qui porte le contexte.
+        Valeur témoin : le formulaire ouvert avec ``?dossier=N``
+        n'affiche aucun champ dossier visible, mais émet un champ
+        caché qui porte le contexte.
         """
-        self._client.post(
-            "/evenements",
-            data={
-                "date": "2026-06-28",
-                "personne": "Alice Martin",
-                "action_public": "Demande",
-                "prestation": "Mariage",
-            },
+        _dossier_id = creer_dossier(self._chemin_base, "Alice Martin")
+        _reponse = self._client.get(
+            f"/evenements/nouveau?dossier={_dossier_id}"
         )
-        _reponse = self._client.get("/evenements/nouveau?dossier=1")
         self.assertEqual(_reponse.status_code, 200)
         # Aucune notion de dossier visible dans le formulaire.
         self.assertNotIn('<select id="dossier"', _reponse.text)
         self.assertNotIn("— Automatique —", _reponse.text)
         # Le contexte d'ouverture est transporté en champ caché.
         self.assertIn(
-            '<input type="hidden" name="dossier" value="1">',
+            f'<input type="hidden" name="dossier" value="{_dossier_id}">',
             _reponse.text,
         )
 
     def test_sans_contexte_aucun_champ_dossier(self) -> None:
-        """Sans dossier actif, aucun champ dossier n'est émis (105)."""
+        """Sans contexte de dossier, l'écran n'existe plus (111)."""
         _reponse = self._client.get("/evenements/nouveau")
-        self.assertEqual(_reponse.status_code, 200)
-        self.assertNotIn('id="dossier"', _reponse.text)
+        self.assertEqual(urlparse(str(_reponse.url)).path, "/")
         self.assertNotIn('name="dossier"', _reponse.text)
 
     def test_reaffichage_erreur_conserve_le_contexte(self) -> None:
@@ -2527,49 +2553,40 @@ class TestContactsDossiersWeb(unittest.TestCase):
         dossier est réaffichée (400) sans champ visible, le champ caché
         conservant le contexte.
         """
-        self._client.post(
-            "/evenements",
-            data={
-                "date": "2026-06-28",
-                "personne": "Alice Martin",
-                "action_public": "Demande",
-                "prestation": "Mariage",
-            },
-        )
+        _dossier_id = creer_dossier(self._chemin_base, "Alice Martin")
         _reponse = self._client.post(
             "/evenements",
             data={
                 "date": "pas-une-date",
-                "personne": "Alice Martin",
-                "dossier": "1",
+                "dossier": str(_dossier_id),
             },
         )
         self.assertEqual(_reponse.status_code, 400)
         self.assertNotIn('<select id="dossier"', _reponse.text)
         self.assertIn(
-            '<input type="hidden" name="dossier" value="1">',
+            f'<input type="hidden" name="dossier" value="{_dossier_id}">',
             _reponse.text,
         )
 
-    def test_rattachement_automatique_suite_dossier(self) -> None:
-        """Le dossier du formulaire soumis relie les événements (D2)."""
-        _reponse = self._client.post(
+    def test_evenements_d_un_meme_dossier_relies(self) -> None:
+        """Les événements successifs d'un dossier y restent rattachés (D2)."""
+        _dossier_id = creer_dossier(
+            self._chemin_base, "Alice Martin", "Mariage",
+            _date_ouverture="2026-06-28",
+        )
+        self._client.post(
             "/evenements",
             data={
                 "date": "2026-06-28",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier_id),
                 "action_public": "Demande",
-                "prestation": "Mariage",
             },
         )
-        self.assertEqual(_reponse.status_code, 200)
-        # Le formulaire réaffiché préselectionne le dossier : l'événement
-        # suivant (un devis) est rattaché à ce dossier.
         _reponse = self._client.post(
             "/evenements",
             data={
                 "date": "2026-07-02",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier_id),
                 "action_photographe": "Devis",
             },
         )
@@ -2580,8 +2597,10 @@ class TestContactsDossiersWeb(unittest.TestCase):
         finally:
             _base.fermer()
         self.assertEqual(len(_evenements), 2)
-        assert _evenements[0].dossier_id is not None
-        self.assertEqual(_evenements[1].dossier_id, _evenements[0].dossier_id)
+        self.assertEqual(
+            [_evenement.dossier_id for _evenement in _evenements],
+            [_dossier_id, _dossier_id],
+        )
 
     def test_modification_conserve_le_dossier(self) -> None:
         """La modification n'expose pas le dossier et le conserve (105).
@@ -2590,22 +2609,23 @@ class TestContactsDossiersWeb(unittest.TestCase):
         le POST ne porte aucun champ dossier, et une valeur forgée est
         ignorée.
         """
+        _dossier_id = creer_dossier(
+            self._chemin_base, "Alice Martin", "Mariage",
+            _date_ouverture="2026-06-28",
+        )
         self._client.post(
             "/evenements",
             data={
                 "date": "2026-06-28",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier_id),
                 "action_public": "Demande",
-                "prestation": "Mariage",
             },
         )
         _base = BaseDonnees(self._chemin_base)
         try:
             _identifiant = SuiviRepository(_base).lister()[0].id
-            _dossier_id = SuiviRepository(_base).lister()[0].dossier_id
         finally:
             _base.fermer()
-        assert _dossier_id is not None
 
         _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
         self.assertEqual(_reponse.status_code, 200)
@@ -2616,9 +2636,7 @@ class TestContactsDossiersWeb(unittest.TestCase):
             f"/evenements/{_identifiant}/modifier",
             data={
                 "date": "2026-06-29",
-                "personne": "Alice Martin",
                 "action_public": "Demande",
-                "prestation": "Mariage",
             },
         )
         _base = BaseDonnees(self._chemin_base)
@@ -2634,9 +2652,7 @@ class TestContactsDossiersWeb(unittest.TestCase):
             f"/evenements/{_identifiant}/modifier",
             data={
                 "date": "2026-06-29",
-                "personne": "Alice Martin",
                 "action_public": "Demande",
-                "prestation": "Mariage",
                 "dossier": "999",
             },
         )
@@ -2650,17 +2666,15 @@ class TestContactsDossiersWeb(unittest.TestCase):
 
     def test_modification_evenement_detache_reste_detache(self) -> None:
         """Un événement sans dossier reste détaché après correction (105)."""
-        self._client.post(
-            "/evenements",
-            data={
-                "date": "2026-06-28",
-                "personne": "Alice Martin",
-                "action_photographe": "Relance",
-            },
-        )
         _base = BaseDonnees(self._chemin_base)
         try:
-            _identifiant = SuiviRepository(_base).lister()[0].id
+            _identifiant = SuiviRepository(_base).ajouter(
+                EvenementSuivi(
+                    date=date(2026, 6, 28), personne="Alice Martin",
+                    action_photographe="Relance",
+                )
+            )
+            _base.valider()
         finally:
             _base.fermer()
         # Personne sans dossier ouvert : l'événement est détaché.
@@ -2668,7 +2682,6 @@ class TestContactsDossiersWeb(unittest.TestCase):
             f"/evenements/{_identifiant}/modifier",
             data={
                 "date": "2026-06-29",
-                "personne": "Alice Martin",
                 "action_public": "Demande",
             },
         )
@@ -2692,11 +2705,15 @@ class TestContactsDossiersWeb(unittest.TestCase):
         photographe le 2026-06-28 → date_passage_client = 2026-06-28
         et statut stocké « client ».
         """
+        _dossier_id = creer_dossier(
+            self._chemin_base, "Alice Martin",
+            _date_ouverture="2026-06-28",
+        )
         self._client.post(
             "/evenements",
             data={
                 "date": "2026-06-28",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier_id),
                 "action_public": "Demande",
             },
         )
@@ -2704,7 +2721,7 @@ class TestContactsDossiersWeb(unittest.TestCase):
             "/evenements",
             data={
                 "date": "2026-06-28",
-                "personne": "Alice Martin",
+                "dossier": str(_dossier_id),
                 "action_photographe": "Confirmation",
             },
         )
@@ -3058,14 +3075,17 @@ class TestEcranDossier(unittest.TestCase):
             _base.fermer()
         self._application = ApplicationWeb(self._chemin_base)
         self._client = TestClient(self._application.application)
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
-                  "action_public": "Demande", "prestation": "Mariage"},
+        _dossier_id = creer_dossier(
+            self._chemin_base, "Alice Martin", "Mariage"
         )
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-20", "personne": "Alice Martin",
+            data={"date": "2025-01-14", "dossier": str(_dossier_id),
+                  "action_public": "Demande"},
+        )
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-20", "dossier": str(_dossier_id),
                   "action_photographe": "Devis"},
         )
 
@@ -3105,7 +3125,7 @@ class TestEcranDossier(unittest.TestCase):
         self.assertIn('class="badge">statut inconnu<', _reponse.text)
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-25", "personne": "Alice Martin",
+            data={"date": "2025-01-25", "dossier": "1",
                   "action_photographe": "Paiement"},
         )
         _reponse = self._client.get("/dossier/1")
@@ -3224,20 +3244,27 @@ class TestSuppressionDossierWeb(unittest.TestCase):
             _base.fermer()
         self._application = ApplicationWeb(self._chemin_base)
         self._client = TestClient(self._application.application)
-        self._client.post(
-            "/evenements",
-            data={"date": "2025-01-14", "personne": "Alice Martin",
-                  "action_public": "Demande", "prestation": "Mariage"},
+        _dossier_alice = creer_dossier(
+            self._chemin_base, "Alice Martin", "Mariage"
         )
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-20", "personne": "Alice Martin",
+            data={"date": "2025-01-14", "dossier": str(_dossier_alice),
+                  "action_public": "Demande"},
+        )
+        self._client.post(
+            "/evenements",
+            data={"date": "2025-01-20", "dossier": str(_dossier_alice),
                   "action_photographe": "Devis"},
         )
+        _dossier_bob = creer_dossier(
+            self._chemin_base, "Bob Dupont", "Séances",
+            _date_ouverture="2025-01-22",
+        )
         self._client.post(
             "/evenements",
-            data={"date": "2025-01-22", "personne": "Bob Dupont",
-                  "action_public": "Demande", "prestation": "Séances"},
+            data={"date": "2025-01-22", "dossier": str(_dossier_bob),
+                  "action_public": "Demande"},
         )
 
     def tearDown(self) -> None:
@@ -3380,13 +3407,17 @@ class TestAlertesInactivite(unittest.TestCase):
         """Supprime le dossier temporaire."""
         self._dossier.cleanup()
 
-    def _creer_dossier(self, _personne: str, _date: str) -> None:
+    def _creer_dossier(self, _personne: str, _date: str) -> int:
         """Ouvre un dossier par une Demande à la date donnée."""
+        _dossier_id = creer_dossier(
+            self._chemin_base, _personne, _date_ouverture=_date
+        )
         self._client.post(
             "/evenements",
-            data={"date": _date, "personne": _personne,
+            data={"date": _date, "dossier": str(_dossier_id),
                   "action_public": "Demande"},
         )
+        return _dossier_id
 
     def test_bandeau_masque_sans_alerte(self) -> None:
         """Aucun dossier inactif : pas de bandeau (R1-R7)."""

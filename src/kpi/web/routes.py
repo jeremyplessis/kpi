@@ -46,19 +46,15 @@ TABLES_FORMULAIRE = (
     "provenance",
 )
 
-#: Champs attendus dans le formulaire de saisie (98 : plus de statut,
-# porté par la personne).
+#: Champs attendus dans le formulaire d'événement (98 : plus de statut,
+#: porté par la personne ; 111 : plus de personne, téléphone, email ni
+#: prestation, portées par le dossier — jamais lues dans le POST).
 CHAMPS_FORMULAIRE = (
     "date",
-    "personne",
-    "telephone",
-    "email",
     "dossier",
     "action_public",
     "canal",
     "provenance",
-    "prestation",
-    "detail_prestation",
     "action_photographe",
     "canal2",
     "commentaire",
@@ -1140,48 +1136,51 @@ class ApplicationWeb:
     # ------------------------------------------------------------------
 
     def page_saisie(self, _requete: Request):
-        """Affiche le formulaire d'ajout d'un événement.
+        """Affiche le formulaire d'ajout d'un événement (111).
 
-        Depuis l'écran d'un dossier (``?dossier=N``), la personne est
-        présélectionnée et l'événement sera rattaché à ce dossier via
-        un champ caché : le rattachement ne se saisit pas (105). Sans
-        dossier, le formulaire part vierge et les règles automatiques
-        d'ouverture s'appliquent.
+        L'écran n'existe que dans le contexte d'un dossier
+        (``?dossier=N``) : sans paramètre, retour à la liste des
+        dossiers ; dossier inconnu : 404. La personne, les coordonnées
+        et la prestation ne se saisissent pas : elles sont portées par
+        le dossier. Le préremplissage contextuel (canal, provenance,
+        canal de réponse) depuis le dernier événement de la personne
+        est conservé (hygiène de saisie).
         """
         _dossier_param = _requete.query_params.get("dossier", "")
+        if not _dossier_param.strip():
+            return RedirectResponse("/", status_code=303)
         _enregistre = _requete.query_params.get("enregistre", "") == "1"
         _message_info = _requete.query_params.get("message_info", "")
         _base = self._ouvrir_base()
         try:
-            _contexte = self._contexte_formulaire(_requete, _base)
+            _dossier = self._dossier_ou_404(
+                _base, self._entier(_dossier_param)
+            )
+            _contexte = self._contexte_page(_requete)
+            _contexte["dossier_actif"] = _dossier
             _valeurs = self._valeurs_formulaire_vierges()
-            if _dossier_param.strip():
-                _dossier = self._dossier_ou_404(
-                    _base, self._entier(_dossier_param)
-                )
-                _contexte["dossier_actif"] = _dossier
-                _valeurs["dossier"] = str(_dossier.id)
-                _personne = PersonneRepository(_base).obtenir(
-                    _dossier.personne_id
-                )
-                if _personne is not None:
-                    _valeurs["personne"] = _personne.nom
-                    _valeurs["telephone"] = _personne.telephone or ""
-                    _valeurs["email"] = _personne.email or ""
-                    # Pré-remplissage contextuel depuis le dernier
-                    # événement de la personne (hygiène de saisie).
-                    _dernier = SuiviRepository(
-                        _base
-                    ).dernier_evenement_personne(_dossier.personne_id)
-                    if _dernier is not None:
-                        _valeurs.update({
-                            "canal": _dernier.canal or "",
-                            "provenance": _dernier.provenance or "",
-                            "prestation": _dernier.prestation or "",
-                            "detail_prestation":
-                                _dernier.detail_prestation or "",
-                            "canal2": _dernier.canal2 or "",
-                        })
+            _valeurs["dossier"] = str(_dossier.id)
+            # Personne et prestation portées par le dossier (111) :
+            # elles voyagent dans les valeurs internes, jamais saisies.
+            _personne = PersonneRepository(_base).obtenir(
+                _dossier.personne_id
+            )
+            if _personne is not None:
+                _valeurs["personne"] = _personne.nom
+            _valeurs["prestation"] = _dossier.prestation or ""
+            _valeurs["detail_prestation"] = _dossier.prestation_detail or ""
+            # Pré-remplissage contextuel depuis le dernier événement
+            # de la personne (hygiène de saisie) : parcours seul, plus
+            # de prestation (111).
+            _dernier = SuiviRepository(
+                _base
+            ).dernier_evenement_personne(_dossier.personne_id)
+            if _dernier is not None:
+                _valeurs.update({
+                    "canal": _dernier.canal or "",
+                    "provenance": _dernier.provenance or "",
+                    "canal2": _dernier.canal2 or "",
+                })
             _contexte["valeurs"] = _valeurs
             _contexte["erreurs"] = {}
             _contexte["message_enregistrement"] = _enregistre
@@ -1212,12 +1211,16 @@ class ApplicationWeb:
 
     @staticmethod
     def _valeurs_formulaire_vierges() -> dict[str, str]:
-        """Valeurs par défaut du formulaire d'événement (98 : sans statut)."""
+        """Valeurs par défaut du formulaire d'événement (111).
+
+        Les clés ``personne``, ``prestation`` et ``detail_prestation``
+        ne viennent jamais du POST : alimentées côté serveur depuis le
+        dossier (à l'ajout) ou l'événement stocké (à la modification),
+        elles traversent :meth:`_construire_evenement`.
+        """
         return {
             "date": date.today().isoformat(),
             "personne": "",
-            "telephone": "",
-            "email": "",
             "dossier": "",
             "action_public": "",
             "canal": "",
@@ -1273,19 +1276,37 @@ class ApplicationWeb:
         ]
 
     async def enregistrer_evenement(self, _requete: Request):
-        """Enregistre un nouvel événement saisi dans le formulaire.
+        """Enregistre un nouvel événement saisi depuis l'écran d'un dossier.
 
-        En cas d'erreur (date invalide, personne vide, action inconnue), le
-        formulaire est réaffiché avec toutes les valeurs saisies et un
-        message à côté du champ concerné : rien n'est perdu.
+        Le dossier est obligatoire (111) : sans champ « dossier »
+        valide, rien n'est enregistré et l'utilisateurice revient à la
+        liste des dossiers. La personne et la prestation de
+        l'événement viennent du dossier, jamais du formulaire. En cas
+        d'erreur (date invalide, action inconnue), le formulaire est
+        réaffiché avec toutes les valeurs saisies et un message à côté
+        du champ concerné : rien n'est perdu.
         """
         self._verifier_origine(_requete)
         _valeurs = self._lire_formulaire(await _requete.form())
         _erreurs = self._verifier_saisie(_valeurs)
+        _dossier_id = self._optionnel_entier(_valeurs["dossier"])
+        if _dossier_id is None:
+            return RedirectResponse("/", status_code=303)
         _base = self._ouvrir_base()
         try:
+            _dossier = DossierRepository(_base).obtenir(_dossier_id)
+            if _dossier is None:
+                return RedirectResponse("/", status_code=303)
+            # Personne et prestation portées par le dossier (111) :
+            # elles voyagent dans les valeurs internes, jamais saisies.
+            _personne = PersonneRepository(_base).obtenir(
+                _dossier.personne_id
+            )
+            if _personne is not None:
+                _valeurs["personne"] = _personne.nom
+            _valeurs["prestation"] = _dossier.prestation or ""
+            _valeurs["detail_prestation"] = _dossier.prestation_detail or ""
             _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
-            _erreurs.update(self._verifier_coordonnees(_base, _valeurs))
         finally:
             _base.fermer()
         if _erreurs:
@@ -1293,47 +1314,17 @@ class ApplicationWeb:
 
         _evenement = self._construire_evenement(_valeurs)
         _base = self._ouvrir_base()
-        _message_doublon = ""
         try:
-            # Détection de doublon : si le nom normalisé correspond à une
-            # personne existante, c'est elle qui est réutilisée.
-            _personnes = PersonneRepository(_base)
-            _pid = _personnes.trouver_par_nom_normalise(_evenement.personne)
-            if _pid is not None:
-                _curseur = _base.connexion.execute(
-                    "SELECT nom FROM personne WHERE id = ?", (_pid,)
-                )
-                _ligne = _curseur.fetchone()
-                if _ligne and _ligne["nom"] != _evenement.personne:
-                    _message_doublon = (
-                        f"Personne existante réutilisée : « {_ligne['nom']} »."
-                    )
-                    _evenement.personne = _ligne["nom"]
-            else:
-                # Personne nouvelle : ses coordonnées sont enregistrées
-                # à la création (D2), puis réutilisées telles quelles.
-                _personnes.obtenir_ou_creer(
-                    _evenement.personne,
-                    _optionnel(_valeurs["telephone"]),
-                    _optionnel(_valeurs["email"]),
-                )
             _identifiant = SuiviRepository(_base).ajouter(_evenement)
             # L'événement est durablement enregistré avant la redirection :
             # un simple rafraîchissement de la page ne peut pas le dupliquer.
             _base.valider()
-            _cree = SuiviRepository(_base).obtenir(_identifiant)
-            _dossier_courant = _cree.dossier_id if _cree else None
-        except TelephoneUtiliseError as _erreur:
-            _base.annuler()
-            return self._reafficher_formulaire(
-                _requete, _valeurs, {"telephone": str(_erreur)}
-            )
         except Exception:
             _base.annuler()
             raise
         finally:
             _base.fermer()
-        return self._rediriger_evenement(_dossier_courant, _message_doublon)
+        return self._rediriger_evenement(_dossier_id)
 
     # ------------------------------------------------------------------
     # Modification
@@ -1348,16 +1339,12 @@ class ApplicationWeb:
                 raise HTTPException(status_code=404, detail="Événement inconnu")
             _contexte = self._contexte_page(_requete)
             _valeurs = self._valeurs_depuis_evenement(_evenement)
-            # Coordonnées de la personne (D2). Le dossier de l'événement
-            # n'apparaît pas dans le formulaire et n'est pas modifiable
-            # (105) : la correction conserve le rattachement stocké.
-            _personnes = PersonneRepository(_base)
-            _pid = _personnes.trouver_par_nom(_evenement.personne)
-            if _pid is not None:
-                _personne = _personnes.obtenir(_pid)
-                if _personne is not None:
-                    _valeurs["telephone"] = _personne.telephone or ""
-                    _valeurs["email"] = _personne.email or ""
+            # Le dossier de l'événement n'apparaît pas dans le
+            # formulaire et n'est pas modifiable (105) : la correction
+            # conserve le rattachement stocké. Personne et prestation
+            # non plus ne se saisissent plus (111) : les clés internes
+            # de ``_valeurs`` portent les valeurs stockées, pour
+            # l'enregistrement uniquement.
             _contexte["valeurs"] = _valeurs
             _contexte["identifiant"] = _identifiant
             # Retour contextuel de l'abandon (« Fermer », « Tout
@@ -1383,15 +1370,16 @@ class ApplicationWeb:
         """Enregistre la correction d'un événement existant.
 
         L'identifiant ne change pas : la correction ne crée pas de nouvel
-        événement. Le rattachement au dossier non plus ne change pas :
-        le `dossier_id` stocké est conservé tel quel (105). Un
-        identifiant inconnu est refusé (404).
+        événement. Le rattachement au dossier ne change pas non plus : le
+        `dossier_id` stocké est conservé tel quel (105). La personne et
+        la prestation stockées prévalent sur tout POST (111) : la
+        correction ne touche que la date et le parcours. Un identifiant
+        inconnu est refusé (404).
         """
         self._verifier_origine(_requete)
         _valeurs = self._lire_formulaire(await _requete.form())
-        # Le rattachement au dossier n'est pas modifiable (105) : le
-        # dossier stocké de l'événement prime sur toute valeur postée,
-        # y compris lors du ré-affichage après erreur.
+        # Les valeurs stockées priment sur toute valeur postée (105,
+        # 111), y compris lors du ré-affichage après erreur.
         _base = self._ouvrir_base()
         try:
             _evenement = SuiviRepository(_base).obtenir(_identifiant)
@@ -1400,13 +1388,17 @@ class ApplicationWeb:
             _valeurs["dossier"] = (
                 str(_evenement.dossier_id) if _evenement.dossier_id else ""
             )
+            _valeurs["personne"] = _evenement.personne
+            _valeurs["prestation"] = _evenement.prestation or ""
+            _valeurs["detail_prestation"] = (
+                _evenement.detail_prestation or ""
+            )
         finally:
             _base.fermer()
         _erreurs = self._verifier_saisie(_valeurs)
         _base = self._ouvrir_base()
         try:
             _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
-            _erreurs.update(self._verifier_coordonnees(_base, _valeurs))
         finally:
             _base.fermer()
         if _erreurs:
@@ -1418,29 +1410,12 @@ class ApplicationWeb:
         try:
             if SuiviRepository(_base).obtenir(_identifiant) is None:
                 raise HTTPException(status_code=404, detail="Événement inconnu")
-            # Personne nouvelle visée par la correction : ses coordonnées
-            # sont enregistrées à la création (D2).
-            _personnes = PersonneRepository(_base)
-            if _personnes.trouver_par_nom_normalise(
-                _valeurs["personne"].strip()
-            ) is None:
-                _personnes.obtenir_ou_creer(
-                    _valeurs["personne"].strip(),
-                    _optionnel(_valeurs["telephone"]),
-                    _optionnel(_valeurs["email"]),
-                )
             SuiviRepository(_base).mettre_a_jour(
                 _identifiant, self._construire_evenement(_valeurs)
             )
             _base.valider()
         except HTTPException:
             raise
-        except TelephoneUtiliseError as _erreur:
-            _base.annuler()
-            return self._reafficher_formulaire(
-                _requete, _valeurs, {"telephone": str(_erreur)},
-                _identifiant=_identifiant,
-            )
         except Exception:
             _base.annuler()
             raise
@@ -2114,15 +2089,23 @@ class ApplicationWeb:
     # ------------------------------------------------------------------
 
     def _contexte_page(self, _requete: Request) -> dict:
-        """Contexte du formulaire d'événement : référentiels et personnes.
+        """Contexte du formulaire d'événement : référentiels du parcours.
 
-        La liste des événements a laissé place à la liste des dossiers
-        (R7) : le formulaire travaille dans le contexte d'un dossier,
-        jamais d'une liste plate.
+        Le formulaire travaille dans le contexte d'un dossier et ne
+        saisit ni personne ni prestation (111) : seules les listes
+        fermées du parcours (actions, canaux, provenances) embarquent.
         """
         _base = self._ouvrir_base()
         try:
-            return self._contexte_formulaire(_requete, _base)
+            _referentiels = ReferentielRepository(_base)
+            return {
+                "requete": _requete,
+                "referentiels": {
+                    "action": _referentiels.lister("action"),
+                    "canal": _referentiels.lister("canal"),
+                    "provenance": _referentiels.lister("provenance"),
+                },
+            }
         finally:
             _base.fermer()
 
@@ -2148,13 +2131,11 @@ class ApplicationWeb:
         }
 
     def _verifier_saisie(self, _valeurs: dict) -> dict[str, str]:
-        """Vérifie les champs obligatoires et la validité de la date.
+        """Vérifie la validité de la date (seule saisie obligatoire, 111).
 
         :returns: dictionnaire champ -> message d'erreur (vide si tout va bien).
         """
         _erreurs: dict[str, str] = {}
-        if not _valeurs["personne"].strip():
-            _erreurs["personne"] = "Le nom de la personne est obligatoire."
         try:
             date.fromisoformat(_valeurs["date"])
         except ValueError:
@@ -2231,9 +2212,12 @@ class ApplicationWeb:
     def _construire_evenement(self, _valeurs: dict) -> EvenementSuivi:
         """Construit l'événement à enregistrer depuis le formulaire.
 
-        Les champs vides deviennent None : la date et la personne sont les
-        seuls champs obligatoires. Le dossier vide laisse les règles
-        automatiques d'ouverture et de rattachement s'appliquer (D2).
+        Les champs vides deviennent None : la date est la seule saisie
+        obligatoire (111). La personne et la prestation ne viennent
+        jamais du POST : les valeurs internes ont été alimentées depuis
+        le dossier (à l'ajout) ou l'événement stocké (à la modification).
+        Le dossier vide laisse les règles automatiques d'ouverture et
+        de rattachement s'appliquer (D2).
         """
         return EvenementSuivi(
             date=date.fromisoformat(_valeurs["date"]),
@@ -2316,12 +2300,16 @@ class ApplicationWeb:
         )
 
     def _valeurs_depuis_evenement(self, _evenement: EvenementSuivi) -> dict[str, str]:
-        """Prépare les valeurs du formulaire à partir d'un événement."""
+        """Prépare les valeurs du formulaire à partir d'un événement.
+
+        Les clés ``personne``, ``prestation`` et ``detail_prestation``
+        ne s'affichent pas (111) : elles portent les valeurs stockées
+        jusqu'à :meth:`_construire_evenement`, qui les réenregistre
+        telles quelles.
+        """
         return {
             "date": _evenement.date.isoformat(),
             "personne": _evenement.personne,
-            "telephone": "",
-            "email": "",
             "dossier": (
                 str(_evenement.dossier_id) if _evenement.dossier_id else ""
             ),
