@@ -189,7 +189,9 @@ automatiques à l'enregistrement de l'événement), ou un **Ghost** manuel.
 Deux accès identiques, sans toucher aux événements : l'icône « **✏️** »
 à côté de la corbeille 🗑️ à droite du nom dans l'écran d'un dossier,
 ou la même icône en haut à droite de chaque carte
-de la liste. Le formulaire se pré-remplit
+de la liste. Au survol (ou à la navigation clavier), l'icône se
+surligne en **bleu** pour bien montrer que vous visez la correction
+— et non l'ouverture du dossier. Le formulaire se pré-remplit
 avec les valeurs actuelles :
 
 | Bloc | Champs modifiables | Règles |
@@ -350,7 +352,9 @@ jour, et un dossier fermé (Confirmation, Refus ou Ghost) n'alerte plus.
 
 Chaque carte de la liste porte une petite **icône corbeille 🗑️** dans son
 coin supérieur droit. L'écran d'un dossier porte **la même icône**, juste
-à droite du nom de la personne dans son en-tête. Cliquer dessus
+à droite du nom de la personne dans son en-tête. Au survol (ou à la
+navigation clavier), l'icône se surligne en **jaune** : l'action
+destructive est bien distincte de l'ouverture du dossier. Cliquer dessus
 n'efface rien immédiatement : une
 **page de confirmation** s'ouvre d'abord, qui rappelle :
 
