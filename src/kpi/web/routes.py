@@ -782,6 +782,7 @@ class ApplicationWeb:
         """
         _enregistre = _requete.query_params.get("enregistre", "") == "1"
         _message_info = _requete.query_params.get("message_info", "")
+        _message_erreur = _requete.query_params.get("erreur", "")
         _base = self._ouvrir_base()
         try:
             _dossiers = DossierRepository(_base)
@@ -824,6 +825,7 @@ class ApplicationWeb:
                     f"/evenements/nouveau?dossier={_identifiant}",
                 "message_enregistrement": _enregistre,
                 "message_info": _message_info,
+                "message_erreur": _message_erreur,
             }
         finally:
             _base.fermer()
@@ -1434,38 +1436,62 @@ class ApplicationWeb:
         """Affiche une page de confirmation avant toute suppression.
 
         La page rappelle la date et la personne concernées : la suppression
-        ne se fait jamais en un clic depuis la liste.
+        ne se fait jamais en un clic depuis la liste. Si l'événement est
+        le dernier de son dossier, aucun bouton de suppression n'est
+        proposé : un dossier doit toujours contenir au moins un
+        événement (122).
         """
         _base = self._ouvrir_base()
         try:
-            _evenement = SuiviRepository(_base).obtenir(_identifiant)
+            _suivi = SuiviRepository(_base)
+            _evenement = _suivi.obtenir(_identifiant)
             if _evenement is None:
                 raise HTTPException(status_code=404, detail="Événement inconnu")
+            _dernier_du_dossier = (
+                _evenement.dossier_id is not None
+                and _suivi.compter_par_dossier(_evenement.dossier_id) == 1
+            )
         finally:
             _base.fermer()
         return self.modeles.TemplateResponse(
             _requete,
             "confirmation_suppression.html",
-            {"requete": _requete, "evenement": _evenement, "identifiant": _identifiant},
+            {
+                "requete": _requete,
+                "evenement": _evenement,
+                "identifiant": _identifiant,
+                "dernier_du_dossier": _dernier_du_dossier,
+            },
         )
 
     async def supprimer_evenement(self, _requete: Request, _identifiant: int):
-        """Supprime définitivement un événement, après confirmation."""
+        """Supprime définitivement un événement, après confirmation.
+
+        Le dernier événement d'un dossier n'est jamais supprimé (122) :
+        même via un POST forgé, la demande est refusée et ramenée à
+        l'écran du dossier avec un bandeau d'erreur explicite.
+        """
         self._verifier_origine(_requete)
         _base = self._ouvrir_base()
         try:
-            _evenement = SuiviRepository(_base).obtenir(_identifiant)
+            _suivi = SuiviRepository(_base)
+            _evenement = _suivi.obtenir(_identifiant)
             if _evenement is None:
                 raise HTTPException(
                     status_code=404, detail="Événement inconnu"
                 )
             _dossier = _evenement.dossier_id
-            SuiviRepository(_base).supprimer(_identifiant)
+            _suivi.supprimer(_identifiant)
             _base.valider()
         except HTTPException:
             raise
         except ValueError as _erreur:
-            raise HTTPException(status_code=404, detail=str(_erreur)) from _erreur
+            _base.annuler()
+            _suffixe = urlencode({"erreur": str(_erreur)})
+            _cible = f"/dossier/{_dossier}" if _dossier else "/"
+            return RedirectResponse(
+                f"{_cible}?{_suffixe}", status_code=303
+            )
         except Exception:
             _base.annuler()
             raise
