@@ -245,9 +245,12 @@ personne + une prestation + les événements qui en découlent).</p>
   client, affiché comme dans la liste en étiquette colorée 🟢 / 🟡, à côté
   de l'étiquette « État »), la <strong>prestation</strong> et l'<strong>état</strong> du dossier
   (Demande, RDV, Devis, Paiement… ou Refus, Confirmation, Ghost) ;</li>
-<li>la <strong>liste de ses événements</strong>, du premier au dernier, chacun modifiable
-  (« Modifier ») ou supprimable (« Supprimer », avec écran de confirmation,
-  la suppression est définitive) ;</li>
+<li>la <strong>liste de ses événements</strong>, du premier au dernier : <strong>un clic
+  n'importe où sur la ligne</strong> d'un événement ouvre sa correction (la
+  ligne est surlignée au survol pour le signaler), et l'<strong>icône 🗑️</strong> en
+  début de ligne supprime l'événement (avec écran de confirmation, la
+  suppression est définitive ; l'icône se surligne en jaune au survol,
+  comme la corbeille d'un dossier) ;</li>
 <li>le bouton « <strong>Ajouter un événement</strong> » : le formulaire s'ouvre dans le
   contexte de ce dossier — la personne et la prestation de l'événement
   sont celles du dossier, l'événement le rejoint automatiquement ;</li>
@@ -261,7 +264,8 @@ personne + une prestation + les événements qui en découlent).</p>
 </ul>
 <h3>✍️ Le formulaire d'événement</h3>
 <p>Que vous <strong>ajoutiez</strong> un événement ou <strong>corrigiez</strong> un événement existant
-(lien « Modifier » d'une ligne), le formulaire occupe <strong>toute la largeur
+(<strong>clic sur sa ligne</strong> dans la liste des événements du dossier), le
+formulaire occupe <strong>toute la largeur
 de l'écran</strong> pour une lecture plus confortable. En cas d'erreur
 d'enregistrement, le formulaire réapparaît à l'identique, avec la saisie
 conservée et les champs à corriger signalés.</p>
@@ -298,8 +302,8 @@ saisie « sans dossier » : ouvrez d'abord un dossier (bouton
 « + Dossier ») pour y ajouter des événements. La correction d'un
 événement ne change jamais son dossier : c'est une information figée.</p>
 <p>Le lien « <strong>Fermer</strong> », en haut à droite du formulaire, vous ramène
-d'où vous venez. Pour <strong>corriger un événement</strong> (lien « Modifier » d'une
-ligne), il ramène à <strong>l'écran du dossier</strong> et à sa liste
+d'où vous venez. Pour <strong>corriger un événement</strong> (ouvert par <strong>clic sur sa
+ligne</strong>), il ramène à <strong>l'écran du dossier</strong> et à sa liste
 d'événements, d'où la correction avait été ouverte ; si l'événement
 n'est rattaché à aucun dossier, il ramène à la liste des dossiers.
 Pour <strong>ajouter un événement</strong>, il ramène à l'écran du dossier depuis
@@ -555,8 +559,9 @@ n'efface rien immédiatement : une
 </ul>
 <blockquote>
 <p>💡 Pour supprimer <strong>un seul événement</strong> d'un dossier (sans toucher au
-reste), ouvrez l'écran du dossier et utilisez le lien « Supprimer » de
-cet événement.</p>
+reste), ouvrez l'écran du dossier et utilisez l'<strong>icône 🗑️</strong> au début
+de la ligne de cet événement. Attention : <strong>le dernier événement d'un
+dossier ne peut pas être supprimé</strong> (voir ci-dessous).</p>
 </blockquote>
 <p>La page de confirmation de suppression d'un événement rappelle sa date et
 sa personne. Deux choix s'offrent à vous :</p>
@@ -571,9 +576,30 @@ sa personne. Deux choix s'offrent à vous :</p>
 lit « Non, revenir à la saisie » et ramène à la liste des dossiers.</p>
 </blockquote>
 <pre class="mermaid">flowchart LR
-    A[&quot;🗑️ Lien « Supprimer »&lt;br/&gt;d'un événement&quot;] --&gt; B[&quot;⚠️ Page de confirmation&lt;br/&gt;date et personne&quot;]
+    A[&quot;🗑️ Icône de suppression&lt;br/&gt;d'un événement&quot;] --&gt; B[&quot;⚠️ Page de confirmation&lt;br/&gt;date et personne&quot;]
     B -- &quot;Oui, supprimer&quot; --&gt; C[&quot;💥 Événement supprimé&lt;br/&gt;retour à l'écran du dossier&quot;]
     B -- &quot;Non, revenir aux événements du dossier&quot; --&gt; D[&quot;📂 Liste des événements&lt;br/&gt;du dossier&quot;]
+</pre>
+<h3>🔒 Le dernier événement d'un dossier ne peut pas être supprimé</h3>
+<p>Un dossier représente une relation suivie avec une personne : il doit
+toujours contenir <strong>au moins un événement</strong>. Si vous ouvrez la
+confirmation de suppression du <strong>seul</strong> événement d'un dossier, la page
+n'offre pas de bouton « Oui, supprimer » : elle vous explique la règle
+et vous propose seulement de revenir aux événements du dossier.</p>
+<p><strong>Exemple</strong> : le dossier de Alice Martin ne contient que la demande du
+14/01/2025. L'icône 🗑️ de la ligne de cet événement ouvre la
+confirmation, qui affiche « l'événement […] est le seul de son dossier :
+il ne peut pas être supprimé ». Alice garde donc sa trace ; dès qu'un
+second événement est enregistré, la suppression redevient possible.</p>
+<blockquote>
+<p>💡 Pour faire disparaître <strong>toute</strong> la trace d'une relation, supprimez
+le <strong>dossier entier</strong> depuis son écran (bouton 🗑️) : le dossier et
+tous ses événements disparaissent ensemble, après confirmation.</p>
+</blockquote>
+<pre class="mermaid">flowchart LR
+    A[&quot;🗑️ Supprimer le dernier&lt;br/&gt;événement d'un dossier&quot;] --&gt; B[&quot;🔒 Confirmation sans bouton&lt;br/&gt;« il ne peut pas être supprimé »&quot;]
+    B --&gt; C[&quot;📂 Retour aux événements&lt;br/&gt;du dossier&quot;]
+    B -. &quot;Pour tout effacer&quot; .-&gt; D[&quot;🗑️ Supprimer le dossier entier&lt;br/&gt;(confirmation, cascade)&quot;]
 </pre>
 <h2>🎛️ Paramétrer les listes</h2>
 <p>La page « Listes » (lien « Listes » dans la barre de navigation en haut de page)

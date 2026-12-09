@@ -172,10 +172,21 @@
       white-space: nowrap;
     }
     /* Le texte des cellules peut passer à la ligne pour que le tableau
-       tienne dans sa colonne ; les liens Modifier / Supprimer se
-       superposent naturellement. */
+       tienne dans sa colonne ; le lien restant (ex. Supprimer) se
+       superpose naturellement. */
     td.actions-ligne { white-space: normal; }
     td.actions-ligne a { display: block; margin: .12rem 0; }
+    /* Ligne d'événement cliquable (124) : un clic n'importe où sur la
+       ligne ouvre la modification ; surlignage au survol et au focus
+       clavier, retour à l'état repos hors interaction. */
+    tr.ligne-cliquable { cursor: pointer; }
+    tr.ligne-cliquable:hover,
+    tr.ligne-cliquable:focus-visible {
+      background: var(--fond);
+    }
+    tr.ligne-cliquable:focus {
+      outline: none;
+    }
     th { color: var(--encre-doux); font-weight: 600; font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; }
     /* La colonne commentaire est limitée par un div interne : en
        table-layout auto, max-width sur la cellule elle-même est ignoré,
@@ -287,6 +298,26 @@
     .entete-dossier .supprimer-dossier,
     .entete-dossier .modifier-dossier {
       position: static; margin-left: .4rem; vertical-align: middle;
+    }
+    /* Icône de suppression d'un événement (124) : en flux dans la
+       colonne d'actions du tableau « Événements du dossier ». Elle
+       neutralise le display: block des liens de cellule (pleine
+       largeur) et le soulignement générique au survol : la pastille
+       épouse la taille de l'icône. */
+    td.actions-ligne a.supprimer-evenement {
+      display: inline-block; font-size: .9rem; line-height: 1;
+      text-decoration: none; padding: .25rem; border-radius: 4px;
+      transition: transform 120ms ease, background-color 120ms ease;
+    }
+    /* Même surlignage au survol et au focus clavier que l'icône
+       corbeille d'un dossier (114) : pastille jaune, action
+       destructive. */
+    td.actions-ligne a.supprimer-evenement:hover,
+    td.actions-ligne a.supprimer-evenement:focus-visible {
+      background: #F1E3A1;
+      outline: 1px solid #DAB941;
+      transform: scale(1.15);
+      text-decoration: none;
     }
     a.carte-dossier {
       display: flex; flex-direction: column; gap: .25rem;

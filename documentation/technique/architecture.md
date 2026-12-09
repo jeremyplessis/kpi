@@ -547,6 +547,46 @@ Points clés :
 - **Pas de migration** : l'invariant est applicatif ; aucun état
   existant n'a jamais été un dossier vide légal.
 
+#### 👆 Ligne d'événement cliquable (124)
+
+Le tableau « Événements du dossier » de l'écran de détail
+(`dossier_detail.html`) n'affiche plus de lien « Modifier » en bout de
+ligne : **la ligne entière est l'accès à la modification**. Un `<tr>` ne
+pouvant pas être un lien HTML, le mécanisme est réparti entre balisage,
+CSS et un petit script inline :
+
+| Élément | Emplacement | Rôle |
+|---|---|---|
+| Balisage | `<tr class="ligne-cliquable" tabindex="0" role="link" data-url-modification="/evenements/{id}/modifier" aria-label="Modifier l'événement du jj/mm/aaaa">` | cible, focus clavier et libellé accessibles par ligne |
+| CSS | `tr.ligne-cliquable` (`base.html`) | curseur pointeur, surlignage au survol et à `:focus-visible`, retour au repos hors interaction |
+| Icône 🗑️ | `<a class="supprimer-evenement">` dans la colonne d'actions (`aria-label` « Supprimer l'événement du … ») | suppression de l'événement, surlignage pastille jaune au survol/focus (même traitement que la corbeille d'un dossier, 114) |
+| Script | bloc `scripts` de `dossier_detail.html` | `click` et `Entrée` (`keydown`) → `window.location.assign(data-url-modification)` |
+
+```mermaid
+flowchart LR
+    A[\"🖱️ Clic sur une ligne<br/>(ou Tab + Entrée)\"] --> B{\"cible issue<br/>d'un a / button ?\"}
+    B -- \"oui (ex. icône 🗑️)\" --> C[\"action du lien<br/>pas de navigation\"]
+    B -- non --> D[\"window.location.assign<br/>/evenements/{id}/modifier\"]
+    D --> E[\"📝 Formulaire prérempli<br/>retour Fermer = écran du dossier (106)\"]
+```
+
+Points clés :
+
+- **L'icône de suppression 🗑️ reste un `<a href>` ordinaire** : le script
+  ignore tout clic issu d'un élément interactif
+  (`event.target.closest('a, button')`), donc pas de `stopPropagation`
+  à injecter — la confirmation de suppression (108, 122) et le
+  clic-milieu restent fonctionnels, et le surlignage au survol
+  (`a.supprimer-evenement`, `base.html`) reprend la pastille jaune et
+  l'agrandissement de l'icône corbeille d'un dossier (114) ;
+- **Routes inchangées** : la cible reste `GET /evenements/{id}/modifier`
+  et le retour contextuel de l'abandon (106) ramène à l'écran du
+  dossier, comme avec l'ancien lien ;
+- **Tests** : `tests/test_web.py` vérifie le balisage servi
+  (`data-url-modification`, `aria-label` de modification et de
+  suppression, absence des liens texte « Modifier » et
+  « Supprimer ») ; le comportement JS est couvert par le test manuel.
+
 #### 📄 Paginateur dupliqué en haut et en bas (95)
 
 La barre de pagination de la liste des dossiers (5 dates par page,

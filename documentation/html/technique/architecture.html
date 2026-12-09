@@ -775,6 +775,120 @@ POST soumis à <code>_verifier_origine()</code>), sans JavaScript :</p>
   (un dossier supprimé est une erreur de saisie) ; aucun indicateur
   n'est modifié.</li>
 </ul>
+<h4>🔒 Préservation du dernier événement d'un dossier (122)</h4>
+<p>Un dossier existe par les événements qui le composent : il doit
+toujours en contenir <strong>au moins un</strong>. L'invariant est appliqué à
+trois niveaux, du dépôt à l'interface :</p>
+<table>
+<thead>
+<tr>
+<th>Niveau</th>
+<th>Emplacement</th>
+<th>Effet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dépôt</td>
+<td><code>SuiviRepository.supprimer()</code> (<code>src/kpi/bdd/modeles.py</code>)</td>
+<td><code>ValueError</code> si l'événement est le seul de son dossier ; garde via <code>SuiviRepository.compter_par_dossier()</code> (COUNT, index <code>idx_suivi_dossier</code>)</td>
+</tr>
+<tr>
+<td>Confirmation</td>
+<td><code>page_supprimer()</code> + <code>confirmation_suppression.html</code></td>
+<td>plus de bouton « Oui, supprimer » : la page explique la règle et propose le retour contextuel (108)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>supprimer_evenement()</code> (<code>src/kpi/web/routes.py</code>)</td>
+<td>refus du POST forgé → redirection <code>/dossier/{id}?erreur=…</code>, bandeau d'erreur de <code>dossier_detail.html</code></td>
+</tr>
+</tbody>
+</table>
+<pre class="mermaid">flowchart LR
+    A[&quot;🗑️ Supprimer un événement&quot;] --&gt; B{&quot;Dernier événement&lt;br/&gt;du dossier ?&quot;}
+    B -- &quot;Non&quot; --&gt; C[&quot;⚠️ Confirmation classique&lt;br/&gt;bouton « Oui, supprimer »&quot;]
+    B -- &quot;Oui (page)&quot; --&gt; D[&quot;🔒 Page explicative&lt;br/&gt;sans bouton de suppression&quot;]
+    B -- &quot;Oui (POST forgé)&quot; --&gt; E[&quot;⛔ ValueError du dépôt&lt;br/&gt;303 → /dossier/{id}?erreur=…&quot;]
+    E --&gt; F[&quot;📂 Écran du dossier&lt;br/&gt;bandeau bandeau-erreur&quot;]
+    C --&gt; G[&quot;💥 Suppression transactionnelle&quot;]
+</pre>
+<p>Points clés :</p>
+<ul>
+<li><strong>Source de vérité dans le dépôt</strong> : la garde vit dans
+  <code>SuiviRepository.supprimer()</code>, pas seulement dans la route — tout
+  futur appelant (script, import) hérite de l'invariant. Le 404
+  « événement inconnu » est levé par la route <strong>avant</strong> l'appel au
+  dépôt, pour ne pas confondre inexistence et refus ;</li>
+<li><strong>Événements orphelins exclus</strong> : un événement sans dossier
+  (<code>dossier_id</code> NULL, héritages de l'import) reste supprimable —
+  l'invariant protège les dossiers, pas les événements isolés ;</li>
+<li><strong>Cascade inchangée (93)</strong> : supprimer le dossier entier supprime
+  tous ses événements, y compris le dernier — c'est l'issue
+  documentée à l'utilisatrice pour effacer toute la trace ;</li>
+<li><strong>Pas de migration</strong> : l'invariant est applicatif ; aucun état
+  existant n'a jamais été un dossier vide légal.</li>
+</ul>
+<h4>👆 Ligne d'événement cliquable (124)</h4>
+<p>Le tableau « Événements du dossier » de l'écran de détail
+(<code>dossier_detail.html</code>) n'affiche plus de lien « Modifier » en bout de
+ligne : <strong>la ligne entière est l'accès à la modification</strong>. Un <code>&lt;tr&gt;</code> ne
+pouvant pas être un lien HTML, le mécanisme est réparti entre balisage,
+CSS et un petit script inline :</p>
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Emplacement</th>
+<th>Rôle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Balisage</td>
+<td><code>&lt;tr class="ligne-cliquable" tabindex="0" role="link" data-url-modification="/evenements/{id}/modifier" aria-label="Modifier l'événement du jj/mm/aaaa"&gt;</code></td>
+<td>cible, focus clavier et libellé accessibles par ligne</td>
+</tr>
+<tr>
+<td>CSS</td>
+<td><code>tr.ligne-cliquable</code> (<code>base.html</code>)</td>
+<td>curseur pointeur, surlignage au survol et à <code>:focus-visible</code>, retour au repos hors interaction</td>
+</tr>
+<tr>
+<td>Icône 🗑️</td>
+<td><code>&lt;a class="supprimer-evenement"&gt;</code> dans la colonne d'actions (<code>aria-label</code> « Supprimer l'événement du … »)</td>
+<td>suppression de l'événement, surlignage pastille jaune au survol/focus (même traitement que la corbeille d'un dossier, 114)</td>
+</tr>
+<tr>
+<td>Script</td>
+<td>bloc <code>scripts</code> de <code>dossier_detail.html</code></td>
+<td><code>click</code> et <code>Entrée</code> (<code>keydown</code>) → <code>window.location.assign(data-url-modification)</code></td>
+</tr>
+</tbody>
+</table>
+<pre class="mermaid">flowchart LR
+    A[\&quot;🖱️ Clic sur une ligne&lt;br/&gt;(ou Tab + Entrée)\&quot;] --&gt; B{\&quot;cible issue&lt;br/&gt;d'un a / button ?\&quot;}
+    B -- \&quot;oui (ex. icône 🗑️)\&quot; --&gt; C[\&quot;action du lien&lt;br/&gt;pas de navigation\&quot;]
+    B -- non --&gt; D[\&quot;window.location.assign&lt;br/&gt;/evenements/{id}/modifier\&quot;]
+    D --&gt; E[\&quot;📝 Formulaire prérempli&lt;br/&gt;retour Fermer = écran du dossier (106)\&quot;]
+</pre>
+<p>Points clés :</p>
+<ul>
+<li><strong>L'icône de suppression 🗑️ reste un <code>&lt;a href&gt;</code> ordinaire</strong> : le script
+  ignore tout clic issu d'un élément interactif
+  (<code>event.target.closest('a, button')</code>), donc pas de <code>stopPropagation</code>
+  à injecter — la confirmation de suppression (108, 122) et le
+  clic-milieu restent fonctionnels, et le surlignage au survol
+  (<code>a.supprimer-evenement</code>, <code>base.html</code>) reprend la pastille jaune et
+  l'agrandissement de l'icône corbeille d'un dossier (114) ;</li>
+<li><strong>Routes inchangées</strong> : la cible reste <code>GET /evenements/{id}/modifier</code>
+  et le retour contextuel de l'abandon (106) ramène à l'écran du
+  dossier, comme avec l'ancien lien ;</li>
+<li><strong>Tests</strong> : <code>tests/test_web.py</code> vérifie le balisage servi
+  (<code>data-url-modification</code>, <code>aria-label</code> de modification et de
+  suppression, absence des liens texte « Modifier » et
+  « Supprimer ») ; le comportement JS est couvert par le test manuel.</li>
+</ul>
 <h4>📄 Paginateur dupliqué en haut et en bas (95)</h4>
 <p>La barre de pagination de la liste des dossiers (5 dates par page,
 <code>page_evenements</code> dans <code>src/kpi/web/routes.py</code>) s'affiche désormais

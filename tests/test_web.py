@@ -3205,9 +3205,31 @@ class TestEcranDossier(unittest.TestCase):
             _reponse.text.index("Demande"),
             _reponse.text.index("Devis"),
         )
-        # Modifier et supprimer sont proposés pour chaque événement.
-        self.assertIn('href="/evenements/1/modifier"', _reponse.text)
-        self.assertIn('href="/evenements/2/supprimer"', _reponse.text)
+        # La ligne entière mène à la modification (124) : plus de lien
+        # « Modifier » en bout de ligne, mais un attribut
+        # data-url-modification sur chaque ligne, avec libellé
+        # accessible. La suppression reste un lien ordinaire, sous
+        # forme d'icône 🗑️ avec aria-label.
+        self.assertNotIn(">Modifier</a>", _reponse.text)
+        self.assertIn(
+            'data-url-modification="/evenements/1/modifier"',
+            _reponse.text,
+        )
+        self.assertIn(
+            'aria-label="Modifier l\'événement du 14/01/2025"',
+            _reponse.text,
+        )
+        self.assertIn(
+            'data-url-modification="/evenements/2/modifier"',
+            _reponse.text,
+        )
+        self.assertNotIn(">Supprimer</a>", _reponse.text)
+        self.assertIn('class="supprimer-evenement"', _reponse.text)
+        self.assertIn('href="/evenements/1/supprimer"', _reponse.text)
+        self.assertIn(
+            'aria-label="Supprimer l\'événement du 14/01/2025"',
+            _reponse.text,
+        )
 
     def test_entete_porte_etiquette_du_type_de_personne(self) -> None:
         """L'en-tête du dossier affiche le type en étiquette colorée.
