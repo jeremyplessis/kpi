@@ -11,6 +11,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 
 ### ✨ Nouveautés
 
+- **Modification d'un événement par clic sur la ligne** : Sur l'écran d'un dossier, un simple clic n'importe où sur la ligne d'un événement ouvre son formulaire de correction — le bouton « Modifier » en toutes lettres disparaît 🖱️
+  *La ligne se surligne au survol (et au passage au clavier, touche Tab) pour signaler qu'elle est cliquable ; la touche Entrée ouvre aussi la correction, et « Fermer » ramène à l'écran du dossier comme avant. La suppression d'un événement se fait désormais par une icône 🗑️ au début de la ligne — même pastille jaune au survol que la corbeille d'un dossier — qui ouvre la confirmation habituelle, sans jamais déclencher la modification*
+
 - **Interdire la suppression du dernier événement d'un dossier** : un dossier conserve toujours au moins un événement, gage d'une trace complète de la relation 🔒
   *Si vous ouvrez la confirmation de suppression du seul événement d'un dossier, la page n'offre plus de bouton « Oui, supprimer » : elle explique la règle et vous ramène aux événements du dossier. Une demande de suppression forgée (hors interface) est elle aussi refusée, avec un bandeau d'erreur explicite sur l'écran du dossier. La suppression redevient possible dès qu'un second événement existe, et les événements sans dossier restent supprimables ; pour effacer toute la trace d'une relation, supprimez le dossier entier depuis son écran*
 
