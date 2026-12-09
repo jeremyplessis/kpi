@@ -1,67 +1,67 @@
 # Tasks
 
-## 1. Couche repository : valeurs décomposées
+## 1. Couche repository : gestion par prestation
 
-- [ ] 1.1 Ajouter à `ReferentielRepository` l'énumération des noms et
-  des détails distincts des couples actifs (réutiliser
-  `lister_noms_prestation` / `lister_details_prestation`, compléter
-  les détails par la pseudo-valeur « non défini » en tête) et vérifier
-  par un test `tests/test_bdd.py` que les valeurs attendues
-  remontent, « non défini » comprise sur une base sans couple
-- [ ] 1.2 Implémenter le compteur d'utilisation par valeur décomposée
-  (somme des utilisations des couples porteurs, événements + dossiers,
-  « non défini » = couples sans détail) et vérifier par des tests
-  `tests/test_bdd.py` : détail utilisé par un dossier seul, nom utilisé
-  par plusieurs détails, « non défini » compté sur un couple sans
-  détail
-- [ ] 1.3 Implémenter le renommage propagé (nom et détail, tous
-  couples, refus si collision d'unicité, refus du renommage de
-  « non défini ») et vérifier par des tests `tests/test_bdd.py` :
-  propagation à deux couples, collision refusée base inchangée,
-  « non défini » refusé
-- [ ] 1.4 Implémenter le retrait propagé (désactivation de tous les
-  couples actifs porteurs, refus si utilisation, refus de
-  « non défini ») avec le garde-fou `ValeurUtiliseeError` et vérifier
-  par des tests `tests/test_bdd.py` : retrait d'un détail non utilisé,
-  retrait refusé d'un détail utilisé, retrait refusé de « non défini »
-- [ ] 1.5 Implémenter l'ajout en deux champs (nom requis sans
-  séparateur « — », détail optionnel, réactivation d'un couple
-  retiré) et vérifier par des tests `tests/test_bdd.py` : ajout avec et
-  sans détail, nom vide refusé, séparateur refusé, réactivation sans
-  doublon
+- [ ] 1.1 Ajouter à `ReferentielRepository` la lecture des prestations
+  actives en couples (nom, détail) pour la page « Listes » (ordre
+  alphabétique, détail absent distingué) et vérifier par un test
+  `tests/test_bdd.py` que les couples attendus remontent, « non
+  définie » comprise
+- [ ] 1.2 Implémenter la correction d'une prestation (ancien couple
+  vers nouveau nom + nouveau détail, ligne du couple seulement, refus
+  si la prestation cible existe, « non défini » normalisé en absence
+  de détail) et vérifier par des tests `tests/test_bdd.py` :
+  correction des deux champs, autre couple du même nom inchangé,
+  collision refusée base inchangée, correction vers « non défini »
+- [ ] 1.3 Implémenter le retrait d'une prestation (désactivation du
+  couple, garde-fous `ValeurUtiliseeError` et `ValeurObligatoireError`)
+  et vérifier par des tests `tests/test_bdd.py` : retrait d'une
+  prestation inutilisée, retrait refusé d'une prestation utilisée,
+  retrait refusé de « non définie »
+- [ ] 1.4 Conserver `ajouter_prestation` (nom requis, détail
+  optionnel, séparateur « — » interdit, réactivation) avec ses tests
+  `tests/test_bdd.py`, et retirer les méthodes devenues inutiles
+  (comptage, renommage, retrait par nom ou par détail isolés) avec
+  leurs tests
 
-## 2. Page « Listes » : deux listes et ajout décomposé
+## 2. Page « Listes » : section Prestations en colonnes
 
-- [ ] 2.1 Adapter `page_listes` (routes) : remplacer la liste
-  « Prestations (nom — détail) » par « Noms de prestation » et
-  « Détails de prestation » (valeurs, compteurs, badge obligatoire de
-  « non défini ») et vérifier par un test `tests/test_web.py` que
-  `/listes` affiche les deux listes et plus la liste fusionnée
-- [ ] 2.2 Adapter `listes.html` : rendu des deux listes avec
-  renommage/retrait par valeur, formulaire d'ajout à deux champs
-  (nom, détail) pour le bloc prestation, bouton « Retirer » grisé de
-  « non défini » et vérifier par un test `tests/test_web.py` le
-  contenu HTML (libellés, badge, champs d'ajout)
-- [ ] 2.3 Adapter les routes d'ajout/renommage/retrait au discriminant
-  de liste (noms vs détails) avec messages d'erreur explicites
-  (séparateur, collision, obligatoire) et vérifier par des tests
-  `tests/test_web.py` : ajout web en deux champs, renommage propagé
-  affiché après redirection, retrait web refusé d'un détail utilisé,
-  retrait web refusé de « non défini » par requête forgée
+- [ ] 2.1 Adapter `page_listes` (routes) : remplacer la gestion des
+  prestations par une section « Prestations » — une ligne par couple
+  avec nom, détail (« non défini » si absent), compteur
+  d'utilisation par prestation, badge obligatoire de « non définie » —
+  et vérifier par un test `tests/test_web.py` que `/listes` affiche
+  les colonnes et non plus les listes « Noms de prestation » /
+  « Détails de prestation » ni « Prestations (nom — détail) »
+- [ ] 2.2 Adapter `listes.html` : table « Prestations » en colonnes
+  (Nom, Détails, Utilisée par, actions), ✏️ par ligne ouvrant la
+  correction (nom + détail), bouton « Retirer » par ligne (grisé si
+  utilisée ou obligatoire), ajout en deux champs conservé, et
+  vérifier par un test `tests/test_web.py` le contenu HTML (en-têtes
+  de colonnes, libellé « non défini », champ d'ajout détail)
+- [ ] 2.3 Adapter les routes de gestion : correction d'une prestation
+  (ancien nom/détail + nouveau nom/détail, séparateur refusé,
+  « non défini » normalisé), retrait par prestation, avec messages
+  explicites, et vérifier par des tests `tests/test_web.py` :
+  correction affichée après redirection, collision refusée, retrait
+  refusé d'une prestation utilisée, retrait refusé de « non définie »
+  par requête forgée, correction vers « non défini »
 
-## 3. Déroulante « Détail » des formulaires de dossier
+## 3. Formulaires de dossier : déroulante unique des prestations
 
-- [ ] 3.1 Remplacer l'option vide de la déroulante « Détail » par
-  « non défini » dans `nouveau_dossier.html` et
-  `modifier_dossier.html` (première option, sélectionnée si le dossier
-  courant n'a pas de détail) et vérifier par un test `tests/test_web.py`
-  que l'option « non défini » est proposée et l'option vide absente
-- [ ] 3.2 Normaliser côté serveur le détail « non défini » en absence
-  de détail (création et modification de dossier) et vérifier par des
-  tests `tests/test_web.py` : création avec « non défini » → couple
-  sans détail affiché « Mariage » seul ; modification d'un détail réel
-  vers « non défini » → couple sans détail ; ré-affichage après erreur
-  maintient « non défini » sélectionné
+- [ ] 3.1 Remplacer les deux déroulantes (nom, détail) de
+  `nouveau_dossier.html` et `modifier_dossier.html` par une seule
+  déroulante « Prestation » aux libellés calculés (« Nom — Détails »
+  ou « Nom » seul) et vérifier par un test `tests/test_web.py` que
+  les libellés attendus sont proposés et qu'aucune déroulante
+  « Détail » ne subsiste
+- [ ] 3.2 Adapter la lecture du POST (création et modification de
+  dossier) : la prestation est le libellé calculé, décomposé en
+  couple côté serveur ; pré-sélection du couple courant à la
+  modification ; ré-affichage après erreur ; et vérifier par des
+  tests `tests/test_web.py` : création avec prestation sans détail,
+  modification vers une autre prestation, pré-sélection,
+  ré-affichage après erreur
 
 ## 4. Vérification de bout en bout et documentation
 
@@ -69,18 +69,19 @@
   (`.venv/bin/python -m unittest discover -s tests`) et
   `.venv/bin/pycodestyle src/ tests/` et corriger ce qui échoue
 - [ ] 4.2 Vérifier à la main sur l'application lancée
-  (`.venv/bin/kpi --sans-navigateur`) : page « Listes » (deux listes,
-  ajout en deux champs, renommage d'un nom visible sur un dossier,
-  retraits refusés/autorisés, « non défini » protégé), formulaires de
-  dossier (« non défini » en première option, enregistrement sans
-  détail)
+  (`.venv/bin/kpi --sans-navigateur`) : page « Listes » (section
+  Prestations en colonnes, ajout en deux champs, ✏️ corrigeant une
+  prestation, retraits refusés/autorisés, « non définie » protégée,
+  « non défini » affiché), formulaires de dossier (déroulante unique,
+  libellés calculés, enregistrement du couple)
 - [ ] 4.3 Mettre à jour la documentation utilisateur
-  (`documentation/utilisateur/saisie-suivi.md` ou le guide des listes)
-  : deux listes de prestations, ajout en deux champs, « non défini »
-  protégé, déroulante de détail, et vérifier que les exemples
+  (`documentation/utilisateur/saisie-suivi.md`) : section
+  « Prestations » en colonnes, correction par prestation, déroulante
+  unique des dossiers, « non défini », et vérifier que les exemples
   documentés correspondent à l'application
 - [ ] 4.4 Mettre à jour la documentation technique
-  (`documentation/technique/valeurs-obligatoires.md` et la page des
-  listes) : pseudo-valeur « non défini » sans ligne en base,
-  compteurs et propagation aux couples, et vérifier la cohérence avec
-  `design.md`
+  (`documentation/technique/valeurs-obligatoires.md` et
+  `architecture.md`) : pseudo-valeur « non défini » sans ligne en
+  base, gestion par prestation, libellés calculés des déroulantes,
+  régénérer les pages HTML (`outils/generer_html.py`) et vérifier la
+  cohérence avec `design.md`

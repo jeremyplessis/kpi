@@ -8,137 +8,137 @@ Voir `proposal.md` pour la motivation. État actuel pertinent :
   (nom, détail) : un couple par ligne, index unique
   `(nom, COALESCE(detail, ''))` ; le référentiel `detail_prestation`
   n'existe plus ;
-- la page « Listes » gère ces couples comme des valeurs fusionnées :
-  libellé « Nom — Détail », ajout et renommage par un champ texte
-  unique (`analyser_libelle_couple`), compteur d'utilisation par
-  couple ;
-- les formulaires de dossier ont déjà deux champs séparés « Nom » et
-  « Détail », alimentés par les valeurs distinctes des couples
-  (`lister_noms_prestation`, `lister_details_prestation`) ;
+- la page « Listes » gère ces couples à travers des libellés fusionnés
+  « Nom — Détail » (champ d'ajout et de renommage unique,
+  `analyser_libelle_couple`) ;
+- les formulaires de dossier comportent aujourd'hui deux déroulantes
+  séparées (nom, détail) alimentées par les valeurs distinctes des
+  couples ;
 - le socle des valeurs obligatoires (117, `obligatoires.py`) garantit
   des lignes actives par référentiel, traçées par identité dans
   `parametre` ; la prestation « non définie » est un couple sans
   détail ;
-- les déroulantes des formulaires proposent une option vide « — » en
-  première position (macro `champ_select`).
+- `libelle_couple(nom, détail)` compose déjà le libellé lisible
+  « Nom — Détail » (ou le nom seul).
 
 Le choix de l'utilisatrice est arrêté : **les couples restent le
-modèle de stockage**, sans changement de schéma ni migration ; seule la
-gestion des valeurs est décomposée.
+modèle de stockage** (aucun changement de schéma, aucune migration) ;
+la décomposition nom/détail s'exprime dans la **présentation** (colonnes
+de la page « Listes », champs d'ajout et de correction) et la sélection
+sur les dossiers se fait sur une **liste unique de prestations**.
 
 ## Goals / Non-Goals
 
 **Goals :**
 
-- Décomposer la gestion des prestations de la page « Listes » en deux
-  listes (noms, détails) dérivées des couples.
-- Renommage et retrait propagés à tous les couples portant la valeur.
-- Valeur « non défini » toujours présente dans les détails, protégée
-  contre le retrait, proposée par les déroulantes à la place de
-  l'option vide.
+- Section unique « Prestations » sur la page « Listes » : une ligne
+  par prestation, colonnes « Nom », « Détails » (« non défini » pour
+  l'absence) et « Utilisée par ».
+- Correction d'une prestation (✏️) : nom et détail de la ligne
+  sélectionnée, cette ligne seulement.
+- Retrait par prestation, refusé si utilisée ; prestation obligatoire
+  protégée.
+- Ajout en deux champs (nom requis, détail optionnel).
+- Déroulante unique « Prestation » sur les formulaires de dossier,
+  avec libellé calculé « Nom — Détails » ou « Nom » seul.
 
 **Non-Goals :**
 
 - Revenir au modèle à deux référentiels `prestation` +
   `detail_prestation` (choix écarté par l'utilisatrice).
 - Changer le schéma SQLite ou migrer des données.
+- Propager la correction d'un nom ou d'un détail aux autres
+  prestations (comportement explicitement écarté : la correction porte
+  sur la prestation sélectionnée).
 - Toucher au moteur KPI, aux filtres ou aux affichages des dossiers
   (le nom seul reste affiché pour une prestation sans détail).
-- Rendre « non défini » renommable.
 
 ## Decisions
 
-### D1 — Valeurs décomposées dérivées des couples, pas de table
+### D1 — Une section « Prestations », une ligne par couple, deux colonnes
 
-Les noms = `SELECT DISTINCT nom` des couples actifs ; les détails =
-`SELECT DISTINCT detail` des couples actifs (hors NULL), toujours
-complétés par « non défini ». Ajouter un nom crée le couple (nom, NULL) ;
-ajouter un détail se fait avec son nom (formulaire à deux champs), ce qui
-crée le couple correspondant. Un nom sans détail reste une ligne valide
-(98 inchangé).
+La page « Listes » énumère les couples actifs (nouvelle méthode de
+lecture du repository retournant nom et détail de chaque prestation)
+et les affiche en colonnes décomposées : « Nom », « Détails »,
+« Utilisée par » (le compteur existant par couple), actions. La
+valeur obligatoire « non définie » y apparaît avec son badge, son
+bouton « Retirer » grisé. L'ancienne présentation fusionnée
+(champ unique « Nom — Détail ») disparaît au profit de champs
+décomposés partout (ajout et correction).
 
-*Alternative rejetée* : réintroduire une table `detail_prestation` —
-chosen against par l'utilisatrice (changement de schéma, migration
-lourde, incohérence avec le stockage par couple des événements et
-dossiers). *Conséquence assumée* : un détail ne peut pas exister sans
-être porté par au moins un couple actif ; il disparaît de la liste
-quand tous ses couples sont retirés.
+*Alternative rejetée* : deux listes dérivées (noms distincts /
+détails distincts) — présentation écartée par l'utilisatrice au test
+manuel ; la ligne par prestation montre directement chaque
+combinaison et son utilisation.
 
 ### D2 — « non défini » : pseudo-valeur de l'absence de détail
 
 « non défini » n'est **pas** une ligne de `prestation` : il dénote
-`detail IS NULL` (ou vide). Il est ajouté en tête de la liste des
-détails et des déroulantes par le code, marqué obligatoire. Aucune
-amorçage en base : l'absence de détail existe par construction.
-
-- Compteur d'utilisation : nombre d'événements et de dossiers
-  référençant un couple sans détail.
-- Renommage refusé (contrairement aux autres obligatoires, renommables
-  par identité — 117) : il n'y a pas de ligne à renommer, et le libellé
-  est purement présentation.
-- Dans les formulaires de dossier, l'option vide « — » de la déroulante
-  « Détail » est remplacée par « non défini » ; la valeur postée
-  « non défini » est normalisée en absence de détail (None) côté
-  routes, en amont de la résolution du couple.
+`detail IS NULL` (ou vide). Il est affiché dans la colonne « Détails »
+des prestations sans détail, proposé en première option du champ
+détail du formulaire de correction (où le choisir normalise le détail
+en absence), et il ne se renomme ni ne se retire — il n'y a pas de
+ligne à modifier. Aucun amorçage en base n'est nécessaire.
 
 *Alternative rejetée* : stocker littéralement « non défini » en colonne
 `detail` — créerait des doublons de couples (« Mariage », NULL) /
-(« Mariage », « non défini ») et polluerait les affichages
-« Nom — Détail ».
+(« Mariage », « non défini ») et polluerait les libellés calculés.
 
-### D3 — Propagation du renommage et du retrait aux couples
+### D3 — Correction et retrait par prestation
 
-- `renommer` d'un nom (resp. d'un détail) : `UPDATE prestation SET
-  nom = ? WHERE nom = ?` (resp. `detail`) sur **tous** les couples,
-  actifs et inactifs — garder les inactifs cohérents évite les
-  collisions d'unicité à la réactivation. Refus si un couple cible
-  existe déjà (collision `(nouveau, détail)`), base inchangée.
-- `retirer` d'un nom (resp. d'un détail) : refus si le compteur
-  d'utilisation cumulé des couples porteurs est non nul (garde-fou
-  repository + route web, comme D75) ; sinon `actif = 0` sur tous les
-  couples actifs porteurs.
-- Les couples restants de l'autre dimension ne sont pas touchés :
-  retirer le détail « Grossesse » laisse « Séance » actif via ses
-  autres couples.
+- Correction (✏️) : le formulaire envoie l'identité de la prestation
+  (ancien nom, ancien détail) et les nouvelles valeurs (nom, détail) ;
+  le repository met à jour **la ligne du couple** — refus si la
+  prestation cible existe déjà (collision d'unicité), refus d'un nom
+  vide ou contenant le séparateur. Le détail « non défini » est
+  normalisé en absence avant l'appel.
+- Retrait : par prestation, avec les garde-fous existants —
+  `ValeurUtiliseeError` si le compteur du couple est non nul,
+  `ValeurObligatoireError` pour « non définie » (résolue par identité,
+  117) ; désactivation (`actif = 0`) de la seule ligne du couple.
+- Les routes existantes `/listes/ajouter`, `/listes/renommer`,
+  `/listes/retirer` sont réutilisées avec le discriminant
+  `prestation` : l'ajout porte deux champs, la correction quatre
+  (ancien nom/détail, nouveau nom/détail), le retrait l'identité de la
+  prestation.
 
-Les routes existantes `/listes/ajouter`, `/listes/renommer`,
-`/listes/retirer` sont réutilisées avec un discriminant de liste
-(`prestation` pour les noms, `detail_prestation` pour les détails),
-plutôt que de nouvelles URLs : la table `detail_prestation` n'existe
-pas en base, la clé ne sert qu'à router la demande.
+### D4 — Sélection unique sur les dossiers, libellé calculé
 
-### D4 — Comptage de l'utilisation par valeur décomposée
+Les formulaires de dossier (création et modification) proposent une
+seule déroulante « Prestation » listant les prestations actives avec
+leur libellé calculé par `libelle_couple` : « Nom — Détails » si les
+deux sont définis, « Nom » seul sinon — jamais « Nom — non défini ».
+La valeur postée est ce libellé, décomposé côté serveur pour retrouver
+le couple (`analyser_libelle_couple`, déjà utilisé par l'import). La
+pré-sélection d'une modification reprend le libellé du couple courant.
+L'option vide « — » subsiste pour l'absence de choix là où la
+prestation n'est pas obligatoire.
 
-Le compteur d'une valeur décomposée additionne les utilisations
-(événements via `suivi_activite.prestation_id`, dossiers via
-`dossier.prestation_id`) de tous les couples portant cette valeur —
-même mécanique que `COLONNES_UTILISATION` actuel, généralisé à un
-ensemble de couples.
+*Conséquence assumée* : composer un couple inédit (nouveau nom ou
+nouvel détail) depuis un formulaire de dossier n'est plus possible —
+la création d'une prestation passe par la page « Listes » (ajout en
+deux champs). Les déroulantes étant des listes fermées, c'était déjà
+le cas de fait.
 
-### D5 — Garde-fou du séparateur « — » dans le nom
+### D5 — Garde-fou du séparateur « — » dans le nom et le détail
 
-Le champ « Nom » refuse une valeur contenant « — » (message
-explicite) : le libellé d'affichage « Nom — Détail » resterait
-ambigu sinon. Le champ « Détail » applique la même règle pour
-symétrie. `analyser_libelle_couple` disparaît du chemin web (il
-reste utilisé par l'import du classeur, qui lit des valeurs
-fusionnées).
+Les champs « Nom » et « Détail » (ajout et correction) refusent une
+valeur contenant « — » (message explicite) : le libellé calculé
+« Nom — Détail » resterait ambigu sinon. `analyser_libelle_couple`
+reste réservé aux libellés issus de l'import du classeur et de la
+déroulante des dossiers, jamais d'un champ libre.
 
 ## Risks / Trade-offs
 
-- [Un détail seul ne peut pas être pré-créé] → inhérent au modèle
-  couple choisi ; l'aide de la page « Listes » explique qu'un détail
-  se crée avec son nom.
-- [Retirer un nom masque des détails encore utilisés par d'autres
-  noms] → faux : les listes dérivent des couples **actifs**, retirer
-  le nom « Séance » ne retire que ses couples ; « Famille » reste
-  listée tant qu'un couple actif la porte.
-- [Renommage massif en une transaction] → exécuté dans la transaction
-  existante de la route (valider/annuler) ; une collision annule tout,
-  rien n'est à moitié renommé.
-- [« non défini » posté par une requête forgée dans un autre champ] →
-  la normalisation D2 est appliquée côté serveur dans la lecture des
-  valeurs de formulaire, pas dans le gabarit.
+- [Composer une prestation inédite depuis un dossier] → passe par la
+  page « Listes » ; l'aide de la page le documente.
+- [Libellé d'une prestation dont le nom ou le détail contiendrait
+  « — »] → impossible : le garde-fou D5 l'interdit à l'ajout comme à
+  la correction ; l'import initial historique reste toléré en lecture
+  (données existantes).
+- [Correction en une transaction] → exécutée dans la transaction de la
+  route (valider/annuler) ; une collision annule tout, rien n'est à
+  moitié corrigé.
 
 ## Migration Plan
 

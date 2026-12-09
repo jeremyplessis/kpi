@@ -4,39 +4,36 @@
 
 La page « Listes » gère aujourd'hui les prestations comme des valeurs
 fusionnées « Nom — Détail » (héritage du change 98) : un seul champ
-texte pour ajouter, une seule ligne par couple, impossible de corriger
-un nom ou un détail sans ressaisir le couple entier ni de voir d'un
-coup d'œil les valeurs disponibles. L'utilisatrice veut retrouver la
-décomposition naturelle d'une prestation — un « Nom » (ex. Séance) et
-un « Détail » (ex. Famille) — et, comme pour chaque autre liste, une
-valeur « non défini » protégée dans les Détails.
+texte pour ajouter, un seul champ pour renommer, une colonne unique
+pour lire. L'utilisatrice veut retrouver la décomposition naturelle
+d'une prestation — un « Nom » (ex. Séance) et un « Détail » (ex.
+Famille) — dans la gestion comme à la sélection, et, comme pour chaque
+autre liste, une valeur « non défini » protégée pour l'absence de
+détail.
 
 ## What Changes
 
-- La page « Listes » remplace la liste unique « Prestations
-  (nom — détail) » par **deux listes séparées** :
-  - **Noms de prestation** : noms distincts des couples actifs
-    (ex. Mariage, Séance). Ajouter un nom crée la prestation sans
-    détail ; renommer un nom le corrige dans tous les couples qui le
-    portent ; retirer un nom retire toutes les prestations le portant
-    (refusé si l'une est utilisée) ;
-  - **Détails de prestation** : détails distincts des couples actifs
-    (ex. Famille, Grossesse), complétés par la valeur obligatoire
-    « **non défini** » qui représente l'absence de détail.
-    Renommer un détail le corrige dans tous les couples ; retirer un
-    détail retire toutes les prestations le portant (refusé si l'une
-    est utilisée).
-- La valeur « non défini » des Détails est **non supprimable** :
-  toujours présente, badge « obligatoire », bouton « Retirer » grisé,
-  retrait refusé même par requête forgée.
-- Le formulaire d'ajout du bloc prestation est **décomposé en deux
-  champs** — « Nom » (requis) et « Détail » (optionnel) — au lieu du
-  champ unique « Nom — Détail » : ajouter (« Séance », « Grossesse »)
-  crée cette prestation, ajouter (« Mariage », vide) crée la
-  prestation sans détail.
-- Les déroulantes « Détail » des formulaires de dossier (création et
-  modification) proposent « non défini » à la place de l'option vide :
-  choisir « non défini » revient à ne pas définir de détail.
+- La page « Listes » remplace la liste « Prestations (nom — détail) »
+  par une section **« Prestations »** décomposée en colonnes :
+  - une ligne par prestation, colonnes **« Nom »**, **« Détails »** —
+    qui affiche « non défini » quand la prestation n'a pas de détail —
+    et **« Utilisée par »** (événements + dossiers) ;
+  - une **icône ✏️ par ligne** pour corriger le nom **et** le détail de
+    la prestation sélectionnée, cette ligne seulement ;
+  - un bouton **« Retirer » par ligne**, refusé si la prestation est
+    utilisée par au moins un événement ou un dossier ; la prestation
+    obligatoire « non définie » reste protégée ;
+  - le formulaire d'**ajout en deux champs** — « Nom » (requis) et
+    « Détail » (optionnel) — remplace le champ unique fusionné.
+- La valeur « non défini » des détails est **non supprimable** :
+  toujours affichée dans la colonne « Détails » des prestations sans
+  détail, proposée par le formulaire de correction, jamais renommée,
+  jamais retirée.
+- Les formulaires de dossier (création « + Dossier » et modification)
+  proposent **une seule déroulante « Prestation »** : chaque prestation
+  y porte un libellé calculé — « Nom — Détails » si les deux sont
+  définis, « Nom » seul sinon. Les deux déroulantes séparées
+  « Nom » et « Détail » disparaissent.
 - **BREAKING** (usage local uniquement) : le libellé fusionné
   « Nom — Détail » n'est plus accepté dans le champ d'ajout de la page
   « Listes » ; la table `prestation` conserve en revanche son modèle de
@@ -50,32 +47,34 @@ valeur « non défini » protégée dans les Détails.
 
 ### Modified Capabilities
 
-- `gestion-listes` : la page « Listes » présente deux listes séparées
-  (noms, détails) au lieu des couples fusionnés ; renommage et retrait
-  s'appliquent à la valeur (nom ou détail) dans tous les couples la
-  portant ; l'ajout se fait en deux champs.
+- `gestion-listes` : la page « Listes » présente une section
+  « Prestations » en colonnes décomposées (nom, détails, utilisation) ;
+  la correction porte sur le nom et le détail de la prestation
+  sélectionnée ; le retrait est refusé pour une prestation utilisée ;
+  l'ajout se fait en deux champs.
 - `valeurs-obligatoires` : le détail « non défini » est une valeur
   obligatoire, non supprimable, représentant l'absence de détail ;
   il n'est pas renommable (il n'est pas une ligne du référentiel mais
   l'état « sans détail » des couples).
-- `contacts-dossiers` : les déroulantes « Détail » des formulaires de
-  dossier proposent « non défini » (équivalent de l'absence de détail).
+- `contacts-dossiers` : les formulaires de dossier proposent une seule
+  déroulante de prestations avec libellé calculé (« Nom — Détails » ou
+  « Nom » seul).
 
 ## Impact
 
 - `src/kpi/bdd/modeles.py` (`ReferentielRepository`) : énumération des
-  noms et des détails distincts, compteurs d'utilisation par nom et par
-  détail, renommage et retrait propagés aux couples concernés.
-- `src/kpi/bdd/obligatoires.py` : protection du détail « non défini »
-  (pseudo-valeur d'absence, sans ligne dédiée).
-- `src/kpi/web/routes.py` : page « Listes » (deux listes, ajout en deux
-  champs), renommage/retrait propagés, déroulante « Détail » des
-  formulaires de dossier.
+  prestations actives (nom, détail), correction d'une prestation
+  (nom et détail), retrait d'une prestation avec garde-fous, ajout en
+  deux champs ; retrait des méthodes de gestion par nom ou par détail
+  devenues inutiles.
+- `src/kpi/web/routes.py` : page « Listes » (section Prestations en
+  colonnes), correction et retrait par prestation, déroulante unique
+  des prestations sur les formulaires de dossier.
 - `src/kpi/web/gabarits/listes.html`, `nouveau_dossier.html`,
-  `modifier_dossier.html` : rendu des deux listes, formulaire d'ajout
-  décomposé, option « non défini ».
+  `modifier_dossier.html` : table en colonnes avec ✏️ et « Retirer »
+  par ligne, ajout en deux champs, déroulante unique de prestations.
 - Tests : `tests/test_bdd.py` (repository), `tests/test_web.py` (page
   Listes, formulaires de dossier).
 - Documentation utilisateur et technique à mettre à jour (page
-  « Listes », déroulantes de détail).
+  « Listes », déroulante des prestations), pages HTML régénérées.
 - Aucun changement de schéma SQLite, aucune migration de données.

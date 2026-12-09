@@ -2,41 +2,51 @@
 
 ## ADDED Requirements
 
-### Requirement: Déroulante « Détail » des formulaires de dossier
+### Requirement: Déroulante unique des prestations sur les formulaires de dossier
 
-Les déroulantes « Détail » des formulaires de dossier (création
-« + Dossier » et modification) MUST proposer la valeur obligatoire
-« non défini » **à la place de l'option vide** : choisir « non défini »
-équivaut à ne pas définir de détail, la prestation enregistrée étant
-le couple (nom, sans détail).
+Les formulaires de dossier (création « + Dossier » et modification)
+proposent une **seule déroulante « Prestation »** listant les
+prestations actives : chaque prestation y porte un libellé calculé —
+« Nom — Détails » si le nom et le détail sont définis, « Nom » seul
+sinon (jamais « Nom — non défini »). La valeur choisie MUST être le
+couple enregistré sur le dossier ; les déroulantes séparées « Nom » et
+« Détail » disparaissent.
 
-#### Scenario: Création d'un dossier avec le détail « non défini »
+#### Scenario: Libellés calculés de la liste
 
-- **WHEN** « + Dossier » est validé avec le nom « Mariage » et le
-  détail « non défini »
+- **GIVEN** les prestations actives (« Séance », « Famille ») et
+  (« Mariage », sans détail)
+- **WHEN** le formulaire de création ou de modification d'un dossier
+  est affiché
+- **THEN** la déroulante « Prestation » propose « Séance — Famille »
+  et « Mariage »
+- **AND** aucune déroulante « Détail » séparée n'apparaît
+
+#### Scenario: Création d'un dossier avec une prestation sans détail
+
+- **WHEN** « + Dossier » est validé avec la prestation « Mariage »
 - **THEN** la prestation du dossier est le couple (« Mariage », sans
   détail)
-- **AND** la carte du dossier affiche « Mariage » sans suffixe
+- **AND** la carte du dossier affiche « Mariage » seul
 
-#### Scenario: Modification d'un dossier vers « non défini »
+#### Scenario: Modification d'un dossier vers une autre prestation
 
 - **GIVEN** un dossier dont la prestation est (« Mariage », « Château »)
-- **WHEN** la prestation est modifiée avec le nom « Mariage » et le
-  détail « non défini »
-- **THEN** la prestation du dossier devient (« Mariage », sans détail)
-- **AND** l'écran du dossier affiche « Mariage » seul
+- **WHEN** la prestation est modifiée en « Séance — Famille »
+- **THEN** la prestation du dossier devient (« Séance », « Famille »)
+- **AND** l'écran du dossier affiche « Séance — Famille »
 
-#### Scenario: L'option vide disparaît au profit de « non défini »
+#### Scenario: Pré-sélection de la prestation courante
 
-- **WHEN** le formulaire de création ou de modification d'un dossier est
-  affiché
-- **THEN** la déroulante « Détail » propose « non défini » en première
-  option
-- **AND** aucune option vide ne subsiste dans cette déroulante
+- **GIVEN** un dossier dont la prestation est (« Mariage », « Château »)
+- **WHEN** le formulaire de modification est affiché
+- **THEN** la déroulante « Prestation » sélectionne « Mariage —
+  Château »
 
 #### Scenario: Re-affichage du formulaire après une erreur
 
 - **GIVEN** une soumission refusée (par exemple téléphone déjà utilisé)
-  avec le détail « non défini » choisi
+  avec la prestation « Séance — Famille » choisie
 - **WHEN** le formulaire est ré-affiché avec les valeurs saisies
-- **THEN** la déroulante « Détail » maintient « non défini » sélectionné
+- **THEN** la déroulante « Prestation » maintient « Séance — Famille »
+  sélectionnée

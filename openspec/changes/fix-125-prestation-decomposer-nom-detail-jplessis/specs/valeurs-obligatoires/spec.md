@@ -22,46 +22,47 @@ l'absence de détail (voir le requirement « Détail obligatoire
 - **AND** le référentiel `action` garantit « non définie »
 - **AND** le référentiel `canal` garantit « non défini »
 - **AND** le référentiel `provenance` garantit « non définie »
-- **AND** la liste des détails de prestation garantit « non défini »
+- **AND** les prestations garantissent le détail « non défini » (l'absence de
+  détail)
 
 ## ADDED Requirements
 
 ### Requirement: Détail obligatoire « non défini » des prestations
 
-Le détail « non défini » est une valeur obligatoire de la liste des
-détails de prestation : il représente l'état « sans détail » des couples
-(nom, détail) et n'est **pas** une ligne du référentiel `prestation`.
-Il MUST être en permanence proposé par la liste « Détails de
-prestation » de la page « Listes » (en première position, badge
-« obligatoire ») et par les déroulantes de détail des formulaires. Son
-retrait et son renommage MUST être refusés.
+Le détail « non défini » est la valeur obligatoire de l'absence de
+détail d'une prestation : il n'est **pas** une ligne du référentiel
+`prestation` mais l'état « sans détail » des couples (nom, détail).
+Il MUST être affiché dans la colonne « Détails » de la section
+« Prestations » pour chaque prestation sans détail, et proposé par le
+formulaire de correction ; son retrait et son renommage MUST être
+refusés.
 
-#### Scenario: Présence garantie sur la page des listes
+#### Scenario: Affichage dans la colonne « Détails »
 
-- **GIVEN** une base vierge, sans aucun couple de prestation
+- **GIVEN** la prestation active (« Mariage », sans détail)
 - **WHEN** la page `/listes` est affichée
-- **THEN** la liste « Détails de prestation » contient « non défini »,
-  en première position, marqué obligatoire
+- **THEN** la colonne « Détails » de cette prestation affiche
+  « non défini »
 
-#### Scenario: Retrait refusé
+#### Scenario: Présence garantie sans prestation
 
-- **WHEN** le retrait du détail « non défini » est demandé, y compris
-  par une requête forgée hors interface
-- **THEN** le retrait est refusé avec un message d'erreur explicitant
-  que la valeur est obligatoire pour le fonctionnement
-- **AND** les prestations sans détail restent utilisables et
-  consultables
+- **GIVEN** une base où seule la prestation obligatoire « non définie »
+  existe
+- **WHEN** la page `/listes` est affichée
+- **THEN** la colonne « Détails » affiche « non défini » pour cette
+  prestation
 
-#### Scenario: Renommage refusé
+#### Scenario: Correction vers « non défini »
 
-- **WHEN** le renommage du détail « non défini » est demandé
+- **GIVEN** la prestation (« Mariage », « Château »)
+- **WHEN** l'utilisatrice la corrige avec le détail « non défini »
+- **THEN** la prestation devient (« Mariage », sans détail)
+- **AND** le détail « Château » ne disparaît pas des autres
+  prestations qui le portent
+
+#### Scenario: Jamais renommé ni retiré
+
+- **WHEN** une demande de renommage ou de retrait visant le détail
+  « non défini » est soumise
 - **THEN** la demande est refusée avec un message d'erreur explicitant
-  que « non défini » dénote l'absence de détail et ne se renomme pas
-
-#### Scenario: Compteur d'utilisation de l'absence de détail
-
-- **GIVEN** un dossier référençant la prestation (« Mariage », sans
-  détail)
-- **WHEN** la page `/listes` est affichée
-- **THEN** le compteur d'utilisation du détail « non défini » retourne
-  au moins 1
+  que « non défini » dénote l'absence de détail
