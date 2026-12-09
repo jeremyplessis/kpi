@@ -228,9 +228,10 @@ personne + une prestation + les événements qui en découlent).</p>
   inconnu est créé automatiquement avec le téléphone et l'email saisis ;
   un téléphone déjà porté par un autre contact est refusé avec un
   message ;</li>
-<li><strong>Prestation</strong> : le nom et le détail se choisissent dans les listes ; une
-  valeur absente est créée automatiquement — la saisie n'est jamais bloquée
-  par une liste incomplète ;</li>
+<li><strong>Prestation</strong> : une seule liste propose les prestations existantes,
+  chacune affichée « <strong>Nom — Détails</strong> » (ex. « Séance — Grossesse »)
+  ou par son nom seul quand elle n'a pas de détail (ex. « Mariage »).
+  Une prestation absente se crée depuis la page « Listes » ;</li>
 <li><strong>Premier événement obligatoire</strong> : la date est pré-remplie avec le jour
   même et l'action du contact avec « Demande » ;</li>
 <li><strong>Validation</strong> : si un champ obligatoire manque ou si la date est incorrecte,
@@ -341,8 +342,8 @@ avec les valeurs actuelles :</p>
 </tr>
 <tr>
 <td>Prestation</td>
-<td>nom, détail</td>
-<td>le nom est obligatoire ; un nom ou un détail absent des listes est créé automatiquement</td>
+<td>la prestation</td>
+<td>une seule liste propose les prestations existantes, affichées « Nom — Détails » ou « Nom » seul ; la prestation du dossier est pré-sélectionnée</td>
 </tr>
 </tbody>
 </table>
@@ -605,22 +606,33 @@ tous ses événements disparaissent ensemble, après confirmation.</p>
 <p>La page « Listes » (lien « Listes » dans la barre de navigation en haut de page)
 permet de maintenir les valeurs des listes déroulantes : statuts, prestations,
 actions, canaux, provenances.</p>
-<p>Les <strong>prestations</strong> y sont affichées en couples « <strong>Nom — Détail</strong> »
-(ex. « Mariage — Famille », « Séances ») : le détail fait partie de la
-prestation, il n'y a plus de liste « Détails » séparée.</p>
+<p>La section <strong>« Prestations »</strong> affiche <strong>une ligne par prestation</strong>, en
+colonnes décomposées : <strong>Nom</strong> (ex. Mariage, Séance), <strong>Détails</strong>
+(ex. Famille, Nouveau-né — « <strong>non défini</strong> » quand la prestation
+n'a pas de détail) et <strong>Utilisée par</strong> (événements et dossiers) :</p>
 <ul>
-<li><strong>Ajouter</strong> : la valeur apparaît immédiatement dans les listes du formulaire
-  (pour une prestation, saisissez le libellé complet « Nom — Détail », ou le
-  nom seul) ;</li>
-<li><strong>Renommer</strong> : la nouvelle valeur remplace l'ancienne partout, y compris dans les
-  événements déjà enregistrés (pratique pour corriger une faute de frappe) ;</li>
-<li><strong>Retirer</strong> : la valeur disparaît des listes — <strong>sauf si des événements ou des
-  dossiers l'utilisent encore</strong> : dans ce cas le retrait est refusé et un message
-  indique le nombre d'utilisations. Renommez-la d'abord si besoin, ou laissez-la
-  en place. Ré-ajouter plus tard le même nom remet la valeur dans la liste.</li>
+<li><strong>Ajouter</strong> : l'ajout se fait en <strong>deux champs</strong> — un nom
+  (obligatoire) et un détail (facultatif) : « Séance » + « Grossesse »
+  crée la prestation « Séance — Grossesse », un champ détail vide crée
+  la prestation sans détail. Le séparateur « — » est refusé dans les
+  deux champs, pour garder les valeurs décomposées ;</li>
+<li><strong>Corriger ✏️</strong> : l'icône en bout de ligne, surlignée au survol
+  comme le crayon des dossiers, ouvre <strong>un écran de correction</strong> pour
+  le <strong>nom et le détail</strong> de la prestation sélectionnée, cette ligne
+  seulement — les autres prestations ne changent pas. « Fermer » et
+  « Annuler » ramènent à la page « Listes ». Corriger le détail en
+  « non défini » supprime le détail ; la correction est refusée si la
+  prestation cible existe déjà ;</li>
+<li><strong>Retirer</strong> : la prestation disparaît des listes — <strong>sauf si des
+  événements ou des dossiers l'utilisent encore</strong> : dans ce cas le
+  retrait est refusé et un message indique le nombre d'utilisations.
+  Ré-ajouter plus tard la même prestation la remet dans la liste.</li>
 </ul>
-<p>Chaque valeur affiche son nombre d'utilisations (événements et dossiers),
-pour décider en connaissance de cause.</p>
+<p>Le détail « <strong>non défini</strong> » — l'absence de détail — est toujours
+affiché dans la colonne Détails des prestations sans détail : voir
+les valeurs obligatoires ci-dessous.</p>
+<p>Chaque prestation affiche son nombre d'utilisations (événements et
+dossiers), pour décider en connaissance de cause.</p>
 <h3>🔒 Les valeurs obligatoires</h3>
 <p>Certaines valeurs portent l'étiquette <strong>« obligatoire »</strong> et leur bouton
 « Retirer » est grisé :</p>
@@ -654,6 +666,9 @@ pour décider en connaissance de cause.</p>
 </tr>
 </tbody>
 </table>
+<p>Le détail « <strong>non défini</strong> » des prestations est obligatoire lui
+aussi, à sa façon : il représente l'absence de détail, affiché dans
+la colonne Détails des prestations sans détail.</p>
 <p>Ces valeurs sont indispensables au bon fonctionnement de l'application
 (suivi des prospects, calcul des indicateurs, choix « sans renseignement »
 des formulaires) :</p>
@@ -663,7 +678,10 @@ des formulaires) :</p>
   ne les utilise ;</li>
 <li>vous pouvez <strong>les renommer</strong> librement : les indicateurs, le passage
   client et les étiquettes colorées continuent de fonctionner avec le
-  nouveau nom.</li>
+  nouveau nom. Seule exception : le détail « <strong>non défini</strong> », qui
+  représente l'absence de détail — il ne se renomme pas et ne se
+  retire jamais, et le choisir à la correction d'une prestation
+  supprime son détail.</li>
 </ul>
 <pre class="mermaid">flowchart LR
     A[&quot;🔐 Valeur obligatoire&lt;br/&gt;ex. « client »&quot;] -- &quot;Renommer&quot; --&gt; B[&quot;✏️ « cliente »&quot;]

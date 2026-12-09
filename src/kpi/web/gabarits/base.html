@@ -294,9 +294,12 @@
       transform: scale(1.15);
     }
     /* Écran du dossier (93, 98) : les icônes corbeille et crayon
-       sont en flux, à droite du nom. */
+       sont en flux, à droite du nom. inline-block est indispensable
+       au léger zoom : transform ne s'applique pas aux boîtes
+       inline (114). */
     .entete-dossier .supprimer-dossier,
     .entete-dossier .modifier-dossier {
+      display: inline-block;
       position: static; margin-left: .4rem; vertical-align: middle;
     }
     /* Icône de suppression d'un événement (124) : en flux dans la
@@ -316,6 +319,22 @@
     td.actions-ligne a.supprimer-evenement:focus-visible {
       background: #F1E3A1;
       outline: 1px solid #DAB941;
+      transform: scale(1.15);
+      text-decoration: none;
+    }
+    /* Icône de correction d'une prestation (125) : en flux dans la
+       colonne d'actions du tableau « Prestations », à côté du bouton
+       « Retirer ». Même surlignage au survol et au focus clavier que
+       le crayon d'un dossier (114) : pastille bleue. */
+    td.actions-ligne a.modifier-prestation {
+      display: inline-block; font-size: .9rem; line-height: 1;
+      text-decoration: none; padding: .25rem; border-radius: 4px;
+      transition: transform 120ms ease, background-color 120ms ease;
+    }
+    td.actions-ligne a.modifier-prestation:hover,
+    td.actions-ligne a.modifier-prestation:focus-visible {
+      background: #C1D3CE;
+      outline: 1px solid #92AFA6;
       transform: scale(1.15);
       text-decoration: none;
     }

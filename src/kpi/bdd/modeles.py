@@ -47,6 +47,26 @@ COLONNES_UTILISATION = {
 SEPARATEUR_COUPLE = " — "
 
 
+#: Libellé obligatoire du détail « sans détail » d'une prestation
+#: (125) : il ne s'agit pas d'une ligne du référentiel ``prestation``
+#: mais de l'état « detail » absent des couples. Affiché dans la
+#: colonne « Détails » de la page « Listes » et proposé par le
+#: formulaire de correction, il ne se renomme pas et ne se retire pas.
+DETAIL_NON_DEFINI = "non défini"
+
+
+def normaliser_detail(_detail: str | None) -> str | None:
+    """Normalise un détail de prestation (125).
+
+    Une valeur vide ou « non défini » — le libellé de l'absence de
+    détail — devient ``None`` : le couple reste sans détail.
+    """
+    _texte = (_detail or "").strip()
+    if not _texte or _texte == DETAIL_NON_DEFINI:
+        return None
+    return _texte
+
+
 def libelle_couple(_nom: str, _detail: str | None) -> str:
     """Libellé lisible d'une prestation : « Nom — Détail » ou le nom seul.
 
@@ -200,22 +220,6 @@ class ReferentielRepository:
         )
         return [_ligne["nom"] for _ligne in _curseur.fetchall()]
 
-    def lister_noms_prestation(self) -> list[str]:
-        """Noms distincts des prestations actives (listes déroulantes, 98)."""
-        _curseur = self._base.connexion.execute(
-            "SELECT DISTINCT nom FROM prestation WHERE actif = 1 ORDER BY nom"
-        )
-        return [_ligne["nom"] for _ligne in _curseur.fetchall()]
-
-    def lister_details_prestation(self) -> list[str]:
-        """Détails distincts des prestations actives (déroulante, 98)."""
-        _curseur = self._base.connexion.execute(
-            "SELECT DISTINCT detail FROM prestation "
-            "WHERE actif = 1 AND detail IS NOT NULL AND detail != '' "
-            "ORDER BY detail"
-        )
-        return [_ligne["detail"] for _ligne in _curseur.fetchall()]
-
     def identifier_couple(
         self, _nom: str, _detail: str | None
     ) -> int | None:
@@ -256,6 +260,116 @@ class ReferentielRepository:
             (_nom, _detail or None),
         )
         return int(_curseur.lastrowid)
+
+    def ajouter_prestation(self, _nom: str, _detail: str | None) -> bool:
+        """Ajoute une prestation en deux champs séparés (nom, détail).
+
+        Le couple (nom, détail) est créé, ou réactivé s'il existait
+        retiré : même sémantique que :meth:`ajouter`. Le nom est requis
+        et le séparateur « — » est interdit dans les deux champs, pour
+        que les valeurs restent décomposées (125).
+
+        :returns: True si la prestation est désormais dans la liste,
+            False si le couple y était déjà (actif).
+        :raises ValueError: si le nom est vide ou si un champ contient
+            le séparateur « — ».
+        """
+        _nom = _nom.strip()
+        _detail = normaliser_detail(_detail)
+        if not _nom:
+            raise ValueError(
+                "Le nom d'une prestation ne peut pas être vide."
+            )
+        if SEPARATEUR_COUPLE in _nom or (
+            _detail and SEPARATEUR_COUPLE in _detail
+        ):
+            raise ValueError(
+                "Le nom et le détail d'une prestation ne peuvent pas "
+                f"contenir le séparateur « {SEPARATEUR_COUPLE.strip()} »."
+            )
+        _id = self.identifier_couple(_nom, _detail)
+        if _id is not None:
+            _curseur = self._base.connexion.execute(
+                "UPDATE prestation SET actif = 1 WHERE id = ? AND actif = 0",
+                (_id,),
+            )
+            return bool(_curseur.rowcount)
+        self.obtenir_ou_creer_couple(_nom, _detail)
+        return True
+
+    def lister_prestations(self) -> list[tuple[str, str | None]]:
+        """Couples actifs (nom, détail) de la section Prestations (125).
+
+        Une ligne par prestation, triée par nom puis détail ; le
+        détail absent vaut None (affiché « non défini »).
+        """
+        _curseur = self._base.connexion.execute(
+            "SELECT nom, detail FROM prestation WHERE actif = 1 "
+            "ORDER BY nom, COALESCE(detail, '')"
+        )
+        return [
+            (_ligne["nom"], _ligne["detail"]) for _ligne in _curseur.fetchall()
+        ]
+
+    def renommer_prestation(
+        self,
+        _nom: str,
+        _detail: str | None,
+        _nouveau_nom: str,
+        _nouveau_detail: str | None,
+    ) -> bool:
+        """Corrige le nom et le détail d'une prestation (125).
+
+        Seule la ligne du couple visé est modifiée : les autres
+        prestations portant le même nom ou le même détail ne changent
+        pas. La correction est refusée si la prestation cible existe
+        déjà (collision de l'index unique des couples).
+
+        :returns: True si la prestation a été corrigée, False si elle
+            est introuvable ou si la cible existe déjà.
+        """
+        _nom = _nom.strip()
+        _detail = normaliser_detail(_detail)
+        _nouveau_nom = _nouveau_nom.strip()
+        _nouveau_detail = normaliser_detail(_nouveau_detail)
+        if not _nom or not _nouveau_nom:
+            return False
+        if (_nouveau_nom, _nouveau_detail) != (_nom, _detail) and (
+            self.identifier_couple(_nouveau_nom, _nouveau_detail) is not None
+        ):
+            return False
+        _curseur = self._base.connexion.execute(
+            "UPDATE prestation SET nom = ?, detail = ? "
+            "WHERE nom = ? AND COALESCE(detail, '') = COALESCE(?, '')",
+            (_nouveau_nom, _nouveau_detail, _nom, _detail or ""),
+        )
+        return bool(_curseur.rowcount)
+
+    def retirer_prestation(self, _nom: str, _detail: str | None) -> bool:
+        """Retire une prestation : la ligne du couple seul (125).
+
+        :returns: True si la prestation a été retirée, False si elle
+            est introuvable.
+        :raises ValeurObligatoireError: pour la prestation obligatoire
+            « non définie » (résolue par identité, 117).
+        :raises ValeurUtiliseeError: si un événement ou un dossier
+            référence la prestation.
+        """
+        _nom = _nom.strip()
+        _detail = (_detail or "").strip() or None
+        _libelle = libelle_couple(_nom, _detail)
+        if self.est_obligatoire("prestation", _libelle):
+            raise ValeurObligatoireError("prestation", _libelle)
+        _utilisations = self.compter_utilisation("prestation", _libelle)
+        if _utilisations:
+            raise ValeurUtiliseeError("prestation", _libelle, _utilisations)
+        _curseur = self._base.connexion.execute(
+            "UPDATE prestation SET actif = 0 "
+            "WHERE nom = ? AND COALESCE(detail, '') = COALESCE(?, '') "
+            "AND actif = 1",
+            (_nom, _detail or ""),
+        )
+        return bool(_curseur.rowcount)
 
     def identifier(self, _table: str, _valeur: str) -> int | None:
         """Retourne l'identifiant d'une valeur d'un référentiel, ou None.

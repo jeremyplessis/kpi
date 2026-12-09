@@ -22,12 +22,17 @@ from fastapi.templating import Jinja2Templates
 from kpi import __version__
 from kpi.bdd.connexion import BaseDonnees
 from kpi.bdd.modeles import (
+    DETAIL_NON_DEFINI,
+    SEPARATEUR_COUPLE,
     DossierRepository,
     ParametreRepository,
     PersonneRepository,
     ReferentielRepository,
     SuiviRepository,
     TelephoneUtiliseError,
+    analyser_libelle_couple,
+    libelle_couple,
+    normaliser_detail,
 )
 from kpi.kpi.indicateurs import (
     REGISTRE_INDICATEURS,
@@ -41,15 +46,29 @@ from kpi.suivi import EvenementSuivi
 URL_CHANGELOG_HTML = "/documentation/changelog.html"
 URL_DOCUMENTATION_HTML = "/documentation/utilisateur/README.html"
 
-#: Tables de référence proposées sur la page « Listes » (98 : le détail
-# fait partie de la prestation, plus de référentiel detail_prestation).
+#: Tables de référence simples proposées sur la page « Listes » (125 :
+#: les prestations sont gérées en deux listes décomposées — noms et
+#: détails — et non plus en couples fusionnés).
 TABLES_FORMULAIRE = (
     "statut_contact",
-    "prestation",
     "action",
     "canal",
     "provenance",
 )
+
+#: Listes acceptées par les routes de gestion des listes (ajout,
+#: renommage, retrait) : les tables simples, plus les prestations,
+#: gérées ligne par ligne (125).
+TABLES_GESTION = TABLES_FORMULAIRE + ("prestation",)
+
+#: Libellés conviviaux des listes sur la page de paramétrage.
+LIBELLES_LISTES = {
+    "statut_contact": "Statut du contact",
+    "prestation": "Prestations",
+    "action": "Actions (contact et photographe)",
+    "canal": "Canaux",
+    "provenance": "Provenances",
+}
 
 #: Champs attendus dans le formulaire d'événement (98 : plus de statut,
 #: porté par la personne ; 111 : plus de personne, téléphone, email ni
@@ -92,14 +111,14 @@ ALERTES = ("sans_mouvement", "candidat_ghost")
 #: Nombre de dates distinctes affichées par page de la liste (R7).
 DATES_PAR_PAGE = 5
 
-#: Champs du formulaire « + Dossier » (R1).
+#: Champs du formulaire « + Dossier » (R1). La prestation se choisit
+#: dans une déroulante unique de libellés « Nom — Détails » (125).
 CHAMPS_FORMULAIRE_DOSSIER = (
     "personne",
     "telephone",
     "email",
     "statut_contact",
     "prestation",
-    "detail_prestation",
     "date",
     "action_public",
     "canal",
@@ -116,20 +135,10 @@ CHAMPS_FORMULAIRE_MODIFICATION = (
     "email",
     "statut_contact",
     "prestation",
-    "detail_prestation",
 )
 
 #: Clés d'URL des filtres de période sur la page KPI.
 CLES_PERIODE = ("annee_debut", "mois_debut", "annee_fin", "mois_fin")
-
-#: Libellés conviviaux des listes sur la page de paramétrage.
-LIBELLES_LISTES = {
-    "statut_contact": "Statut du contact",
-    "prestation": "Prestations (nom — détail)",
-    "action": "Actions (contact et photographe)",
-    "canal": "Canaux",
-    "provenance": "Provenances",
-}
 
 
 def formater_date_fr(_valeur: date | str | None) -> str:
@@ -323,6 +332,9 @@ class ApplicationWeb:
         _app.get("/evenements/{_identifiant}/supprimer")(self.page_supprimer)
         _app.post("/evenements/{_identifiant}/supprimer")(self.supprimer_evenement)
         _app.get("/listes")(self.page_listes)
+        _app.get("/listes/prestation/modifier")(
+            self.page_modifier_prestation
+        )
         _app.post("/listes/ajouter")(self.ajouter_valeur_liste)
         _app.post("/listes/renommer")(self.renommer_valeur_liste)
         _app.post("/listes/retirer")(self.retirer_valeur_liste)
@@ -612,7 +624,6 @@ class ApplicationWeb:
             "email": "",
             "statut_contact": "",
             "prestation": "",
-            "detail_prestation": "",
             "date": date.today().isoformat(),
             "action_public": "Demande",
             "canal": "",
@@ -693,10 +704,13 @@ class ApplicationWeb:
             _statut = _optionnel(_valeurs["statut_contact"])
             if _pid is not None and _statut:
                 _personnes.definir_statut(_pid, _statut)
-            # Prestation du dossier : le couple (nom, détail) (98).
+            # Prestation du dossier : la déroulante porte le libellé
+            # calculé du couple, décomposé ici (125).
+            _nom_prestation, _detail_prestation = analyser_libelle_couple(
+                _valeurs["prestation"].strip()
+            )
             _prestation_id = _referentiels.obtenir_ou_creer_couple(
-                _valeurs["prestation"].strip(),
-                _optionnel(_valeurs["detail_prestation"]),
+                _nom_prestation, _detail_prestation
             )
             _evenement = EvenementSuivi(
                 date=date.fromisoformat(_valeurs["date"]),
@@ -704,8 +718,8 @@ class ApplicationWeb:
                 action_public=_valeurs["action_public"].strip() or "Demande",
                 canal=_optionnel(_valeurs["canal"]),
                 provenance=_optionnel(_valeurs["provenance"]),
-                prestation=_valeurs["prestation"].strip(),
-                detail_prestation=_optionnel(_valeurs["detail_prestation"]),
+                prestation=_nom_prestation,
+                detail_prestation=_detail_prestation,
                 action_photographe=_optionnel(
                     _valeurs["action_photographe"]
                 ),
@@ -981,8 +995,9 @@ class ApplicationWeb:
             "telephone": (_personne.telephone or "") if _personne else "",
             "email": (_personne.email or "") if _personne else "",
             "statut_contact": (_personne.statut or "") if _personne else "",
-            "prestation": _dossier.prestation or "",
-            "detail_prestation": _dossier.prestation_detail or "",
+            "prestation": libelle_couple(
+                _dossier.prestation, _dossier.prestation_detail
+            ),
         }
 
     @staticmethod
@@ -1042,11 +1057,8 @@ class ApplicationWeb:
                     )
                     DossierRepository(_base).definir_prestation(
                         _identifiant,
-                        ReferentielRepository(
-                            _base
-                        ).obtenir_ou_creer_couple(
-                            _valeurs["prestation"].strip(),
-                            _optionnel(_valeurs["detail_prestation"]),
+                        ReferentielRepository(_base).obtenir_ou_creer(
+                            "prestation", _valeurs["prestation"].strip()
                         ),
                     )
                     _base.valider()
@@ -1241,17 +1253,16 @@ class ApplicationWeb:
     ) -> dict:
         """Contexte commun aux formulaires : référentiels et personnes.
 
-        Les listes déroulantes de prestation proposent les noms et les
-        détails distincts ; le couple (nom, détail) est résolu à
-        l'enregistrement (98).
+        La déroulante de prestation propose les libellés calculés des
+        couples actifs — « Nom — Détails » ou « Nom » seul — le couple
+        est décomposé à l'enregistrement (125).
         """
         _referentiels = ReferentielRepository(_base)
         return {
             "requete": _requete,
             "referentiels": {
                 "statut_contact": _referentiels.lister("statut_contact"),
-                "prestation": _referentiels.lister_noms_prestation(),
-                "detail_prestation": _referentiels.lister_details_prestation(),
+                "prestation": _referentiels.lister("prestation"),
                 "action": _referentiels.lister("action"),
                 "canal": _referentiels.lister("canal"),
                 "provenance": _referentiels.lister("provenance"),
@@ -1511,7 +1522,9 @@ class ApplicationWeb:
         (demande D75) : son bouton « Retirer » est désactivé. Une valeur
         obligatoire ne peut jamais être retirée, même non utilisée
         (117) : son bouton est désactivé et porte la mention
-        « obligatoire ».
+        « obligatoire ». Les prestations forment une section en
+        colonnes (nom, détails — « non défini » si absent —,
+        utilisation), gérées ligne par ligne (125).
         """
         _message = _requete.query_params.get("message", "")
         _message_erreur = _requete.query_params.get("erreur", "")
@@ -1548,6 +1561,42 @@ class ApplicationWeb:
                         "valeurs": _valeurs,
                     }
                 )
+                if _table == "statut_contact":
+                    # Section « Prestations » (125) : une ligne par
+                    # prestation, colonnes Nom / Détails (« non
+                    # défini » si absent) / Utilisée par.
+                    _lignes_prestations = []
+                    for _nom, _detail in (
+                        _referentiels.lister_prestations()
+                    ):
+                        _libelle = libelle_couple(_nom, _detail)
+                        _lignes_prestations.append(
+                            {
+                                "nom": _nom,
+                                "detail": _detail,
+                                "detail_affiche": (
+                                    _detail or DETAIL_NON_DEFINI
+                                ),
+                                "libelle": _libelle,
+                                "utilisation": (
+                                    _referentiels.compter_utilisation(
+                                        "prestation", _libelle
+                                    )
+                                ),
+                                "obligatoire": (
+                                    _referentiels.est_obligatoire(
+                                        "prestation", _libelle
+                                    )
+                                ),
+                            }
+                        )
+                    _listes.append(
+                        {
+                            "cle": "prestation",
+                            "libelle": LIBELLES_LISTES["prestation"],
+                            "valeurs": _lignes_prestations,
+                        }
+                    )
         finally:
             _base.fermer()
         return self.modeles.TemplateResponse(
@@ -1559,6 +1608,41 @@ class ApplicationWeb:
                 "parametres": _contexte_parametres,
                 "message": _message,
                 "message_erreur": _message_erreur,
+            },
+        )
+
+    def page_modifier_prestation(self, _requete: Request):
+        """Écran de correction d'une prestation (125).
+
+        L'icône ✏️ de la section « Prestations » ouvre cet écran : le
+        nom et le détail de la prestation sélectionnée y sont corrigés.
+        Le formulaire poste vers la route de renommage existante, qui
+        redirige vers « Listes » avec son bandeau habituel.
+        """
+        _nom = _requete.query_params.get("nom", "").strip()
+        _detail = normaliser_detail(_requete.query_params.get("detail", ""))
+        _base = self._ouvrir_base()
+        try:
+            if (
+                ReferentielRepository(_base).identifier_couple(
+                    _nom, _detail
+                )
+                is None
+            ):
+                raise HTTPException(
+                    status_code=404, detail="Prestation inconnue"
+                )
+        finally:
+            _base.fermer()
+        return self.modeles.TemplateResponse(
+            _requete,
+            "modifier_prestation.html",
+            {
+                "requete": _requete,
+                "nom": _nom,
+                "detail": _detail,
+                "detail_affiche": _detail or DETAIL_NON_DEFINI,
+                "libelle": libelle_couple(_nom, _detail),
             },
         )
 
@@ -1603,7 +1687,12 @@ class ApplicationWeb:
             return False
 
     async def ajouter_valeur_liste(self, _requete: Request):
-        """Ajoute une valeur à une liste déroulante."""
+        """Ajoute une valeur à une liste déroulante.
+
+        Pour les prestations (125), l'ajout est décomposé en deux
+        champs — nom (requis) et détail (optionnel) : le couple est
+        créé, ou réactivé s'il existait retiré.
+        """
         self._verifier_origine(_requete)
         _formulaire = await _requete.form()
         _table, _valeur, _message = self._lire_demande_liste(_formulaire)
@@ -1616,7 +1705,22 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
-            _cree = _referentiels.ajouter(_table, _valeur.strip())
+            if _table == "prestation":
+                _detail = str(_formulaire.get("detail") or "").strip()
+                _message = self._verifier_separateur_prestation(
+                    _valeur, _detail
+                )
+                if _message:
+                    return self._rediriger_vers_listes(
+                        _message, erreur=True
+                    )
+                _cree = _referentiels.ajouter_prestation(
+                    _valeur.strip(), _detail
+                )
+                _libelle = libelle_couple(_valeur.strip(), _detail)
+            else:
+                _cree = _referentiels.ajouter(_table, _valeur.strip())
+                _libelle = _valeur.strip()
             _base.valider()
         except Exception:
             _base.annuler()
@@ -1624,13 +1728,18 @@ class ApplicationWeb:
         finally:
             _base.fermer()
         return self._rediriger_vers_listes(
-            f"« {_valeur.strip()} » ajouté à la liste {_table}."
+            f"« {_libelle} » ajouté à la liste {_table}."
             if _cree
-            else f"« {_valeur.strip()} » était déjà dans la liste {_table}."
+            else f"« {_libelle} » était déjà dans la liste {_table}."
         )
 
     async def renommer_valeur_liste(self, _requete: Request):
-        """Renomme une valeur : les événements existants suivent le changement."""
+        """Renomme une valeur : les événements existants suivent le changement.
+
+        Pour une prestation (125), la correction porte sur le nom et le
+        détail de la ligne sélectionnée, cette ligne seulement : « non
+        défini » comme nouveau détail supprime le détail.
+        """
         self._verifier_origine(_requete)
         _formulaire = await _requete.form()
         _table, _ancienne, _message = self._lire_demande_liste(
@@ -1643,24 +1752,54 @@ class ApplicationWeb:
             return self._rediriger_vers_listes(
                 "Le renommage exige l'ancien et le nouveau nom."
             )
+        _ancien_detail = ""
+        _nouveau_detail = ""
+        if _table == "prestation":
+            _ancien_detail = str(_formulaire.get("ancien_detail") or "")
+            _nouveau_detail = str(
+                _formulaire.get("nouveau_detail") or ""
+            ).strip()
+            _message = self._verifier_separateur_prestation(
+                _nouvelle, _nouveau_detail
+            )
+            if _message:
+                return self._rediriger_vers_listes(_message, erreur=True)
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
-            _renomme = _referentiels.renommer(
-                _table, _ancienne.strip(), _nouvelle
-            )
+            if _table == "prestation":
+                _renomme = _referentiels.renommer_prestation(
+                    _ancienne.strip(),
+                    _ancien_detail,
+                    _nouvelle,
+                    _nouveau_detail,
+                )
+            else:
+                _renomme = _referentiels.renommer(
+                    _table, _ancienne.strip(), _nouvelle
+                )
             _base.valider()
         except Exception:
             _base.annuler()
             raise
         finally:
             _base.fermer()
+        if _table == "prestation":
+            _ancien_libelle = libelle_couple(
+                _ancienne.strip(), _ancien_detail
+            )
+            _nouveau_libelle = libelle_couple(
+                _nouvelle, normaliser_detail(_nouveau_detail)
+            )
+        else:
+            _ancien_libelle = _ancienne.strip()
+            _nouveau_libelle = _nouvelle
         if _renomme:
             return self._rediriger_vers_listes(
-                f"« {_ancienne.strip()} » renommé en « {_nouvelle} »."
+                f"« {_ancien_libelle} » renommé en « {_nouveau_libelle} »."
             )
         return self._rediriger_vers_listes(
-            f"Impossible de renommer « {_ancienne.strip()} » : "
+            f"Impossible de renommer « {_ancien_libelle} » : "
             "valeur introuvable ou nouveau nom déjà pris."
         )
 
@@ -1683,26 +1822,41 @@ class ApplicationWeb:
             return self._rediriger_vers_listes(
                 "La valeur à retirer ne peut pas être vide.", erreur=True
             )
+        _detail = str(_formulaire.get("detail") or "").strip()
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
-            if _referentiels.est_obligatoire(_table, _valeur.strip()):
+            if _table == "prestation":
+                # Le retrait porte sur la prestation (le couple)
+                # sélectionnée, avec son détail (125).
+                _libelle = libelle_couple(_valeur.strip(), _detail)
+            else:
+                _libelle = _valeur.strip()
+            _obligatoire = _referentiels.est_obligatoire(
+                _table, _libelle
+            )
+            if _obligatoire:
                 return self._rediriger_vers_listes(
-                    f"Impossible de retirer « {_valeur.strip()} » : "
+                    f"Impossible de retirer « {_libelle} » : "
                     "valeur obligatoire pour le fonctionnement "
                     "de l'application.",
                     erreur=True,
                 )
             _utilisations = _referentiels.compter_utilisation(
-                _table, _valeur.strip()
+                _table, _libelle
             )
             if _utilisations:
                 return self._rediriger_vers_listes(
-                    f"Impossible de retirer « {_valeur.strip()} » : "
+                    f"Impossible de retirer « {_libelle} » : "
                     f"{_utilisations} événement(s) l'utilisent encore.",
                     erreur=True,
                 )
-            _retire = _referentiels.retirer(_table, _valeur.strip())
+            if _table == "prestation":
+                _retire = _referentiels.retirer_prestation(
+                    _valeur.strip(), _detail
+                )
+            else:
+                _retire = _referentiels.retirer(_table, _libelle)
             _base.valider()
         except Exception:
             _base.annuler()
@@ -1711,11 +1865,11 @@ class ApplicationWeb:
             _base.fermer()
         if not _retire:
             return self._rediriger_vers_listes(
-                f"« {_valeur.strip()} » n'est pas dans la liste {_table}.",
+                f"« {_libelle} » n'est pas dans la liste {_table}.",
                 erreur=True,
             )
         return self._rediriger_vers_listes(
-            f"« {_valeur.strip()} » retiré de la liste {_table}."
+            f"« {_libelle} » retiré de la liste {_table}."
         )
 
     # ------------------------------------------------------------------
@@ -2109,9 +2263,26 @@ class ApplicationWeb:
             est refusée avec un message clair.
         """
         _table = str(_formulaire.get("table") or "")
-        if _table not in TABLES_FORMULAIRE:
+        if _table not in TABLES_GESTION:
             return "", "", f"Liste inconnue : {_table or '(vide)'}."
         return _table, str(_formulaire.get(champ_valeur) or ""), ""
+
+    @staticmethod
+    def _verifier_separateur_prestation(*_champs: str) -> str:
+        """Message d'erreur si un champ de prestation contient « — ».
+
+        Le séparateur est réservé au libellé d'affichage d'un couple
+        « Nom — Détail » : l'interdire dans les valeurs décomposées
+        évite de recréer des prestations fusionnées (125).
+        """
+        for _champ in _champs:
+            if SEPARATEUR_COUPLE.strip() in _champ:
+                return (
+                    "Le nom et le détail d'une prestation ne peuvent "
+                    "pas contenir le séparateur "
+                    f"« {SEPARATEUR_COUPLE.strip()} »."
+                )
+        return ""
 
     def _rediriger_vers_listes(
         self, _message: str, erreur: bool = False

@@ -213,7 +213,7 @@ renommage ne casse ni le moteur KPI ni le cycle de vie — voir
 | `canal` | formulaire de contact, instagram, mail, téléphone, whatsapp, sms, calendly, mariages.net, studio, réservation site, réservation en ligne, formulaire + insta, autre |
 | `provenance` | Google, Instagram, FB, Bouche à oreille, Prestataires, photographe, Galerie/Expo, exposition, Crèche ?, fourmillart, autre |
 | `statut_contact` | prospect, client — référencé par la **personne** (98) |
-| `prestation` | entité (nom, détail) : chaque couple « Mariage — Famille », « Séances », … est une ligne unique (98) ; un nom sans détail reste une ligne valide |
+| `prestation` | entité (nom, détail) : chaque couple « Mariage — Famille », « Séances », … est une ligne unique (98) ; un nom sans détail reste une ligne valide. Depuis la 125, la page « Listes » gère les prestations **ligne par ligne** en colonnes décomposées (Nom, Détails — « non défini » si absent —, Utilisée par) : correction du couple par `renommer_prestation`, retrait par `retirer_prestation`, ajout en deux champs par `ajouter_prestation` |
 | `action` | Liste unique des actions (Demande, Paiement, RDV, Relance, Refus, Réservation, Réponse, Devis, Confirmation…), utilisée à la fois pour l'action du public et celle du photographe |
 | `personne` | Personnes créées automatiquement à la saisie (nom, téléphone et email facultatifs, date de passage client datée automatiquement — D2) |
 
@@ -652,7 +652,7 @@ le formulaire `/dossier/<id>/modifier` (gabarit
 | Bloc | Champs | Règles |
 |---|---|---|
 | Personne | nom (**figé**, pas de réaffectation), téléphone, email, statut | téléphone unique hors personne courante ; une cliente ne peut pas redevenir « prospect » (passage client définitif) |
-| Prestation | nom, détail | obligatoires en nom ; le couple (nom, détail) inconnu est créé automatiquement (`ReferentielRepository.obtenir_ou_creer_couple()`) |
+| Prestation | la prestation | une seule déroulante aux libellés calculés par `libelle_couple` — « Nom — Détails » ou « Nom » seul (125) ; la valeur postée est décomposée en couple à l'enregistrement |
 
 L'enregistrement (`POST /dossier/<id>/modifier`, origine vérifiée)
 met à jour `personne` (coordonnées, statut stocké) et

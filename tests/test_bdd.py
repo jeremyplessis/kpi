@@ -2051,30 +2051,6 @@ class TestCouplesPrestation(unittest.TestCase):
         _sans = self._referentiels.obtenir_ou_creer_couple("Mariage", None)
         self.assertEqual(_avec_vide, _sans)
 
-    def test_listes_deroulantes_distinctes(self) -> None:
-        """Les noms et les détails sont listés distincts (formulaires)."""
-        self._referentiels.obtenir_ou_creer_couple("Mariage", "Famille")
-        self._referentiels.obtenir_ou_creer_couple("Mariage", "Château")
-        self._referentiels.obtenir_ou_creer_couple("Séances", None)
-        self.assertEqual(
-            self._referentiels.lister_noms_prestation(),
-            ["Mariage", "Séances", "non définie"],
-        )
-        self.assertEqual(
-            self._referentiels.lister_details_prestation(),
-            ["Château", "Famille"],
-        )
-        # Page « Listes » : une ligne par couple, libellé lisible.
-        self.assertEqual(
-            self._referentiels.lister("prestation"),
-            [
-                "Mariage — Château",
-                "Mariage — Famille",
-                "Séances",
-                "non définie",
-            ],
-        )
-
     def test_couple_utilise_par_dossier_seul_non_retirable(self) -> None:
         """La protection D75 compte les dossiers (98).
 
@@ -2109,6 +2085,198 @@ class TestCouplesPrestation(unittest.TestCase):
         self.assertEqual(
             self._referentiels.lister("prestation"),
             ["Mariage — Château", "Mariage — Famille B", "non définie"],
+        )
+
+
+class TestGestionPrestations(unittest.TestCase):
+    """Tests de la gestion des prestations de la page « Listes » (125).
+
+    Les couples (nom, détail) restent le modèle de stockage ; la page
+    « Listes » les gère ligne par ligne : lecture en colonnes,
+    correction du nom et du détail d'une prestation, retrait avec
+    garde-fous, ajout en deux champs. Valeurs témoins calculées à la
+    main.
+    """
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire pour chaque test."""
+        self._dossier_tmp = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier_tmp.name) / "test.sqlite3")
+        self._referentiels = ReferentielRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier_tmp.cleanup()
+
+    def _creer_dossier(self, _nom: str, _detail: str | None) -> int:
+        """Crée un dossier référençant le couple (nom, détail)."""
+        _id = self._referentiels.obtenir_ou_creer_couple(_nom, _detail)
+        _pid = PersonneRepository(self._base).obtenir_ou_creer(
+            "Alice Martin"
+        )
+        _dossier_id = DossierRepository(self._base).creer(
+            _pid, "2026-12-09", _id
+        )
+        self._base.valider()
+        return _dossier_id
+
+    def test_lister_prestations_couples_actifs(self) -> None:
+        """Les prestations actives remontent en couples (1.1)."""
+        self._referentiels.ajouter_prestation("Séance", "Famille")
+        self._referentiels.ajouter_prestation("Séance", "Grossesse")
+        self._referentiels.ajouter_prestation("Mariage", None)
+        self._referentiels.retirer_prestation("Séance", "Grossesse")
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [
+                ("Mariage", None),
+                ("Séance", "Famille"),
+                ("non définie", None),
+            ],
+        )
+
+    def test_correction_du_nom_et_du_detail(self) -> None:
+        """La correction porte sur les deux champs de la prestation (1.2)."""
+        self._referentiels.ajouter_prestation("Séance", "Famille")
+        self.assertTrue(
+            self._referentiels.renommer_prestation(
+                "Séance", "Famille", "Shooting", "Familles"
+            )
+        )
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [("Shooting", "Familles"), ("non définie", None)],
+        )
+
+    def test_correction_ne_touche_pas_les_autres(self) -> None:
+        """Une autre prestation du même nom reste inchangée (1.2)."""
+        self._referentiels.ajouter_prestation("Séance", "Famille")
+        self._referentiels.ajouter_prestation("Séance", "Grossesse")
+        self.assertTrue(
+            self._referentiels.renommer_prestation(
+                "Séance", "Famille", "Shooting", "Famille"
+            )
+        )
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [
+                ("Shooting", "Famille"),
+                ("Séance", "Grossesse"),
+                ("non définie", None),
+            ],
+        )
+
+    def test_correction_refusee_si_cible_existante(self) -> None:
+        """Corriger vers une prestation existante est refusé (1.2)."""
+        self._referentiels.ajouter_prestation("Séance", "Famille")
+        self._referentiels.ajouter_prestation("Mariage", "Famille")
+        self.assertFalse(
+            self._referentiels.renommer_prestation(
+                "Séance", "Famille", "Mariage", "Famille"
+            )
+        )
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [
+                ("Mariage", "Famille"),
+                ("Séance", "Famille"),
+                ("non définie", None),
+            ],
+        )
+
+    def test_correction_vers_non_defini(self) -> None:
+        """« non défini » à la correction supprime le détail (1.2)."""
+        self._referentiels.ajouter_prestation("Mariage", "Château")
+        self.assertTrue(
+            self._referentiels.renommer_prestation(
+                "Mariage", "Château", "Mariage", "non défini"
+            )
+        )
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [("Mariage", None), ("non définie", None)],
+        )
+
+    def test_retrait_prestation_inutilisee(self) -> None:
+        """Retirer une prestation inutilisée désactive son couple (1.3)."""
+        self._referentiels.ajouter_prestation("Séance", "Grossesse")
+        self.assertTrue(
+            self._referentiels.retirer_prestation("Séance", "Grossesse")
+        )
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [("non définie", None)],
+        )
+
+    def test_retrait_prestation_utilisee_refuse(self) -> None:
+        """Retirer une prestation utilisée lève l'erreur dédiée (1.3)."""
+        self._creer_dossier("Mariage", "Château")
+        with self.assertRaises(ValeurUtiliseeError):
+            self._referentiels.retirer_prestation("Mariage", "Château")
+        self.assertIn(
+            ("Mariage", "Château"), self._referentiels.lister_prestations()
+        )
+
+    def test_retrait_prestation_obligatoire_refuse(self) -> None:
+        """Retirer « non définie » lève ValeurObligatoireError (1.3)."""
+        with self.assertRaises(ValeurObligatoireError):
+            self._referentiels.retirer_prestation("non définie", None)
+
+    def test_ajout_avec_et_sans_detail(self) -> None:
+        """L'ajout en deux champs crée le couple (1.4)."""
+        self.assertTrue(
+            self._referentiels.ajouter_prestation("Séance", "Grossesse")
+        )
+        self.assertTrue(
+            self._referentiels.ajouter_prestation("Mariage", None)
+        )
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [
+                ("Mariage", None),
+                ("Séance", "Grossesse"),
+                ("non définie", None),
+            ],
+        )
+
+    def test_ajout_de_nom_vide_refuse(self) -> None:
+        """Un ajout sans nom est refusé sans création (1.4)."""
+        with self.assertRaises(ValueError):
+            self._referentiels.ajouter_prestation("  ", "Famille")
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [("non définie", None)],
+        )
+
+    def test_ajout_avec_separateur_refuse(self) -> None:
+        """Le séparateur « — » est refusé dans le nom et le détail (1.4)."""
+        with self.assertRaises(ValueError):
+            self._referentiels.ajouter_prestation("Séance — Famille", None)
+        with self.assertRaises(ValueError):
+            self._referentiels.ajouter_prestation("Séance", "Famille — B")
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [("non définie", None)],
+        )
+
+    def test_ajout_reactive_une_prestation_retiree(self) -> None:
+        """Ré-ajouter une prestation retirée la réactive (1.4)."""
+        self._referentiels.ajouter_prestation("Séance", "Grossesse")
+        self._referentiels.retirer_prestation("Séance", "Grossesse")
+        self.assertTrue(
+            self._referentiels.ajouter_prestation("Séance", "Grossesse")
+        )
+        self.assertEqual(
+            self._base.connexion.execute(
+                "SELECT COUNT(*) AS total FROM prestation "
+                "WHERE nom = 'Séance' AND detail = 'Grossesse'"
+            ).fetchone()["total"],
+            1,
+        )
+        # Le couple déjà actif signale qu'il était déjà dans la liste.
+        self.assertFalse(
+            self._referentiels.ajouter_prestation("Séance", "Grossesse")
         )
 
 

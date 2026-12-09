@@ -1446,6 +1446,255 @@ class TestGestionListes(unittest.TestCase):
         )
         self.assertIn("Liste inconnue", _reponse.text)
 
+    def test_section_prestations_en_colonnes(self) -> None:
+        """La page Listes montre une section Prestations en colonnes (125).
+
+        Une ligne par prestation : colonnes Nom, Détails (« non défini »
+        si absent) et Utilisée par ; plus de listes « Noms de
+        prestation » ni « Détails de prestation ».
+        """
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Bob Dupont",
+                "prestation": "Séances — Portrait",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        _reponse = self._client.get("/listes")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("Prestations", _reponse.text)
+        self.assertIn("<th scope=\"col\">Nom</th>", _reponse.text)
+        self.assertIn("<th scope=\"col\">Détails</th>", _reponse.text)
+        self.assertIn("Séances", _reponse.text)
+        self.assertIn("Portrait", _reponse.text)
+        # « Mariage » n'a pas de détail : la colonne affiche
+        # « non défini » (125).
+        self.assertRegex(
+            _reponse.text, r"Mariage</td>\s*<td>non défini</td>"
+        )
+        self.assertNotIn("Noms de prestation", _reponse.text)
+        self.assertNotIn("Détails de prestation", _reponse.text)
+        self.assertNotIn("Prestations (nom — détail)", _reponse.text)
+        # La prestation utilisée est protégée : Retirer désactivé.
+        self.assertGreaterEqual(_reponse.text.count("disabled"), 1)
+        # L'icône ✏️ est un lien vers l'écran de correction, à côté du
+        # bouton « Retirer » ; aucune zone dépliée n'existe (125).
+        self.assertIn('class="modifier-prestation"', _reponse.text)
+        self.assertIn(
+            "/listes/prestation/modifier?nom=", _reponse.text
+        )
+        self.assertNotIn("<details", _reponse.text)
+
+    def test_ecran_correction_prestation(self) -> None:
+        """L'icône ✏️ ouvre un écran de correction dédié (125).
+
+        Le formulaire pré-remplit le nom et le détail de la prestation
+        sélectionnée et poste vers la route de renommage.
+        """
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Séance",
+                  "detail": "Grossesse"},
+        )
+        _reponse = self._client.get(
+            "/listes/prestation/modifier",
+            params={"nom": "Séance", "detail": "Grossesse"},
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("Modifier une prestation", _reponse.text)
+        self.assertIn('action="/listes/renommer"', _reponse.text)
+        self.assertIn('name="ancienne" value="Séance"', _reponse.text)
+        self.assertIn('name="nouvelle"', _reponse.text)
+        self.assertIn('value="Séance"', _reponse.text)
+        self.assertIn('name="nouveau_detail"', _reponse.text)
+        self.assertIn('value="Grossesse"', _reponse.text)
+        self.assertIn('href="/listes">Fermer', _reponse.text)
+
+    def test_ecran_correction_prestation_sans_detail(self) -> None:
+        """L'écran propose « non défini » pour une prestation sans détail."""
+        _reponse = self._client.get(
+            "/listes/prestation/modifier",
+            params={"nom": "Mariage", "detail": ""},
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn('name="nouveau_detail"', _reponse.text)
+        self.assertIn('value="non défini"', _reponse.text)
+
+    def test_ecran_correction_prestation_inconnue(self) -> None:
+        """Une prestation inconnue donne 404 (125)."""
+        _reponse = self._client.get(
+            "/listes/prestation/modifier",
+            params={"nom": "Inconnu", "detail": ""},
+        )
+        self.assertEqual(_reponse.status_code, 404)
+
+    def test_ajout_prestation_en_deux_champs(self) -> None:
+        """L'ajout d'une prestation se fait en deux champs (125)."""
+        _reponse = self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Séance",
+                  "detail": "Grossesse"},
+        )
+        self.assertIn(
+            "« Séance — Grossesse » ajouté à la liste prestation",
+            _reponse.text,
+        )
+        _reponse = self._client.get("/listes")
+        self.assertIn("Séance", _reponse.text)
+        self.assertIn("Grossesse", _reponse.text)
+
+    def test_ajout_prestation_sans_detail(self) -> None:
+        """Un ajout sans détail crée la prestation sans détail (125)."""
+        _reponse = self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Carte cadeau"},
+        )
+        self.assertIn(
+            "« Carte cadeau » ajouté à la liste prestation", _reponse.text
+        )
+        _reponse = self._client.get("/listes")
+        self.assertRegex(
+            _reponse.text, r"Carte cadeau</td>\s*<td>non défini</td>"
+        )
+
+    def test_ajout_prestation_nom_vide_refuse(self) -> None:
+        """Un ajout de prestation sans nom est refusé (125)."""
+        _reponse = self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "  ",
+                  "detail": "Famille"},
+        )
+        self.assertIn("ne peut pas être vide", _reponse.text)
+        self.assertNotIn(
+            ">Famille<", self._client.get("/listes").text
+        )
+
+    def test_ajout_prestation_separateur_refuse(self) -> None:
+        """Le séparateur « — » est refusé dans les champs (125)."""
+        _reponse = self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Séance — Famille"},
+        )
+        self.assertIn("ne peuvent pas contenir le séparateur", _reponse.text)
+
+    def test_correction_prestation_depuis_listes(self) -> None:
+        """La correction (✏️) porte sur le nom et le détail (125)."""
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Séance",
+                  "detail": "Grossesse"},
+        )
+        _reponse = self._client.post(
+            "/listes/renommer",
+            data={"table": "prestation", "ancienne": "Séance",
+                  "ancien_detail": "Grossesse", "nouvelle": "Shooting",
+                  "nouveau_detail": ""},
+        )
+        self.assertIn(
+            "« Séance — Grossesse » renommé en « Shooting »", _reponse.text
+        )
+        _reponse = self._client.get("/listes")
+        self.assertIn("Shooting", _reponse.text)
+        self.assertNotIn(">Séance<", _reponse.text)
+
+    def test_correction_vers_non_defini(self) -> None:
+        """Corriger le détail en « non défini » supprime le détail (125)."""
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Séance",
+                  "detail": "Château"},
+        )
+        _reponse = self._client.post(
+            "/listes/renommer",
+            data={"table": "prestation", "ancienne": "Séance",
+                  "ancien_detail": "Château", "nouvelle": "Séance",
+                  "nouveau_detail": "non défini"},
+        )
+        self.assertIn(
+            "« Séance — Château » renommé en « Séance »", _reponse.text
+        )
+        _reponse = self._client.get("/listes")
+        self.assertRegex(
+            _reponse.text, r"Séance</td>\s*<td>non défini</td>"
+        )
+
+    def test_correction_collision_refusee(self) -> None:
+        """Corriger vers une prestation existante est refusé (125)."""
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Séance",
+                  "detail": "Famille"},
+        )
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Mariage",
+                  "detail": "Famille"},
+        )
+        _reponse = self._client.post(
+            "/listes/renommer",
+            data={"table": "prestation", "ancienne": "Séance",
+                  "ancien_detail": "Famille", "nouvelle": "Mariage",
+                  "nouveau_detail": "Famille"},
+        )
+        self.assertIn("Impossible de renommer", _reponse.text)
+        self.assertIn(">Séance<", self._client.get("/listes").text)
+
+    def test_retrait_prestation_utilisee_refuse(self) -> None:
+        """Retirer une prestation utilisée est refusé (125)."""
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Bob Dupont",
+                "prestation": "Séances — Portrait",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        _reponse = self._client.post(
+            "/listes/retirer",
+            data={"table": "prestation", "ancienne": "Séances",
+                  "detail": "Portrait"},
+        )
+        self.assertIn(
+            "Impossible de retirer « Séances — Portrait »", _reponse.text
+        )
+        self.assertIn("Portrait", self._client.get("/listes").text)
+
+    def test_retrait_prestation_inutilisee(self) -> None:
+        """Retirer une prestation inutilisée la retire de la liste (125)."""
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Séance",
+                  "detail": "Grossesse"},
+        )
+        _reponse = self._client.post(
+            "/listes/retirer",
+            data={"table": "prestation", "ancienne": "Séance",
+                  "detail": "Grossesse"},
+        )
+        self.assertIn(
+            "« Séance — Grossesse » retiré de la liste prestation",
+            _reponse.text,
+        )
+        self.assertNotIn(
+            ">Grossesse<", self._client.get("/listes").text
+        )
+
+    def test_retrait_prestation_obligatoire_refuse(self) -> None:
+        """Retirer « non définie » est refusé, forgée comprise (125)."""
+        _reponse = self._client.post(
+            "/listes/retirer",
+            data={"table": "prestation", "ancienne": "non définie",
+                  "detail": ""},
+        )
+        self.assertIn(
+            "valeur obligatoire pour le fonctionnement", _reponse.text
+        )
+        _reponse = self._client.get("/listes")
+        self.assertIn("non définie", _reponse.text)
+
     def test_ecriture_listes_interdite_depuis_un_autre_site(self) -> None:
         """Une requête POST avec une origine externe est refusée (403)."""
         _reponse = self._client.post(
@@ -2867,6 +3116,66 @@ class TestBoutonDossier(unittest.TestCase):
         )
         self.assertIn('action="/dossier"', _reponse.text)
 
+    def test_deroulante_prestation_unique(self) -> None:
+        """Une seule déroulante Prestation, aux libellés calculés (125).
+
+        « Nom — Détails » si les deux sont définis, « Nom » seul sinon ;
+        la déroulante « Détail » a disparu.
+        """
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Séance",
+                  "detail": "Grossesse"},
+        )
+        _reponse = self._client.get("/nouveau-dossier")
+        self.assertEqual(_reponse.status_code, 200)
+        _bloc = re.search(
+            r'<select id="prestation".*?</select>',
+            _reponse.text,
+            re.DOTALL,
+        )
+        assert _bloc is not None
+        self.assertIn('<option value="Mariage" >', _bloc.group(0))
+        self.assertIn(
+            '<option value="Séance — Grossesse" >', _bloc.group(0)
+        )
+        self.assertNotIn('id="detail_prestation"', _reponse.text)
+
+    def test_creation_prestation_sans_detail(self) -> None:
+        """Choisir « Mariage » (sans détail) crée le couple sans détail (125).
+
+        Valeurs témoins : Alice demande un Mariage sans détail → le
+        couple (« Mariage », sans détail) est posé sur le dossier et
+        l'écran affiche « Mariage » seul.
+        """
+        _reponse = self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "prestation": "Mariage",
+                "date": "2025-01-14",
+                "action_public": "Demande",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn("/dossier/", str(_reponse.url))
+        self.assertIn("Mariage", _reponse.text)
+        self.assertNotIn("Mariage — non défini", _reponse.text)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _ligne = _base.connexion.execute(
+                """
+                SELECT pe.nom, pe.detail FROM dossier d
+                JOIN prestation pe ON pe.id = d.prestation_id
+                ORDER BY d.id LIMIT 1
+                """
+            ).fetchone()
+            self.assertEqual(
+                (_ligne["nom"], _ligne["detail"]), ("Mariage", None)
+            )
+        finally:
+            _base.fermer()
+
     def test_creation_complete_personne_nouvelle(self) -> None:
         """Personne nouvelle + prestation + événement → écran du dossier.
 
@@ -2881,8 +3190,7 @@ class TestBoutonDossier(unittest.TestCase):
                 "telephone": "06 11 11 11 11",
                 "email": "alice@exemple.fr",
                 "statut_contact": "prospect",
-                "prestation": "Mariage",
-                "detail_prestation": "Famille",
+                "prestation": "Mariage — Famille",
                 "date": "2025-01-14",
                 "action_public": "Demande",
                 "canal": "mail",
@@ -3952,8 +4260,7 @@ class TestModificationDossier(unittest.TestCase):
                 "telephone": "06 11 11 11 11",
                 "email": "alice@exemple.fr",
                 "statut_contact": "prospect",
-                "prestation": "Mariage",
-                "detail_prestation": "Famille",
+                "prestation": "Mariage — Famille",
                 "date": "2025-01-14",
                 "action_public": "Demande",
             },
@@ -4000,8 +4307,10 @@ class TestModificationDossier(unittest.TestCase):
         self.assertRegex(
             _reponse.text, r'<option value="prospect" selected>'
         )
-        self.assertRegex(_reponse.text, r'<option value="Mariage" selected>')
-        self.assertRegex(_reponse.text, r'<option value="Famille" selected>')
+        # La déroulante unique sélectionne le libellé calculé (125).
+        self.assertRegex(
+            _reponse.text, r'<option value="Mariage — Famille" selected>'
+        )
         # Aucun champ d'événement : la modification est hors événements.
         self.assertNotIn('name="date"', _reponse.text)
         self.assertNotIn('name="action_public"', _reponse.text)
@@ -4024,8 +4333,7 @@ class TestModificationDossier(unittest.TestCase):
                 "telephone": "06 22 22 22 22",
                 "email": "nouveau@exemple.fr",
                 "statut_contact": "client",
-                "prestation": "Mariage",
-                "detail_prestation": "Château",
+                "prestation": "Mariage — Château",
             },
         )
         # Le client de test suit la redirection vers l'écran du dossier.
@@ -4061,6 +4369,76 @@ class TestModificationDossier(unittest.TestCase):
         self.assertIn("Dossier modifié.", _ecran.text)
         self.assertIn("Château", _ecran.text)
 
+    def test_modification_vers_prestation_sans_detail(self) -> None:
+        """Changer de prestation vers « Mariage » supprime le détail (125).
+
+        Valeurs témoins : le dossier porte (« Mariage », « Famille ») ;
+        après modification avec le libellé « Mariage », il porte
+        (« Mariage », sans détail) et l'écran n'affiche plus
+        « Famille ».
+        """
+        _id = self._id_dossier()
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "",
+                "email": "",
+                "statut_contact": "prospect",
+                "prestation": "Mariage",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(f"/dossier/{_id}", str(_reponse.url))
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _ligne = _base.connexion.execute(
+                """
+                SELECT pe.nom, pe.detail FROM dossier d
+                JOIN prestation pe ON pe.id = d.prestation_id
+                WHERE d.id = ?
+                """,
+                (_id,),
+            ).fetchone()
+            self.assertEqual(
+                (_ligne["nom"], _ligne["detail"]), ("Mariage", None)
+            )
+        finally:
+            _base.fermer()
+        self.assertNotIn("Mariage — Famille", _reponse.text)
+
+    def test_reaffichage_apres_erreur_maintient_la_prestation(self) -> None:
+        """Après une erreur, la prestation choisie reste sélectionnée (125)."""
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "Séances",
+                  "detail": "Portrait"},
+        )
+        self._client.post(
+            "/dossier",
+            data={
+                "personne": "Bob Dupont",
+                "telephone": "06 33 33 33 33",
+                "prestation": "Séances",
+                "date": "2025-02-01",
+                "action_public": "Demande",
+            },
+        )
+        _id = self._id_dossier()
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "06 33 33 33 33",
+                "email": "",
+                "statut_contact": "prospect",
+                "prestation": "Séances — Portrait",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertIn(
+            '<option value="Séances — Portrait" selected>',
+            _reponse.text,
+        )
+
     def test_telephone_d_une_autre_personne_refuse(self) -> None:
         """Un téléphone porté ailleurs est refusé, rien n'écrit."""
         self._client.post(
@@ -4081,7 +4459,6 @@ class TestModificationDossier(unittest.TestCase):
                 "email": "",
                 "statut_contact": "prospect",
                 "prestation": "Mariage",
-                "detail_prestation": "Famille",
             },
         )
         self.assertEqual(_reponse.status_code, 400)
@@ -4100,7 +4477,6 @@ class TestModificationDossier(unittest.TestCase):
                 "email": "",
                 "statut_contact": "client",
                 "prestation": "Mariage",
-                "detail_prestation": "Famille",
             },
         )
         _reponse = self._client.post(
@@ -4110,7 +4486,6 @@ class TestModificationDossier(unittest.TestCase):
                 "email": "",
                 "statut_contact": "prospect",
                 "prestation": "Mariage",
-                "detail_prestation": "Famille",
             },
         )
         self.assertEqual(_reponse.status_code, 400)
@@ -4129,7 +4504,6 @@ class TestModificationDossier(unittest.TestCase):
                 "email": "",
                 "statut_contact": "",
                 "prestation": "",
-                "detail_prestation": "",
             },
         )
         self.assertEqual(_reponse.status_code, 400)
@@ -4249,7 +4623,6 @@ class TestModificationDossier(unittest.TestCase):
                 "email": "",
                 "statut_contact": "prospect",
                 "prestation": "Mariage",
-                "detail_prestation": "Famille",
                 "retour": "liste",
             },
         )
@@ -4272,7 +4645,6 @@ class TestModificationDossier(unittest.TestCase):
                 "email": "alice@exemple.fr",
                 "statut_contact": "prospect",
                 "prestation": "Mariage",
-                "detail_prestation": "Famille",
                 "retour": "liste",
             },
             follow_redirects=False,
@@ -4301,8 +4673,7 @@ class TestModificationDossier(unittest.TestCase):
                 "telephone": "",
                 "email": "",
                 "statut_contact": "prospect",
-                "prestation": "Mariage",
-                "detail_prestation": "Château",
+                "prestation": "Mariage — Château",
             },
         )
         _reponse = self._client.get(f"/dossier/{_id}")
@@ -4328,8 +4699,7 @@ class TestModificationDossier(unittest.TestCase):
                 "telephone": "",
                 "email": "",
                 "statut_contact": "client",
-                "prestation": "Mariage",
-                "detail_prestation": "Château",
+                "prestation": "Mariage — Château",
             },
         )
         _reponse = self._client.get(
@@ -4339,30 +4709,6 @@ class TestModificationDossier(unittest.TestCase):
         self.assertIn("Alice Martin", _reponse.text)
         _reponse = self._client.get("/?filtre_detail=Famille")
         self.assertNotIn('class="carte-personne">Alice Martin', _reponse.text)
-
-    def test_page_listes_sans_details_de_prestation(self) -> None:
-        """La page Listes n'affiche plus la liste « Détails » (98).
-
-        Les prestations apparaissent en couples « Nom — Détail ».
-        """
-        self._client.post(
-            "/dossier",
-            data={
-                "personne": "Bob Dupont",
-                "prestation": "Séances",
-                "detail_prestation": "Portrait",
-                "date": "2025-02-01",
-                "action_public": "Demande",
-            },
-        )
-        _reponse = self._client.get("/listes")
-        self.assertEqual(_reponse.status_code, 200)
-        self.assertNotIn("Détails de prestation", _reponse.text)
-        self.assertIn("Prestations (nom — détail)", _reponse.text)
-        self.assertIn("Mariage — Famille", _reponse.text)
-        self.assertIn("Séances — Portrait", _reponse.text)
-        # Le couple utilisé est protégé : bouton Retirer désactivé.
-        self.assertGreaterEqual(_reponse.text.count('disabled'), 1)
 
     def test_saisie_evenement_sans_champ_statut(self) -> None:
         """Ajout et modification d'événement sans champ statut (98)."""

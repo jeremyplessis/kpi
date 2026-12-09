@@ -86,9 +86,13 @@ ligne à modifier. Aucun amorçage en base n'est nécessaire.
 
 ### D3 — Correction et retrait par prestation
 
-- Correction (✏️) : le formulaire envoie l'identité de la prestation
-  (ancien nom, ancien détail) et les nouvelles valeurs (nom, détail) ;
-  le repository met à jour **la ligne du couple** — refus si la
+- Correction (✏️) : l'icône, surlignée au survol comme le crayon des
+  dossiers (pastille bleue, 114), **ouvre un écran dédié**
+  (`GET /listes/prestation/modifier`, 404 si la prestation est
+  inconnue) — aucune zone dépliée dans la page « Listes ». Le
+  formulaire de l'écran envoie l'identité de la prestation (ancien
+  nom, ancien détail) et les nouvelles valeurs (nom, détail) ; le
+  repository met à jour **la ligne du couple** — refus si la
   prestation cible existe déjà (collision d'unicité), refus d'un nom
   vide ou contenant le séparateur. Le détail « non défini » est
   normalisé en absence avant l'appel.
