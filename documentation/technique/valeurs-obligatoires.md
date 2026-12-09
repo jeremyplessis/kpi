@@ -25,6 +25,30 @@ Il est défini une seule fois, dans `src/kpi/bdd/obligatoires.py`
 - Les valeurs « non définie » / « non défini » expriment l'absence de
   renseignement dans chaque liste.
 
+### 🧩 Le cas particulier du détail « non défini » (125)
+
+Depuis la demande 125, le détail « non défini » accompagne les
+prestations — mais il n'est **pas une ligne du catalogue** : il dénote
+l'**absence de détail** des couples `(nom, détail)` de la table
+`prestation`. C'est une pseudo-valeur :
+
+| Aspect | Détail « non défini » |
+|---|---|
+| Stockage | aucune ligne : il représente `detail IS NULL` (ou vide) |
+| Amorçage | inutile — l'absence de détail existe par construction |
+| Affichage | colonne « Détails » de la section « Prestations » de la page « Listes », pour chaque prestation sans détail |
+| Correction | proposé comme valeur du champ détail de l'écran ✏️ (`GET /listes/prestation/modifier`) : le choisir supprime le détail (`normaliser_detail` le convertit en `None`) |
+| Retrait | aucun sens : il n'y a pas de ligne à retirer — le retrait porte sur une prestation (couple), protégée par `retirer_prestation` |
+| Renommage | refusé : il n'y a pas de ligne à renommer, le libellé est pure présentation |
+| Sélection (dossiers) | jamais affiché : les prestations sans détail y portent leur nom seul (`libelle_couple`) |
+
+```mermaid
+flowchart LR
+    A["Couple prestation<br/>(« Mariage », détail absent)"] --> B["« non défini »<br/>affiché dans la colonne Détails"]
+    B --> C["Correction ✏️ : choisir<br/>« non défini » = supprime le détail"]
+    B --> D["Sélection d'un dossier :<br/>la prestation affiche « Mariage » seul"]
+```
+
 ## 🌱 Amorçage à l'ouverture de la base
 
 `BaseDonnees.__init__` appelle `obligatoires.amorcer()` après la création
@@ -76,7 +100,9 @@ valeurs utilisées. La protection existe aux mêmes deux niveaux :
   « obligatoire » et son bouton « Retirer » est désactivé.
 
 Le **renommage reste autorisé** : c'est le choix retenu avec
-l'utilisatrice. La suite explique pourquoi il est sans risque.
+l'utilisatrice. La suite explique pourquoi il est sans risque. Seule
+exception : le détail « non défini » (125), pseudo-valeur d'absence
+sans ligne en base — il ne se renomme pas (voir ci-dessus).
 
 ## 🧭 Résolution par identité (rôle canonique)
 

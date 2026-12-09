@@ -75,11 +75,12 @@
 
     <fieldset>
       <legend>Prestation</legend>
-      <div class="grille">
-        {{ champ_select('prestation', 'Nom (ex. Mariage, Séance)', referentiels.prestation, valeurs.prestation) }}
-        {{ champ_select('detail_prestation', 'Détail (ex. Famille, Nouveau-né)', referentiels.detail_prestation, valeurs.detail_prestation) }}
-      </div>
-      <p class="aide">Un nom ou un détail absent de la liste sera créé automatiquement.</p>
+      {# Déroulante unique (125) : chaque prestation porte son libellé
+         calculé — « Nom — Détails » si les deux sont définis, « Nom »
+         seul sinon. #}
+      {{ champ_select('prestation', 'Prestation', referentiels.prestation, valeurs.prestation) }}
+      <p class="aide">Une prestation absente de la liste se crée depuis
+      la page « Listes ».</p>
     </fieldset>
 
     <fieldset>

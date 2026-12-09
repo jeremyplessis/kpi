@@ -381,7 +381,7 @@ renommage ne casse ni le moteur KPI ni le cycle de vie — voir
 </tr>
 <tr>
 <td><code>prestation</code></td>
-<td>entité (nom, détail) : chaque couple « Mariage — Famille », « Séances », … est une ligne unique (98) ; un nom sans détail reste une ligne valide</td>
+<td>entité (nom, détail) : chaque couple « Mariage — Famille », « Séances », … est une ligne unique (98) ; un nom sans détail reste une ligne valide. Depuis la 125, la page « Listes » gère les prestations <strong>ligne par ligne</strong> en colonnes décomposées (Nom, Détails — « non défini » si absent —, Utilisée par) : correction du couple par <code>renommer_prestation</code>, retrait par <code>retirer_prestation</code>, ajout en deux champs par <code>ajouter_prestation</code></td>
 </tr>
 <tr>
 <td><code>action</code></td>
@@ -961,8 +961,8 @@ le formulaire <code>/dossier/&lt;id&gt;/modifier</code> (gabarit
 </tr>
 <tr>
 <td>Prestation</td>
-<td>nom, détail</td>
-<td>obligatoires en nom ; le couple (nom, détail) inconnu est créé automatiquement (<code>ReferentielRepository.obtenir_ou_creer_couple()</code>)</td>
+<td>la prestation</td>
+<td>une seule déroulante aux libellés calculés par <code>libelle_couple</code> — « Nom — Détails » ou « Nom » seul (125) ; la valeur postée est décomposée en couple à l'enregistrement</td>
 </tr>
 </tbody>
 </table>

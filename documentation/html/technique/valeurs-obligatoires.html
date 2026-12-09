@@ -186,6 +186,54 @@ impossibles à retirer.</p>
 <li>Les valeurs « non définie » / « non défini » expriment l'absence de
   renseignement dans chaque liste.</li>
 </ul>
+<h3>🧩 Le cas particulier du détail « non défini » (125)</h3>
+<p>Depuis la demande 125, le détail « non défini » accompagne les
+prestations — mais il n'est <strong>pas une ligne du catalogue</strong> : il dénote
+l'<strong>absence de détail</strong> des couples <code>(nom, détail)</code> de la table
+<code>prestation</code>. C'est une pseudo-valeur :</p>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Détail « non défini »</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stockage</td>
+<td>aucune ligne : il représente <code>detail IS NULL</code> (ou vide)</td>
+</tr>
+<tr>
+<td>Amorçage</td>
+<td>inutile — l'absence de détail existe par construction</td>
+</tr>
+<tr>
+<td>Affichage</td>
+<td>colonne « Détails » de la section « Prestations » de la page « Listes », pour chaque prestation sans détail</td>
+</tr>
+<tr>
+<td>Correction</td>
+<td>proposé comme valeur du champ détail de l'écran ✏️ (<code>GET /listes/prestation/modifier</code>) : le choisir supprime le détail (<code>normaliser_detail</code> le convertit en <code>None</code>)</td>
+</tr>
+<tr>
+<td>Retrait</td>
+<td>aucun sens : il n'y a pas de ligne à retirer — le retrait porte sur une prestation (couple), protégée par <code>retirer_prestation</code></td>
+</tr>
+<tr>
+<td>Renommage</td>
+<td>refusé : il n'y a pas de ligne à renommer, le libellé est pure présentation</td>
+</tr>
+<tr>
+<td>Sélection (dossiers)</td>
+<td>jamais affiché : les prestations sans détail y portent leur nom seul (<code>libelle_couple</code>)</td>
+</tr>
+</tbody>
+</table>
+<pre class="mermaid">flowchart LR
+    A[&quot;Couple prestation&lt;br/&gt;(« Mariage », détail absent)&quot;] --&gt; B[&quot;« non défini »&lt;br/&gt;affiché dans la colonne Détails&quot;]
+    B --&gt; C[&quot;Correction ✏️ : choisir&lt;br/&gt;« non défini » = supprime le détail&quot;]
+    B --&gt; D[&quot;Sélection d'un dossier :&lt;br/&gt;la prestation affiche « Mariage » seul&quot;]
+</pre>
 <h2>🌱 Amorçage à l'ouverture de la base</h2>
 <p><code>BaseDonnees.__init__</code> appelle <code>obligatoires.amorcer()</code> après la création
 et la migration du schéma. Pour chaque valeur du catalogue :</p>
@@ -232,7 +280,9 @@ valeurs utilisées. La protection existe aux mêmes deux niveaux :</p>
   « obligatoire » et son bouton « Retirer » est désactivé.</li>
 </ul>
 <p>Le <strong>renommage reste autorisé</strong> : c'est le choix retenu avec
-l'utilisatrice. La suite explique pourquoi il est sans risque.</p>
+l'utilisatrice. La suite explique pourquoi il est sans risque. Seule
+exception : le détail « non défini » (125), pseudo-valeur d'absence
+sans ligne en base — il ne se renomme pas (voir ci-dessus).</p>
 <h2>🧭 Résolution par identité (rôle canonique)</h2>
 <p>Renommer « client » en « cliente » changerait le nom… mais pas la ligne
 de la table <code>statut_contact</code>. Toute la robustesse au renommage repose sur
