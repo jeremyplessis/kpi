@@ -5,12 +5,12 @@
 ### Requirement: Accès à la modification d'un événement par clic sur la ligne
 
 Sur l'écran de détail d'un dossier (`/dossier/<id>`), la liste
-« Événements du dossier » n'affiche plus de lien « Modifier » en bout de
-ligne. Chaque ligne d'événement DOIT être elle-même l'accès à la
-modification : un clic n'importe où sur la ligne ouvre le formulaire de
-modification de cet événement (`/evenements/<id>/modifier`). Le lien
-« Supprimer » reste proposé pour chaque événement dans la colonne
-d'actions et son clic ne DOIT PAS ouvrir la modification.
+« Événements du dossier » n'affiche plus de lien « Modifier » en bout
+de ligne. Chaque ligne d'événement DOIT être elle-même l'accès à la
+modification : un clic n'importe où sur la ligne ouvre le formulaire
+de modification de cet événement (`/evenements/<id>/modifier`). La
+suppression d'un événement reste proposée dans la colonne d'actions,
+et son clic ne DOIT PAS ouvrir la modification.
 
 #### Scenario: Clic sur une ligne d'événement
 
@@ -24,14 +24,26 @@ d'actions et son clic ne DOIT PAS ouvrir la modification.
 - **WHEN** l'écran de détail d'un dossier est affiché
 - **THEN** aucune ligne du tableau « Événements du dossier » ne porte de
   lien « Modifier » vers `/evenements/<id>/modifier`
-- **AND** chaque ligne porte toujours un lien « Supprimer » vers
-  `/evenements/<id>/supprimer`
+- **AND** chaque ligne porte une icône de suppression 🗑️, lien vers
+  `/evenements/<id>/supprimer` avec un `aria-label` du type
+  « Supprimer l'événement du <date> »
 
 #### Scenario: Suppression depuis la ligne cliquable
 
-- **WHEN** l'utilisateurice clique le lien « Supprimer » d'une ligne
+- **WHEN** l'utilisateurice clique l'icône de suppression 🗑️ d'une
+  ligne
 - **THEN** la suppression suit son cours (confirmation existante) et le
   clic n'ouvre pas le formulaire de modification de l'événement
+
+#### Scenario: Surlignage de l'icône de suppression au survol et au focus
+
+- **WHEN** le pointeur survole l'icône de suppression 🗑️ d'un événement,
+  ou qu'elle reçoit le focus clavier (`:focus-visible`)
+- **THEN** l'icône présente la pastille de fond jaune (palette
+  officielle) et le léger agrandissement, identiques à l'icône
+  corbeille d'un dossier
+- **AND** hors survol et hors focus, l'icône retrouve son style
+  d'origine
 
 ### Requirement: Signal visuel et accessibilité de la ligne cliquable
 

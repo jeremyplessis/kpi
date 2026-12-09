@@ -18,8 +18,10 @@ plus naturel, dans l'esprit de l'évolution déjà faite pour les dossiers
   (`/evenements/<id>/modifier`).
 - La ligne est visuellement signalée comme cliquable : curseur pointeur et
   surlignage au survol (et au focus clavier `:focus-visible`).
-- Le lien « Supprimer » reste proposé dans la colonne d'actions de chaque
-  ligne ; son clic n'ouvre pas la modification (propagation stoppée).
+- La suppression d'un événement reste proposée dans la colonne d'actions
+  par une **icône 🗑️** (au lieu du lien texte « Supprimer »), avec le
+  même surlignage au survol et au focus que l'icône corbeille d'un
+  dossier ; son clic n'ouvre pas la modification.
 - Le reste du comportement est inchangé : formulaire de modification,
   retour contextuel de l'abandon vers l'écran du dossier (106), routes
   existantes (`GET/POST /evenements/<id>/modifier`).

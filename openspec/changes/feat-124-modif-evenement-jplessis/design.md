@@ -53,9 +53,11 @@ survol spécifié dans la spec `contacts-dossiers`).
 **Décision** : le gestionnaire de clic de la ligne ignore les clics
 issus d'un élément interactive (`a`, `button` — test
 `event.target.closest('a, button')`) : pas de `stopPropagation` à
-injecter dans le lien « Supprimer », qui reste un `<a href>` ordinaire,
-donc accessible au clavier et au clic-milieu. La suppression garde sa
-confirmation existante.
+injecter dans l'icône de suppression 🗑️ de l'événement, qui reste un
+`<a href>` ordinaire (avec `aria-label`), donc accessible au clavier et
+au clic-milieu. La suppression garde sa confirmation existante et son
+surlignage au survol reprend strictement celui de l'icône corbeille
+d'un dossier (pastille jaune, liseré, `scale(1.15)`).
 
 ### 3. Surlignage et curseur via une classe dédiée dans `base.html`
 
