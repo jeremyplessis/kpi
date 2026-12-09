@@ -109,9 +109,12 @@ L'écran d'un dossier récapitule tout ce qui concerne la demande :
   client, affiché comme dans la liste en étiquette colorée 🟢 / 🟡, à côté
   de l'étiquette « État »), la **prestation** et l'**état** du dossier
   (Demande, RDV, Devis, Paiement… ou Refus, Confirmation, Ghost) ;
-- la **liste de ses événements**, du premier au dernier, chacun modifiable
-  (« Modifier ») ou supprimable (« Supprimer », avec écran de confirmation,
-  la suppression est définitive) ;
+- la **liste de ses événements**, du premier au dernier : **un clic
+  n'importe où sur la ligne** d'un événement ouvre sa correction (la
+  ligne est surlignée au survol pour le signaler), et l'**icône 🗑️** en
+  début de ligne supprime l'événement (avec écran de confirmation, la
+  suppression est définitive ; l'icône se surligne en jaune au survol,
+  comme la corbeille d'un dossier) ;
 - le bouton « **Ajouter un événement** » : le formulaire s'ouvre dans le
   contexte de ce dossier — la personne et la prestation de l'événement
   sont celles du dossier, l'événement le rejoint automatiquement ;
@@ -126,7 +129,8 @@ L'écran d'un dossier récapitule tout ce qui concerne la demande :
 ### ✍️ Le formulaire d'événement
 
 Que vous **ajoutiez** un événement ou **corrigiez** un événement existant
-(lien « Modifier » d'une ligne), le formulaire occupe **toute la largeur
+(**clic sur sa ligne** dans la liste des événements du dossier), le
+formulaire occupe **toute la largeur
 de l'écran** pour une lecture plus confortable. En cas d'erreur
 d'enregistrement, le formulaire réapparaît à l'identique, avec la saisie
 conservée et les champs à corriger signalés.
@@ -166,8 +170,8 @@ saisie « sans dossier » : ouvrez d'abord un dossier (bouton
 événement ne change jamais son dossier : c'est une information figée.
 
 Le lien « **Fermer** », en haut à droite du formulaire, vous ramène
-d'où vous venez. Pour **corriger un événement** (lien « Modifier » d'une
-ligne), il ramène à **l'écran du dossier** et à sa liste
+d'où vous venez. Pour **corriger un événement** (ouvert par **clic sur sa
+ligne**), il ramène à **l'écran du dossier** et à sa liste
 d'événements, d'où la correction avait été ouverte ; si l'événement
 n'est rattaché à aucun dossier, il ramène à la liste des dossiers.
 Pour **ajouter un événement**, il ramène à l'écran du dossier depuis
@@ -386,9 +390,9 @@ Points importants :
   événements supprimés ne comptent plus.
 
 > 💡 Pour supprimer **un seul événement** d'un dossier (sans toucher au
-> reste), ouvrez l'écran du dossier et utilisez le lien « Supprimer » de
-> cet événement. Attention : **le dernier événement d'un dossier ne peut
-> pas être supprimé** (voir ci-dessous).
+> reste), ouvrez l'écran du dossier et utilisez l'**icône 🗑️** au début
+> de la ligne de cet événement. Attention : **le dernier événement d'un
+> dossier ne peut pas être supprimé** (voir ci-dessous).
 
 La page de confirmation de suppression d'un événement rappelle sa date et
 sa personne. Deux choix s'offrent à vous :
@@ -403,7 +407,7 @@ sa personne. Deux choix s'offrent à vous :
 
 ```mermaid
 flowchart LR
-    A["🗑️ Lien « Supprimer »<br/>d'un événement"] --> B["⚠️ Page de confirmation<br/>date et personne"]
+    A["🗑️ Icône de suppression<br/>d'un événement"] --> B["⚠️ Page de confirmation<br/>date et personne"]
     B -- "Oui, supprimer" --> C["💥 Événement supprimé<br/>retour à l'écran du dossier"]
     B -- "Non, revenir aux événements du dossier" --> D["📂 Liste des événements<br/>du dossier"]
 ```
@@ -417,7 +421,7 @@ n'offre pas de bouton « Oui, supprimer » : elle vous explique la règle
 et vous propose seulement de revenir aux événements du dossier.
 
 **Exemple** : le dossier de Alice Martin ne contient que la demande du
-14/01/2025. Le lien « Supprimer » de cet événement ouvre la
+14/01/2025. L'icône 🗑️ de la ligne de cet événement ouvre la
 confirmation, qui affiche « l'événement […] est le seul de son dossier :
 il ne peut pas être supprimé ». Alice garde donc sa trace ; dès qu'un
 second événement est enregistré, la suppression redevient possible.
