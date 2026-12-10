@@ -30,10 +30,12 @@ class TestEcranKPI(unittest.TestCase):
         try:
             # Créer les référentiels nécessaires
             _referentiels = ReferentielRepository(_base)
+            _actions = ["Demande", "Réservation", "Réponse", "RDV", "Paiement"]
             for _table, _valeurs in {
                 "canal": ["formulaire de contact", "instagram", "mail"],
                 "statut_contact": ["prospect", "client"],
-                "action": ["Demande", "Réservation", "Réponse", "RDV", "Paiement"],
+                "action_contact": _actions,
+                "action_photographe": _actions,
                 "prestation": ["Mariage", "Séance"],
                 "provenance": ["Google", "Instagram"],
             }.items():

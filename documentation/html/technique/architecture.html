@@ -288,8 +288,8 @@ GA sont de simples tables alimentées par l'import, et l'export PDF est prévu
     canal ||--o{ suivi_activite : &quot;canal de réponse&quot;
     provenance ||--o{ suivi_activite : &quot;vient de&quot;
     prestation ||--o{ suivi_activite : &quot;porte sur (couple nom + détail)&quot;
-    action ||--o{ suivi_activite : &quot;action public&quot;
-    action ||--o{ suivi_activite : &quot;action photographe&quot;
+    action_contact ||--o{ suivi_activite : &quot;action public&quot;
+    action_photographe ||--o{ suivi_activite : &quot;action photographe&quot;
     personne {
         int id PK
         text nom
@@ -355,8 +355,10 @@ GA sont de simples tables alimentées par l'import, et l'export PDF est prévu
 colonne <code>actif</code> pour désactiver une valeur sans perdre l'historique.</p>
 <p>Certaines valeurs sont <strong>obligatoires</strong> (117) : « client » et « prospect »
 pour les statuts, la valeur préfixée de chaque liste (« prestation non
-définie », « action non définie », « canal non défini »,
-« provenance non définie », 133). Elles
+définie », « canal non défini », « provenance non définie », 133) et,
+depuis la séparation des actions en deux référentiels (142),
+« Demande » pour <code>action_contact</code> et « Réponse » pour
+<code>action_photographe</code>. Elles
 sont garanties présentes et actives à l'ouverture de la base, impossible à
 retirer (même non utilisées) et résolues par identité pour que leur
 renommage ne casse ni le moteur KPI ni le cycle de vie — voir
@@ -386,8 +388,12 @@ renommage ne casse ni le moteur KPI ni le cycle de vie — voir
 <td>entité (nom, détail) : chaque couple « Mariage — Famille », « Séances », … est une ligne unique (98) ; un nom sans détail reste une ligne valide. Depuis la 125, la page « Listes » gère les prestations <strong>ligne par ligne</strong> en colonnes décomposées (Nom, Détails — « non défini » si absent —, Utilisée par) : correction du couple par <code>renommer_prestation</code>, retrait par <code>retirer_prestation</code>, ajout en deux champs par <code>ajouter_prestation</code></td>
 </tr>
 <tr>
-<td><code>action</code></td>
-<td>Liste unique des actions (Demande, Paiement, RDV, Relance, Refus, Réservation, Réponse, Devis, Confirmation…), utilisée à la fois pour l'action du public et celle du photographe</td>
+<td><code>action_contact</code></td>
+<td>Liste des actions du contact (Demande obligatoire, Réservation, Refus, Paiement, Réponse…), référencée par la colonne « Action du contact » du suivi (142)</td>
+</tr>
+<tr>
+<td><code>action_photographe</code></td>
+<td>Liste des actions de la photographe (Réponse obligatoire, RDV, Devis, Relance, Confirmation…), référencée par la colonne « Action de la photographe » du suivi (142)</td>
 </tr>
 <tr>
 <td><code>personne</code></td>

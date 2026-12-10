@@ -40,7 +40,7 @@ La résolution d'une valeur saisie est centralisée dans
 
 ```mermaid
 flowchart TD
-    A["✍️ Valeur saisie dans une liste<br/>(canal, action, provenance…)"] --> B{"Clé normalisée<br/>(casse, accents, espaces)<br/>d'une valeur existante ?"}
+    A["✍️ Valeur saisie dans une liste<br/>(canal, actions du contact ou de la photographe, provenance…)"] --> B{"Clé normalisée<br/>(casse, accents, espaces)<br/>d'une valeur existante ?"}
     B -- "oui, active" --> C["♻️ Réutilise l'identifiant<br/>(orthographe enregistrée)"]
     B -- "oui, retirée (actif = 0)" --> D["🔄 Réactive (actif = 1)<br/>puis réutilise"]
     B -- "non" --> E["➕ Crée la valeur (active)"]
@@ -79,8 +79,13 @@ rapprochement porte sur le (nom, détail) décomposé.
   `obtenir_ou_creer_couple_saisie`.
 - L'ancienne validation « liste fermée » des actions
   (`_verifier_actions_actives`) a été **supprimée** : plus aucune
-  valeur de liste n'est refusée à la saisie web. `est_active`
-  subsiste pour résoudre le défaut « Demande » (133).
+  valeur de liste n'est refusée à la saisie web. Depuis la
+  séparation des actions en deux référentiels (142), chaque colonne
+  du suivi résout ses valeurs dans sa propre liste :
+  « Action du contact » dans `action_contact`, « Action de la
+  photographe » dans `action_photographe` — une même valeur (ex.
+  « Devis ») peut exister dans les deux listes, retirée de l'une
+  et active dans l'autre.
 
 ## ✅ Tests associés
 

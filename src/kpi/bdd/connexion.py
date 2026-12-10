@@ -43,7 +43,13 @@ CREATE TABLE IF NOT EXISTS prestation (
     actif INTEGER NOT NULL DEFAULT 1
 );
 
-CREATE TABLE IF NOT EXISTS action (
+CREATE TABLE IF NOT EXISTS action_contact (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom TEXT NOT NULL UNIQUE,
+    actif INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS action_photographe (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nom TEXT NOT NULL UNIQUE,
     actif INTEGER NOT NULL DEFAULT 1
@@ -80,11 +86,11 @@ CREATE TABLE IF NOT EXISTS suivi_activite (
     date TEXT NOT NULL,
     ordre_saisie INTEGER NOT NULL DEFAULT 0,
     personne_id INTEGER NOT NULL REFERENCES personne(id),
-    action_public_id INTEGER REFERENCES action(id),
+    action_public_id INTEGER REFERENCES action_contact(id),
     canal_id INTEGER REFERENCES canal(id),
     provenance_id INTEGER REFERENCES provenance(id),
     prestation_id INTEGER REFERENCES prestation(id),
-    action_photographe_id INTEGER REFERENCES action(id),
+    action_photographe_id INTEGER REFERENCES action_photographe(id),
     canal2_id INTEGER REFERENCES canal(id),
     dossier_id INTEGER REFERENCES dossier(id),
     commentaire TEXT
@@ -336,6 +342,11 @@ class BaseDonnees:
         for _nom, _ in MIGRATIONS_INDEX:
             if _nom not in _noms:
                 return True
+        # Ancienne base à référentiel ``action`` unique (142) : la
+        # reconstruction de ``suivi_activite`` et l'éclatement des
+        # actions vont modifier la base.
+        if "action" in _noms:
+            return True
         if "prestation" in _noms and "detail" not in self._colonnes_table(
             "prestation"
         ):
@@ -390,6 +401,7 @@ class BaseDonnees:
         for _, _requete in MIGRATIONS_INDEX:
             self.connexion.execute(_requete)
         self._migrer_donnees_dossier()
+        self._migrer_actions_deux_listes()
         self.connexion.commit()
 
     def _migrer_prestation_couples(self) -> None:
@@ -558,6 +570,93 @@ class BaseDonnees:
                 "DROP COLUMN detail_prestation_id"
             )
         self.connexion.execute("DROP TABLE IF EXISTS detail_prestation")
+
+    def _migrer_actions_deux_listes(self) -> None:
+        """Recâble ``suivi_activite`` vers les deux listes d'actions (142).
+
+        L'ancienne table unique ``action`` est remplacée par
+        ``action_contact`` et ``action_photographe`` : la table
+        ``suivi_activite`` créée avant ce changement référence encore
+        ``action(id)`` dans sa définition. La reconstruction suit la
+        procédure officielle SQLite (clés étrangères désactivées,
+        transaction, copie à identifiants conservés, renommage) et
+        recrée les index de la table. La distribution des valeurs et
+        le re-pointage des événements sont joués ensuite par
+        l'amorçage (``obligatoires._eclater_action``) : cette passe
+        ne s'occupe que du schéma. Idempotente : sans table
+        ``action``, rien n'est écrit.
+        """
+        _noms = {
+            _ligne["name"]
+            for _ligne in self.connexion.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        if "action" not in _noms:
+            return
+        self.connexion.commit()
+        self.connexion.execute("PRAGMA foreign_keys = OFF")
+        try:
+            self.connexion.execute("BEGIN")
+            self.connexion.execute(
+                """
+                CREATE TABLE suivi_activite_nouvelle (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    date TEXT NOT NULL,
+                    ordre_saisie INTEGER NOT NULL DEFAULT 0,
+                    personne_id INTEGER NOT NULL REFERENCES personne(id),
+                    action_public_id INTEGER REFERENCES action_contact(id),
+                    canal_id INTEGER REFERENCES canal(id),
+                    provenance_id INTEGER REFERENCES provenance(id),
+                    prestation_id INTEGER REFERENCES prestation(id),
+                    action_photographe_id INTEGER
+                        REFERENCES action_photographe(id),
+                    canal2_id INTEGER REFERENCES canal(id),
+                    dossier_id INTEGER REFERENCES dossier(id),
+                    commentaire TEXT
+                )
+                """
+            )
+            self.connexion.execute(
+                "INSERT INTO suivi_activite_nouvelle "
+                "SELECT id, date, ordre_saisie, personne_id, "
+                "action_public_id, canal_id, provenance_id, "
+                "prestation_id, action_photographe_id, canal2_id, "
+                "dossier_id, commentaire FROM suivi_activite"
+            )
+            self.connexion.execute("DROP TABLE suivi_activite")
+            self.connexion.execute(
+                "ALTER TABLE suivi_activite_nouvelle "
+                "RENAME TO suivi_activite"
+            )
+            for _nom, _requete in MIGRATIONS_INDEX:
+                if _nom.startswith("idx_suivi_"):
+                    self.connexion.execute(_requete)
+            for _requete in (
+                "CREATE INDEX IF NOT EXISTS idx_suivi_date "
+                "ON suivi_activite(date)",
+                "CREATE INDEX IF NOT EXISTS idx_suivi_personne "
+                "ON suivi_activite(personne_id)",
+                "CREATE INDEX IF NOT EXISTS idx_suivi_prestation "
+                "ON suivi_activite(prestation_id)",
+                "CREATE INDEX IF NOT EXISTS idx_suivi_canal "
+                "ON suivi_activite(canal_id)",
+                "CREATE INDEX IF NOT EXISTS idx_suivi_canal2 "
+                "ON suivi_activite(canal2_id)",
+                "CREATE INDEX IF NOT EXISTS idx_suivi_provenance "
+                "ON suivi_activite(provenance_id)",
+                "CREATE INDEX IF NOT EXISTS idx_suivi_action_public "
+                "ON suivi_activite(action_public_id)",
+                "CREATE INDEX IF NOT EXISTS idx_suivi_action_photo "
+                "ON suivi_activite(action_photographe_id)",
+            ):
+                self.connexion.execute(_requete)
+            self.connexion.execute("COMMIT")
+        except Exception:
+            self.connexion.execute("ROLLBACK")
+            raise
+        finally:
+            self.connexion.execute("PRAGMA foreign_keys = ON")
 
     def _id_couple_prestation(self, _nom: str, _detail: str) -> int:
         """Retourne l'identifiant du couple (nom, détail), créé si besoin.

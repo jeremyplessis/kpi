@@ -79,7 +79,8 @@
     <fieldset>
       <legend>La demande</legend>
       <div class="grille">
-        {{ champ_saisissable('action_public', 'Action du contact', referentiels.action, valeurs.action_public, defauts.action_public) }}
+        {{ champ_saisissable('action_public', 'Action du contact',
+                       referentiels.action_contact, valeurs.action_public, defauts.action_public) }}
         {{ champ_saisissable('canal', 'Canal du contact', referentiels.canal, valeurs.canal, defauts.canal) }}
         {{ champ_saisissable('provenance', 'Provenance', referentiels.provenance, valeurs.provenance, defauts.provenance) }}
       </div>
@@ -88,7 +89,8 @@
     <fieldset>
       <legend>La réponse de la photographe</legend>
       <div class="grille">
-        {{ champ_saisissable('action_photographe', 'Action de la photographe', referentiels.action, valeurs.action_photographe, defauts.action_photographe) }}
+        {{ champ_saisissable('action_photographe', 'Action de la photographe',
+                       referentiels.action_photographe, valeurs.action_photographe, defauts.action_photographe) }}
         {{ champ_saisissable('canal2', 'Canal de réponse', referentiels.canal, valeurs.canal2, defauts.canal2) }}
       </div>
       <label for="commentaire">Commentaire</label>

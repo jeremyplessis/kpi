@@ -179,7 +179,7 @@ l'attribut <code>data-defaut</code>, réutilisé par le script « Tout effacer �
   décomposé par <code>analyser_libelle_couple</code>, 125).</li>
 </ul>
 <pre class="mermaid">flowchart TD
-    A[&quot;✍️ Valeur saisie dans une liste&lt;br/&gt;(canal, action, provenance…)&quot;] --&gt; B{&quot;Clé normalisée&lt;br/&gt;(casse, accents, espaces)&lt;br/&gt;d'une valeur existante ?&quot;}
+    A[&quot;✍️ Valeur saisie dans une liste&lt;br/&gt;(canal, actions du contact ou de la photographe, provenance…)&quot;] --&gt; B{&quot;Clé normalisée&lt;br/&gt;(casse, accents, espaces)&lt;br/&gt;d'une valeur existante ?&quot;}
     B -- &quot;oui, active&quot; --&gt; C[&quot;♻️ Réutilise l'identifiant&lt;br/&gt;(orthographe enregistrée)&quot;]
     B -- &quot;oui, retirée (actif = 0)&quot; --&gt; D[&quot;🔄 Réactive (actif = 1)&lt;br/&gt;puis réutilise&quot;]
     B -- &quot;non&quot; --&gt; E[&quot;➕ Crée la valeur (active)&quot;]
@@ -216,8 +216,13 @@ rapprochement porte sur le (nom, détail) décomposé.</p>
   <code>obtenir_ou_creer_couple_saisie</code>.</li>
 <li>L'ancienne validation « liste fermée » des actions
   (<code>_verifier_actions_actives</code>) a été <strong>supprimée</strong> : plus aucune
-  valeur de liste n'est refusée à la saisie web. <code>est_active</code>
-  subsiste pour résoudre le défaut « Demande » (133).</li>
+  valeur de liste n'est refusée à la saisie web. Depuis la
+  séparation des actions en deux référentiels (142), chaque colonne
+  du suivi résout ses valeurs dans sa propre liste :
+  « Action du contact » dans <code>action_contact</code>, « Action de la
+  photographe » dans <code>action_photographe</code> — une même valeur (ex.
+  « Devis ») peut exister dans les deux listes, retirée de l'une
+  et active dans l'autre.</li>
 </ul>
 <h2>✅ Tests associés</h2>
 <ul>

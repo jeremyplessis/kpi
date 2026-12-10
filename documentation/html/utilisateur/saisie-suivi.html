@@ -212,7 +212,7 @@ personne + une prestation + les événements qui en découlent).</p>
 </tr>
 <tr>
 <td>Premier événement (obligatoire)</td>
-<td>date (le jour même par défaut), action du contact (« Demande » par défaut), canal (« canal non défini » par défaut), provenance (« provenance non définie » par défaut), action de la photographe (« action non définie » par défaut), canal de réponse (« canal non défini » par défaut), commentaire</td>
+<td>date (le jour même par défaut), action du contact (« Demande » par défaut), canal (« canal non défini » par défaut), provenance (« provenance non définie » par défaut), action de la photographe (« Réponse » par défaut), canal de réponse (« canal non défini » par défaut), commentaire</td>
 </tr>
 </tbody>
 </table>
@@ -241,12 +241,12 @@ personne + une prestation + les événements qui en découlent).</p>
   peut <strong>se saisir directement</strong> (voir « Listes saisissables »
   ci-dessous) ;</li>
 <li><strong>Premier événement obligatoire</strong> : la date est pré-remplie avec le jour
-  même et l'action du contact avec « Demande » ; les listes du parcours
-  (canaux, provenance, action de la photographe) sont présélectionnées
-  sur leur valeur obligatoire — « canal non défini »,
-  « provenance non définie », « action non définie » — au lieu du
-  tiret « — » : enregistrez sans y toucher et l'absence de
-  renseignement est déjà la bonne valeur ;</li>
+  même, l'action du contact avec « Demande » et l'action de la
+  photographe avec « Réponse » ; les listes du parcours (canaux,
+  provenance) sont présélectionnées sur leur valeur obligatoire —
+  « canal non défini », « provenance non définie » — au lieu du
+  tiret « — » : enregistrez sans y toucher et chaque liste porte déjà
+  sa valeur par défaut ;</li>
 <li><strong>Validation</strong> : si un champ obligatoire manque ou si la date est incorrecte,
   la création est refusée avec un message explicatif et <strong>la saisie est
   intégralement conservée</strong> : rien n'est perdu.</li>
@@ -355,7 +355,7 @@ demande et de la réponse — <strong>Action du contact</strong> (retour à
 « Demande »), <strong>Canal du contact</strong> et <strong>Canal de réponse</strong> (retour à
 « canal non défini »), <strong>Provenance</strong> (retour à
 « provenance non définie »), <strong>Action de la photographe</strong> (retour à
-« action non définie »), et <strong>Commentaire</strong> (vidé) — sans toucher
+« Réponse »), et <strong>Commentaire</strong> (vidé) — sans toucher
 au reste. La date reste en place, et l'événement continue d'être
 rattaché à son dossier.</p>
 <p>Un dossier se ferme de quatre façons : un <strong>Refus</strong> du contact, une
@@ -703,8 +703,12 @@ dossiers), pour décider en connaissance de cause.</p>
 <td>prestation non définie</td>
 </tr>
 <tr>
-<td>Actions</td>
-<td>action non définie</td>
+<td>Actions du contact</td>
+<td>Demande</td>
+</tr>
+<tr>
+<td>Actions de la photographe</td>
+<td>Réponse</td>
 </tr>
 <tr>
 <td>Canaux</td>
@@ -729,21 +733,25 @@ des formulaires) :</p>
 <li>quand une liste ne porte qu'une seule valeur obligatoire, elle est
   <strong>présélectionnée par défaut</strong> dans les formulaires (création et
   modification de dossier, création et modification d'événement) à la
-  place du tiret « — », qui disparaît de ces listes. Enregistrer sans
-  y toucher stocke cette valeur : elle vaut « absence de
-  renseignement ». L'<strong>Action du contact</strong> fait exception avec
-  « Demande » par défaut, et le <strong>Statut</strong> présente
-  <strong>« prospect »</strong> par défaut à la création d'un dossier ; seul le
-  formulaire de modification d'un dossier garde son tiret « — » sur le
-  statut (le vide y signifie « ne pas toucher au statut ») ;</li>
-<li>à la première ouverture de la base après cette mise à jour, les
-  anciens noms (« non définie », « non défini ») sont <strong>renommés
-  automatiquement</strong> sur les nouveaux (« prestation non définie »,
-  « action non définie », « canal non défini »,
-  « provenance non définie ») et l'ancien tiret « - » des actions est
-  <strong>fusionné</strong> dans « action non définie » : vos événements passés le
-  portent désormais. Un renommage que vous avez fait vous-même reste
-  en place ;</li>
+  place du tiret « — », qui disparaît de ces listes. L'<strong>Action du
+  contact</strong> présente « Demande » et l'<strong>Action de la photographe</strong>
+  « Réponse » : enregistrer sans y toucher consigne le geste le plus
+  courant. Le <strong>Statut</strong> présente <strong>« prospect »</strong> par défaut à la
+  création d'un dossier ; seul le formulaire de modification d'un
+  dossier garde son tiret « — » sur le statut (le vide y signifie
+  « ne pas toucher au statut ») ;</li>
+<li>à la première ouverture de la base après cette mise à jour, la
+  liste des actions est <strong>séparée en deux</strong> : « Actions du contact »
+  et « Actions de la photographe ». Chaque valeur rejoint la liste de
+  la colonne où vos événements l'utilisent (et les deux si aucun
+  événement ne l'utilise) ; les valeurs obligatoires deviennent
+  « Demande » (contact) et « Réponse » (photographe), l'ancien tiret
+  « - » fusionne vers elles selon sa colonne, et l'ancienne valeur
+  « action non définie » est renommée « Demande ». Les autres
+  anciens noms (« non définie », « non défini ») restent renommés
+  automatiquement (« prestation non définie », « canal non défini »,
+  « provenance non définie »). Un renommage que vous avez fait
+  vous-même reste en place ;</li>
 <li>vous pouvez <strong>les renommer</strong> librement : les indicateurs, le passage
   client et les étiquettes colorées continuent de fonctionner avec le
   nouveau nom. Seule exception : le détail « <strong>non défini</strong> », qui
