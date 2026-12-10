@@ -10,8 +10,8 @@ valeurs du **dernier événement** de la personne du dossier (dernier au
 sens date puis ordre de saisie). La date vaut aujourd'hui et le
 commentaire est vide ; l'action du contact vaut « Demande » ; les champs
 sans valeur reprise prennent leur valeur obligatoire par défaut
-(« non défini » pour les canaux, « non définie » pour la provenance et
-l'action de la photographe), et aucune liste du formulaire ne propose
+(« canal non défini » pour les canaux, « provenance non définie » pour
+la provenance et « action non définie » pour l'action de la photographe), et aucune liste du formulaire ne propose
 l'option « — ». La personne, le téléphone, l'email et la prestation ne
 sont plus pré-remplis : ces champs n'existent plus dans le formulaire
 d'événement (portés par le dossier).
@@ -38,8 +38,8 @@ d'événement (portés par le dossier).
 
 - **GIVEN** un dernier événement sans canal du contact (colonne NULL)
 - **WHEN** la page de saisie est ouverte depuis l'écran de son dossier
-- **THEN** la liste « Canal du contact » sélectionne « non défini »,
-  et l'option « — » n'est pas proposée
+- **THEN** la liste « Canal du contact » sélectionne
+  « canal non défini », et l'option « — » n'est pas proposée
 
 ### Requirement: Effacement local des champs par « Tout effacer »
 
@@ -58,9 +58,10 @@ caché « dossier » qui porte le rattachement.
 - **WHEN** l'utilisateurice ouvre « Ajouter un événement » depuis
   l'écran d'un dossier et clique « Tout effacer »
 - **THEN** les listes reprennent leurs valeurs par défaut (action du
-  contact « Demande », canal du contact et canal de réponse « non
-  défini », provenance et action de la photographe « non définie ») et
-  le commentaire est vidé, sans changement de page
+  contact « Demande », canal du contact et canal de réponse
+  « canal non défini », provenance « provenance non définie », action
+  de la photographe « action non définie ») et le commentaire est
+  vidé, sans changement de page
 - **AND** la date reste remplie comme avant le clic
 
 #### Scenario: Effacement sur le formulaire de modification

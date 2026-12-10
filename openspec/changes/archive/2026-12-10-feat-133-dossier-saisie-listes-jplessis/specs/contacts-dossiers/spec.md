@@ -16,18 +16,21 @@ un formulaire composite en trois blocs : personne, prestation, premier
   coordonnées, un champ vide les laisse inchangées. Si elle est
   nouvelle, les champs nom, téléphone, email et statut
   (prospect ou client) sont saisis et enregistrés. Le champ statut
-  alimente le statut stocké de la personne.
+  alimente le statut stocké de la personne ; il présente
+  « prospect » par défaut (résolu par identité) et l'option vide
+  « — » a disparu de sa liste.
 - **Prestation** : le nom se choisit dans le référentiel, avec la
-  valeur obligatoire « non définie » sélectionnée par défaut ; une
-  valeur inconnue déclenche la saisie guidée du détail. Le couple
-  (nom, détail) est enregistré sur le dossier.
+  valeur obligatoire « prestation non définie » sélectionnée par
+  défaut ; une valeur inconnue déclenche la saisie guidée du détail.
+  Le couple (nom, détail) est enregistré sur le dossier.
 - **Premier événement (obligatoire)** : date (défaut : date du jour),
   action du contact (défaut : Demande), canal du contact (défaut :
-  « non défini »), provenance (défaut : « non définie »), action
-  photographe (défaut : « non définie »), canal de réponse (défaut :
-  « non défini »), commentaire (vide). Les validations actuelles
-  s'appliquent (listes fermées, origine vérifiée) ; l'option « — »
-  n'est plus proposée par ces listes.
+  « canal non défini »), provenance (défaut : « provenance non
+  définie »), action photographe (défaut : « action non définie »),
+  canal de réponse (défaut : « canal non défini »), commentaire
+  (vide). Les validations actuelles s'appliquent (listes fermées,
+  origine vérifiée) ; l'option « — » n'est plus proposée par ces
+  listes.
 
 À la validation, le dossier est créé avec la prestation et la date du
 premier événement, l'événement y est rattaché, et l'utilisateurice est
@@ -78,11 +81,14 @@ redirigée vers l'écran du dossier.
 #### Scenario: Défauts du formulaire affiché
 
 - **GIVEN** le formulaire « + Dossier » affiché sans valeur saisie
-- **THEN** « Prestation » sélectionne « non définie », « Action du
-  contact » sélectionne « Demande », « Canal du contact » et « Canal
-  de réponse » sélectionnent « non défini », « Provenance » et
-  « Action de la photographe » sélectionnent « non définie »
-- **AND** « Statut » seul propose et sélectionne « — »
+- **THEN** « Prestation » sélectionne « prestation non définie »,
+  « Action du contact » sélectionne « Demande », « Canal du
+  contact » et « Canal de réponse » sélectionnent
+  « canal non défini », « Provenance » sélectionne
+  « provenance non définie » et « Action de la photographe »
+  sélectionne « action non définie »
+- **AND** « Statut » sélectionne « prospect » et ne propose plus
+  « — »
 
 ### Requirement: Déroulante unique des prestations sur les formulaires de dossier
 
@@ -94,8 +100,8 @@ sinon (jamais « Nom — non défini »). La valeur choisie MUST être le
 couple enregistré sur le dossier ; les déroulantes séparées « Nom » et
 « Détail » disparaissent. Quand aucun couple n'est stocké ni saisi
 (creation vierge, dossier sans prestation), la déroulante sélectionne
-par défaut la valeur obligatoire « non définie », et l'option vide
-« — » n'est plus proposée.
+par défaut la valeur obligatoire « prestation non définie », et
+l'option vide « — » n'est plus proposée.
 
 #### Scenario: Libellés calculés de la liste
 
@@ -136,9 +142,9 @@ par défaut la valeur obligatoire « non définie », et l'option vide
 - **THEN** la déroulante « Prestation » maintient « Séance — Famille »
   sélectionnée
 
-#### Scenario: Défaut « non définie » sans prestation
+#### Scenario: Défaut « prestation non définie » sans prestation
 
 - **GIVEN** un dossier sans prestation stockée
 - **WHEN** le formulaire de modification est affiché
-- **THEN** la déroulante « Prestation » sélectionne « non définie »,
-  et l'option « — » n'est pas proposée
+- **THEN** la déroulante « Prestation » sélectionne
+  « prestation non définie », et l'option « — » n'est pas proposée

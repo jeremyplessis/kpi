@@ -17,24 +17,37 @@ obligatoire.
   d'événement (`/evenements`, `/evenements/<id>/modifier`, ré-affichages après
   erreur inclus) dont le référentiel possède une valeur obligatoire **unique**
   présente cette valeur sélectionnée par défaut à la place de « — » :
-  - Prestation → « non définie » (couple sans détail) ;
-  - Canal du contact et Canal de réponse → « non défini » ;
-  - Provenance → « non définie » ;
-  - Action de la photographe → « non définie ».
+  - Prestation → « prestation non définie » (couple sans détail) ;
+  - Canal du contact et Canal de réponse → « canal non défini » ;
+  - Provenance → « provenance non définie » ;
+  - Action de la photographe → « action non définie ».
 - **Exception** : « Action du contact » a « Demande » pour valeur par défaut sur
   tous ces écrans (déjà le cas dans « + Dossier », étendu au formulaire
   d'événement).
-- Le Statut (deux valeurs obligatoires : client, prospect) ne dispose pas de
-  valeur obligatoire unique : il garde « — ».
+- Le Statut du formulaire « + Dossier » présente « prospect » par défaut
+  (résolu par identité) et perd son option « — » ; la modification d'un
+  dossier la garde (le vide y signifie « ne pas toucher au statut »).
+- Les valeurs obligatoires non statutaires sont renommées dans le
+  catalogue (« prestation non définie », « action non définie »,
+  « canal non défini », « provenance non définie ») ; à l'ouverture
+  d'une base existante, les valeurs portant encore l'ancien nom sont
+  migrées (renommage libre respecté) et le tiret « - » des actions
+  est fusionné dans « action non définie ».
 - L'option « — » disparaît des listes concernées (elle reste sur le Statut) ;
   à l'enregistrement, la valeur par défaut affichée est stockée explicitement
   dans la base (plus de NULL silencieux pour ces champs).
 - « Tout effacer » sur le formulaire d'événement réaffiche les valeurs par
   défaut au lieu de champs vides (les listes concernées n'offrent plus de
   choix vide).
+- Dans « Listes » / Prestations, corriger une prestation vers un couple
+  déjà existant (y compris en vidant la zone « Détail ») **fusionne** :
+  dossiers et événements migrent vers le couple cible, la cible retire est
+  réactivée, la ligne source disparaît.
 - Dans les tableaux de consultation des KPI, l'absence de canal (NULL)
   n'est plus étiquetée « (vide) » : elle est regroupée avec la valeur
-  obligatoire « non défini », sous son nom courant.
+  obligatoire, sous son nom courant ; une action portant la valeur
+  obligatoire compte comme l'absence d'action (rôle du tiret
+  historique « - »).
 - En modification, les valeurs déjà stockées priment : la valeur obligatoire
   n'est présentée par défaut que si aucune valeur n'est stockée pour le champ.
 
@@ -54,6 +67,11 @@ obligatoire.
   canal de réponse ne sont plus vides par défaut) ; la liste Prestation des
   formulaires « + Dossier » et de modification de dossier présente « non
   définie » par défaut quand aucune prestation n'est stockée.
+- `gestion-listes` : la correction d'une prestation vers un couple
+  existant fusionne (usages migrés, ligne source supprimée, cible
+  réactivée) au lieu d'être refusée ; la zone « Détail » peut rester
+  vide (détail « non défini »), y compris quand le couple sans détail
+  existe déjà.
 - `saisie-suivi` : le formulaire d'événement (ajout, modification,
   ré-affichage après erreur) présente les valeurs obligatoires par défaut
   (action du contact « Demande » comprise) ; le pré-remplissage depuis le

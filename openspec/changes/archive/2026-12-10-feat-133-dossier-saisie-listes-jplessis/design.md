@@ -18,10 +18,19 @@ Décisions arbitrées avec l'utilisateurice :
 
 1. la valeur obligatoire affichée par défaut est **stockée
    explicitement** à l'enregistrement (plus de NULL pour ces champs) ;
-2. l'option « — » **disparaît** des listes concernées (elle reste sur
-   le Statut, qui a deux valeurs obligatoires) ;
+2. l'option « — » **disparaît** des listes concernées ;
 3. dans les KPI, « (vide) » est remplacé par le nom courant de la
-   valeur obligatoire, NULL et « non défini » étant regroupés.
+   valeur obligatoire, NULL et « non défini » étant regroupés ;
+4. (2e itération, retour du test manuel) les valeurs obligatoires non
+   statutaires sont **préfixées par leur référentiel** dans le
+   catalogue (« prestation non définie », « action non définie »,
+   « canal non défini », « provenance non définie ») et le tiret
+   historique « - » des actions est **fusionné** dans
+   « action non définie » ;
+5. (2e itération) le **Statut** présente « prospect » par défaut sur
+   le formulaire « + Dossier » (résolu par identité) et y perd
+   « — » ; l'écran de modification d'un dossier garde « — » (le vide y
+   signifie « ne pas toucher au statut »).
 
 ## Goals / Non-Goals
 
@@ -102,7 +111,31 @@ regroupent NULL et « non défini » sous cette étiquette. Les autres
 groupements (« (vide) » du statut, déjà converti en « prospect » par
 règle métier) sont inchangés.
 
-### 6. Ré-affichage et POST défensifs
+### 6. Migration ciblée, pas d'alignement systématique (2e itération)
+
+Les nouveaux noms du catalogue ne sont **pas** imposés à l'ouverture :
+seule une valeur obligatoire portant encore son **ancien nom**
+(« non défini(e) », table `ANCIENS_NOMS`) est renommée sur le nom
+courant. Un renommage libre de l'utilisatrice est respecté (garantie
+117 : résolution par identité). Le tiret « — » / « - » du référentiel
+`action` est fusionné dans « action non définie » à chaque ouverture :
+les événements sont re-pointés, la ligne tiret supprimée ; la passe est
+idempotente et n'écrit rien sans ligne tiret.
+
+*Alternative rejetée* : aligner systématiquement le nom courant sur le
+catalogue — cela écraserait le renommage libre, garantie existante
+(prouvé par le test `test_etiquettes_apres_renommage_des_statuts`).
+
+### 7. Action obligatoire = absence d'action pour les KPI (2e itération)
+
+La normalisation KPI (`_normaliser_evenements_kpi`) neutralise une
+action (contact ou photographe) portant la valeur obligatoire en
+`None` avant le calcul : les règles métier (demandes, réponses,
+ghosting, RDV, conversions) la traitent comme l'absence d'action,
+exactement comme le tiret « - » du classeur d'origine (le repli « - »
+du moteur reste toléré pour un appel direct avec des données brutes).
+
+### 8. Ré-affichage et POST défensifs
 
 Le ré-affichage après erreur reprend les valeurs postées ; comme « — »
 n'existe plus, un POST forgé avec champ vide est normalisé au défaut
@@ -114,10 +147,16 @@ fermées restant vérifiées par ailleurs).
 - [Les données historiques NULL cohabitent avec « non défini » stocké]
   → Mitigation : aucun calcul ne distingue les deux (normalisation
   KPI, affichage des événements identique) ; pas de migration prévue.
-- [Renommage de la valeur obligatoire « non défini » après
-  enregistrement de défauts] → Mitigation : résolution par identité
-  (`parametre`) partout, le nom stocké en clair dans les libellés
-  suivra le référentiel au rendu.
+- [Renommage d'une valeur obligatoire après enregistrement de
+  défauts] → Mitigation : résolution par identité (`parametre`)
+  partout, le nom stocké en clair dans les libellés suivra le
+  référentiel au rendu.
+- [Migration des noms : une base où une autre valeur porte déjà le
+  nouveau nom] → Mitigation : le renommage est sauté (l'identité
+  prime), l'ancien nom reste ; le renommage manuel tranche.
+- [Fusion du tiret : une action « - » recréée intentionnellement plus
+  tard] → Accepté : ce nom ne désigne plus que l'absence d'action ; la
+  fusion idempotente la re-merge à la prochaine ouverture.
 - [« Demande » absente ou inactive du référentiel `action`] →
   Mitigation : pas de défaut pour « Action du contact », la saisie
   reste valide (le champ peut rester vide, comportement actuel).
