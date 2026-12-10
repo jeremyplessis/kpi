@@ -30,13 +30,12 @@ class TestEcranKPI(unittest.TestCase):
         try:
             # Créer les référentiels nécessaires
             _referentiels = ReferentielRepository(_base)
-            _actions = ["Demande", "Réservation", "Réponse", "RDV", "Paiement"]
             for _table, _valeurs in {
                 "canal": ["formulaire de contact", "instagram", "mail"],
                 "statut_contact": ["prospect", "client"],
-                "action_contact": _actions,
-                "action_photographe": _actions,
+                "action": ["Demande", "Réservation", "Réponse", "RDV", "Paiement"],
                 "prestation": ["Mariage", "Séance"],
+                "detail_prestation": ["Famille", "Portrait"],
                 "provenance": ["Google", "Instagram"],
             }.items():
                 for _valeur in _valeurs:
@@ -64,19 +63,6 @@ class TestEcranKPI(unittest.TestCase):
                 "formulaire de contact", "Google", "Mariage", None,
                 None, None, None
             ))
-            # Statuts stockés (98) : les trois personnes du jeu de
-            # données sont prospects (l'indicateur NbProspects lit le
-            # statut stocké, un statut absent ne vaut plus prospect).
-            from kpi.bdd.modeles import PersonneRepository as _PR
-            _personnes = _PR(_base)
-            for _nom, _statut in (
-                ("Alice Dupont", "prospect"),
-                ("Bob Martin", "prospect"),
-                ("Charlie Brown", "prospect"),
-            ):
-                _pid = _personnes.trouver_par_nom(_nom)
-                if _pid is not None:
-                    _personnes.poser_statut(_pid, _statut)
             _base.valider()
         finally:
             _base.fermer()
@@ -348,6 +334,7 @@ def _evenement(
     return EvenementSuivi(
         date=_date,
         personne=_personne,
+        statut_contact=_statut,
         action_public=_action_public,
         canal=_canal,
         provenance=_provenance,

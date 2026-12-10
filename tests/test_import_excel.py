@@ -138,11 +138,7 @@ class TestImportInitial(unittest.TestCase):
         _evenements = SuiviRepository(self._base).lister()
         _prospects = sum(int(_l.valeur) for _l in NbProspects().calculer(_evenements))
         _demandes = sum(int(_l.valeur) for _l in NbDemandes().calculer(_evenements))
-        # 98 : NbProspects compte les événements des personnes dont le
-        # statut stocké est « prospect ». Alice et Bob aboutissent leurs
-        # dossiers (Confirmation photographe) → clientes ; seule Chloé
-        # reste prospect : son unique événement compte.
-        self.assertEqual(_prospects, 1)
+        self.assertEqual(_prospects, 3)  # Alice, Bob, Chloé
         self.assertEqual(_demandes, 3)  # Demande x2 + Réservation
 
     def test_import_protege_contre_doublons(self) -> None:
