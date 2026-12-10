@@ -155,15 +155,21 @@ un formulaire composite en trois blocs : personne, prestation, premier
   coordonnées, un champ vide les laisse inchangées. Si elle est
   nouvelle, les champs nom, téléphone, email et statut
   (prospect ou client) sont saisis et enregistrés. Le champ statut
-  alimente le statut stocké de la personne.
-- **Prestation** : le nom se choisit dans le référentiel ; une valeur
-  inconnue déclenche la saisie guidée du détail. Le couple (nom, détail)
-  est enregistré sur le dossier.
+  alimente le statut stocké de la personne ; il présente
+  « prospect » par défaut (résolu par identité) et l'option vide
+  « — » a disparu de sa liste.
+- **Prestation** : le nom se choisit dans le référentiel, avec la
+  valeur obligatoire « prestation non définie » sélectionnée par
+  défaut ; une valeur inconnue déclenche la saisie guidée du détail.
+  Le couple (nom, détail) est enregistré sur le dossier.
 - **Premier événement (obligatoire)** : date (défaut : date du jour),
-  action du contact (défaut : Demande), canal du contact (vide par défaut),
-  provenance (vide par défaut), action photographe, canal de réponse,
-  commentaire. Les validations actuelles s'appliquent (listes fermées,
-  origine vérifiée).
+  action du contact (défaut : Demande), canal du contact (défaut :
+  « canal non défini »), provenance (défaut : « provenance non
+  définie »), action photographe (défaut : « action non définie »),
+  canal de réponse (défaut : « canal non défini »), commentaire
+  (vide). Les validations actuelles s'appliquent (listes fermées,
+  origine vérifiée) ; l'option « — » n'est plus proposée par ces
+  listes.
 
 À la validation, le dossier est créé avec la prestation et la date du
 premier événement, l'événement y est rattaché, et l'utilisateurice est
@@ -210,6 +216,18 @@ redirigée vers l'écran du dossier.
   statut « client »
 - **THEN** la personne créée a pour statut stocké « client » et le
   premier événement n'enregistre aucun statut
+
+#### Scenario: Défauts du formulaire affiché
+
+- **GIVEN** le formulaire « + Dossier » affiché sans valeur saisie
+- **THEN** « Prestation » sélectionne « prestation non définie »,
+  « Action du contact » sélectionne « Demande », « Canal du
+  contact » et « Canal de réponse » sélectionnent
+  « canal non défini », « Provenance » sélectionne
+  « provenance non définie » et « Action de la photographe »
+  sélectionne « action non définie »
+- **AND** « Statut » sélectionne « prospect » et ne propose plus
+  « — »
 
 ### Requirement: Remontée automatique des informations d'une personne connue
 
@@ -1277,7 +1295,10 @@ prestations actives : chaque prestation y porte un libellé calculé —
 « Nom — Détails » si le nom et le détail sont définis, « Nom » seul
 sinon (jamais « Nom — non défini »). La valeur choisie MUST être le
 couple enregistré sur le dossier ; les déroulantes séparées « Nom » et
-« Détail » disparaissent.
+« Détail » disparaissent. Quand aucun couple n'est stocké ni saisi
+(creation vierge, dossier sans prestation), la déroulante sélectionne
+par défaut la valeur obligatoire « prestation non définie », et
+l'option vide « — » n'est plus proposée.
 
 #### Scenario: Libellés calculés de la liste
 
@@ -1317,3 +1338,10 @@ couple enregistré sur le dossier ; les déroulantes séparées « Nom » et
 - **WHEN** le formulaire est ré-affiché avec les valeurs saisies
 - **THEN** la déroulante « Prestation » maintient « Séance — Famille »
   sélectionnée
+
+#### Scenario: Défaut « prestation non définie » sans prestation
+
+- **GIVEN** un dossier sans prestation stockée
+- **WHEN** le formulaire de modification est affiché
+- **THEN** la déroulante « Prestation » sélectionne
+  « prestation non définie », et l'option « — » n'est pas proposée
