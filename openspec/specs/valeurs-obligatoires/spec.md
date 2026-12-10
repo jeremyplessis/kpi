@@ -10,15 +10,22 @@ de calcul de les résoudre de façon stable même après renommage.
 
 ### Requirement: Valeurs obligatoires définies par référentiel
 
-Le système SHALL garantir un jeu de valeurs obligatoires, par référentiel :
-« client » et « prospect » pour le statut de contact ; le couple
-« prestation non définie » (sans détail) pour les prestations ;
-« action non définie » pour les actions (utilisée à la fois comme
-action contact et action photographe) ; « canal non défini » pour les
-canaux ; « provenance non définie » pour les provenances ; et le
-détail « non défini » pour les prestations, valeur décomposée
-représentant l'absence de détail (voir le requirement « Détail
-obligatoire « non défini » des prestations »).
+Le système SHALL garantir un jeu de valeurs obligatoires par
+référentiel, couvrant les statuts de contact, les prestations (avec
+leur détail obligatoire), les actions, les canaux et les provenances.
+
+#### Scenario: Détail du catalogue des valeurs obligatoires
+
+- **WHEN** le système garantit son jeu de valeurs obligatoires
+- **THEN** « client » et « prospect » sont garantis pour le statut
+  de contact ; le couple « prestation non définie » (sans détail)
+  pour les prestations ; « action non définie » pour les actions
+  (utilisée à la fois comme action contact et action photographe) ;
+  « canal non défini » pour les canaux ; « provenance non définie »
+  pour les provenances
+- **AND** le détail « non défini » est garanti pour les prestations,
+  valeur décomposée représentant l'absence de détail (voir le
+  requirement « Détail obligatoire « non défini » des prestations »)
 
 #### Scenario: Liste des valeurs obligatoires
 
@@ -139,12 +146,17 @@ Sur les écrans de saisie et de modification de dossier (« + Dossier »,
 modification d'un dossier) comme d'événement (ajout, modification,
 ré-affichage après erreur), toute liste déroulante dont le référentiel
 possède exactement une valeur obligatoire SHALL présenter cette valeur
-sélectionnée par défaut à la place de l'option vide « — », qui MUST
-disparaître de ces listes. Exceptions : « Action du contact » a
-« Demande » pour valeur par défaut ; le Statut, bien que portant deux
-valeurs obligatoires, présente « prospect » par défaut sur le
-formulaire « + Dossier » (et y perd son option « — »). Une valeur
-stockée prime toujours sur le défaut.
+sélectionnée par défaut à la place de l'option vide « — ».
+
+#### Scenario: Exceptions et valeur stockée
+
+- **WHEN** les listes de ces écrans sont affichées
+- **THEN** l'option vide « — » disparaît de ces listes
+- **AND** exceptions : « Action du contact » a « Demande » pour
+  valeur par défaut ; le Statut, bien que portant deux valeurs
+  obligatoires, présente « prospect » par défaut sur le formulaire
+  « + Dossier » (et y perd son option « — »)
+- **AND** une valeur stockée prime toujours sur le défaut
 
 #### Scenario: Défauts du formulaire « + Dossier »
 
@@ -250,13 +262,22 @@ obligatoire du référentiel `canal`, résolu par identité. L'étiquette
 
 À l'ouverture d'une base existante, le système SHALL migrer l'état
 historique vers le catalogue courant : toute valeur obligatoire qui
-porte encore son ancien nom (« non définie » / « non défini ») est
-renommée sur le nom du catalogue, identité et suivi conservés ; toute
-ligne d'action nommée « — » ou « - » (le tiret du classeur d'origine)
-est fusionnée dans la valeur obligatoire « action non définie » — ses
-événements la référencent désormais, la ligne tiret disparaît. Un
-renommage libre de l'utilisatrice MUST être respecté : seules les
-valeurs portant encore l'ancien nom sont migrées.
+porte encore son ancien nom est renommée sur le nom du catalogue, et
+toute ligne d'action tiret (« — » ou « - ») est fusionnée dans la
+valeur obligatoire « action non définie ».
+
+#### Scenario: Périmètre de la migration
+
+- **WHEN** une base existante est ouverte
+- **THEN** toute valeur obligatoire qui porte encore son ancien nom
+  (« non définie » / « non défini ») est renommée sur le nom du
+  catalogue, identité et suivi conservés
+- **AND** toute ligne d'action nommée « — » ou « - » (le tiret du
+  classeur d'origine) est fusionnée dans la valeur obligatoire
+  « action non définie » — ses événements la référencent désormais,
+  la ligne tiret disparaît
+- **AND** un renommage libre de l'utilisatrice MUST être respecté :
+  seules les valeurs portant encore l'ancien nom sont migrées
 
 #### Scenario: Ancien nom migré à l'ouverture
 

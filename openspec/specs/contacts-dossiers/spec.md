@@ -12,7 +12,7 @@ dossiers permettent de tracer chaque demande de bout en bout.
 
 ### Requirement: Coordonnées structurées de la personne (téléphone, email)
 
-La table `personne` comporte les colonnes `telephone` et `email` (texte,
+La table `personne` MUST comporter les colonnes `telephone` et `email` (texte,
 nullable). Elles sont renseignées à la création de la personne si le
 formulaire les fournit, et modifiables ensuite. Deux personnes ne peuvent
 pas partager le même téléphone non vide (unicité partielle : index unique
@@ -48,23 +48,29 @@ sur `personne.telephone` où le téléphone n'est ni vide ni NULL).
 
 ### Requirement: Table `dossier` et rattachement des événements
 
-Une table `dossier` regroupe les événements d'une même demande.
-`suivi_activite.dossier_id` (nullable) référence le dossier. Règles :
+Une table `dossier` MUST regrouper les événements d'une même demande :
+`suivi_activite.dossier_id` (nullable) MUST référencer le dossier selon
+les règles de rattachement ci-dessous.
 
-- à l'enregistrement d'une action « Demande » ou « Réservation » sans
-  dossier précisé (import initial, rattachement rétroactif) → un
-  dossier est créé (date d'ouverture = date de l'événement, prestation =
-  prestation de l'événement) et l'événement y est rattaché ;
-- à l'enregistrement d'un autre événement sans dossier précisé (import
-  initial, rattachement rétroactif) → rattachement au dossier **ouvert**
-  le plus récent de la personne (un dossier est ouvert tant qu'aucun de
-  ses événements n'a `action_public = "Refus"` ou
-  `action_photographe = "Confirmation"`) ;
-- si aucun dossier ouvert → `dossier_id` reste NULL ;
-- le dossier n'est jamais choisi ni modifié depuis le formulaire
-  d'événement : depuis le web, l'ajout n'est possible que depuis l'écran
-  d'un dossier et l'événement y est toujours rattaché ; à la
-  modification, le `dossier_id` stocké est conservé tel quel.
+#### Scenario: Règles de rattachement d'un événement sans dossier précisé
+
+- **WHEN** un événement est enregistré sans dossier précisé
+- **THEN** les règles suivantes s'appliquent :
+
+  - à l'enregistrement d'une action « Demande » ou « Réservation » sans
+    dossier précisé (import initial, rattachement rétroactif) → un
+    dossier est créé (date d'ouverture = date de l'événement, prestation =
+    prestation de l'événement) et l'événement y est rattaché ;
+  - à l'enregistrement d'un autre événement sans dossier précisé (import
+    initial, rattachement rétroactif) → rattachement au dossier **ouvert**
+    le plus récent de la personne (un dossier est ouvert tant qu'aucun de
+    ses événements n'a `action_public = "Refus"` ou
+    `action_photographe = "Confirmation"`) ;
+  - si aucun dossier ouvert → `dossier_id` reste NULL ;
+  - le dossier n'est jamais choisi ni modifié depuis le formulaire
+    d'événement : depuis le web, l'ajout n'est possible que depuis l'écran
+    d'un dossier et l'événement y est toujours rattaché ; à la
+    modification, le `dossier_id` stocké est conservé tel quel.
 
 #### Scenario: Ouverture automatique d'un dossier
 
@@ -119,7 +125,7 @@ Une table `dossier` regroupe les événements d'une même demande.
 
 ### Requirement: Date de passage client
 
-La table `personne` comporte `date_passage_client` (date ISO, nullable).
+La table `personne` MUST comporter `date_passage_client` (date ISO, nullable).
 Elle est renseignée automatiquement avec la date du premier événement de
 la personne portant le statut « client », et jamais modifiée ensuite.
 
@@ -143,37 +149,40 @@ la personne portant le statut « client », et jamais modifiée ensuite.
 <!-- Requirements (amendement du 5 décembre 2026 : refonte de l'écran « Evénements ») -->
 ### Requirement: Bouton « + Dossier » (R1)
 
-Le bouton principal de l'écran « Evénements » est « + Dossier ». Il ouvre
-un formulaire composite en trois blocs : personne, prestation, premier
-événement obligatoire.
+Le bouton principal de l'écran « Evénements » est « + Dossier ». Il MUST
+ouvrir un formulaire composite en trois blocs : personne, prestation,
+premier événement obligatoire. À la validation, le dossier est créé avec
+la prestation et la date du premier événement, l'événement y est
+rattaché, et l'utilisateurice est redirigée vers l'écran du dossier.
 
-- **Personne** : si elle existe déjà, ses informations (téléphone,
-  email, statut stocké) remontent automatiquement dans les champs
-  dès que le nom est reconnu (voir le requirement « Remontée
-  automatique des informations d'une personne connue ») ; à la
-  validation, un téléphone ou un email non vide met à jour ses
-  coordonnées, un champ vide les laisse inchangées. Si elle est
-  nouvelle, les champs nom, téléphone, email et statut
-  (prospect ou client) sont saisis et enregistrés. Le champ statut
-  alimente le statut stocké de la personne ; il présente
-  « prospect » par défaut (résolu par identité) et l'option vide
-  « — » a disparu de sa liste.
-- **Prestation** : le nom se choisit dans le référentiel, avec la
-  valeur obligatoire « prestation non définie » sélectionnée par
-  défaut ; une valeur inconnue déclenche la saisie guidée du détail.
-  Le couple (nom, détail) est enregistré sur le dossier.
-- **Premier événement (obligatoire)** : date (défaut : date du jour),
-  action du contact (défaut : Demande), canal du contact (défaut :
-  « canal non défini »), provenance (défaut : « provenance non
-  définie »), action photographe (défaut : « action non définie »),
-  canal de réponse (défaut : « canal non défini »), commentaire
-  (vide). Les validations actuelles s'appliquent (listes fermées,
-  origine vérifiée) ; l'option « — » n'est plus proposée par ces
-  listes.
+#### Scenario: Contenu des trois blocs du formulaire « + Dossier »
 
-À la validation, le dossier est créé avec la prestation et la date du
-premier événement, l'événement y est rattaché, et l'utilisateurice est
-redirigée vers l'écran du dossier.
+- **WHEN** le formulaire « + Dossier » est affiché
+- **THEN** il présente trois blocs :
+
+  - **Personne** : si elle existe déjà, ses informations (téléphone,
+    email, statut stocké) remontent automatiquement dans les champs
+    dès que le nom est reconnu (voir le requirement « Remontée
+    automatique des informations d'une personne connue ») ; à la
+    validation, un téléphone ou un email non vide met à jour ses
+    coordonnées, un champ vide les laisse inchangées. Si elle est
+    nouvelle, les champs nom, téléphone, email et statut
+    (prospect ou client) sont saisis et enregistrés. Le champ statut
+    alimente le statut stocké de la personne ; il présente
+    « prospect » par défaut (résolu par identité) et l'option vide
+    « — » a disparu de sa liste.
+  - **Prestation** : le nom se choisit dans le référentiel, avec la
+    valeur obligatoire « prestation non définie » sélectionnée par
+    défaut ; une valeur inconnue déclenche la saisie guidée du détail.
+    Le couple (nom, détail) est enregistré sur le dossier.
+  - **Premier événement (obligatoire)** : date (défaut : date du jour),
+    action du contact (défaut : Demande), canal du contact (défaut :
+    « canal non défini »), provenance (défaut : « provenance non
+    définie »), action photographe (défaut : « action non définie »),
+    canal de réponse (défaut : « canal non défini »), commentaire
+    (vide). Les validations actuelles s'appliquent (listes fermées,
+    origine vérifiée) ; l'option « — » n'est plus proposée par ces
+    listes.
 
 #### Scenario: Personne nouvelle avec premier événement
 
@@ -233,7 +242,7 @@ redirigée vers l'écran du dossier.
 
 Dans le formulaire « + Dossier », dès que le nom saisi correspond à
 une personne connue (comparaison par nom normalisé, même règle que
-l'anti-doublon), les champs téléphone, email et statut se remplissent
+l'anti-doublon), les champs téléphone, email et statut MUST se remplir
 automatiquement à l'écran avec les informations enregistrées de
 cette personne. Les champs restent éditables ; si le nom ne
 correspond plus à une personne connue, les trois champs redeviennent
@@ -264,31 +273,36 @@ vides.
 
 ### Requirement: État et fermeture du dossier (Ghost inclus)
 
-Le dossier possède un état de fermeture explicite : `fermeture_motif` ∈
-{Confirmation, Refus, Ghost} et `fermeture_date`, NULL tant que le
-dossier est ouvert.
+Le dossier MUST posséder un état de fermeture explicite : `fermeture_motif`
+∈ {Confirmation, Refus, Ghost} et `fermeture_date`, NULL tant que le
+dossier est ouvert. L'état affiché d'un dossier est déduit de ses
+événements : motif de fermeture si le dossier est fermé, sinon dernier
+événement marquant (Réservation, RDV, Devis, Paiement…), sinon
+« Demande ».
 
-- **Confirmation / Refus** : déduits des événements (règles existantes),
-  la fermeture est renseignée à l'enregistrement de l'événement
-  correspondant.
-- **Ghost** : fermeture manuelle, via un bouton dédié de l'écran du
-  dossier.
-- **Réouverture** : l'ajout d'un événement à un dossier fermé efface sa
-  fermeture.
-- **Signal « sans mouvement »** : un dossier ouvert sans événement depuis
-  plus de `seuil_alerte_jours` jours (défaut 7, paramétrable par
-  l'utilisateurice) est mis en surbrillance, sans changer son état.
-- **Signal « candidat au ghosting »** : un dossier ouvert sans événement
-  depuis plus de `seuil_inactivite_jours` jours (défaut 30, paramétrable
-  par l'utilisateurice) porte un badge « candidat au ghosting », sans
-  changer son état.
-- **Disjonction des signaux** : les deux signaux sont exclusifs ; un
-  dossier candidat au ghosting ne porte jamais le signal « sans
-  mouvement » (ni surbrillance, ni décompte, ni vue filtrée).
+#### Scenario: Motifs de fermeture, réouverture et signaux d'inactivité
 
-L'état affiché d'un dossier est déduit de ses événements : motif de
-fermeture si le dossier est fermé, sinon dernier événement marquant
-(Réservation, RDV, Devis, Paiement…), sinon « Demande ».
+- **WHEN** l'état de fermeture ou les signaux d'inactivité d'un dossier
+  sont évalués
+- **THEN** les règles suivantes s'appliquent :
+
+  - **Confirmation / Refus** : déduits des événements (règles existantes),
+    la fermeture est renseignée à l'enregistrement de l'événement
+    correspondant.
+  - **Ghost** : fermeture manuelle, via un bouton dédié de l'écran du
+    dossier.
+  - **Réouverture** : l'ajout d'un événement à un dossier fermé efface sa
+    fermeture.
+  - **Signal « sans mouvement »** : un dossier ouvert sans événement depuis
+    plus de `seuil_alerte_jours` jours (défaut 7, paramétrable par
+    l'utilisateurice) est mis en surbrillance, sans changer son état.
+  - **Signal « candidat au ghosting »** : un dossier ouvert sans événement
+    depuis plus de `seuil_inactivite_jours` jours (défaut 30, paramétrable
+    par l'utilisateurice) porte un badge « candidat au ghosting », sans
+    changer son état.
+  - **Disjonction des signaux** : les deux signaux sont exclusifs ; un
+    dossier candidat au ghosting ne porte jamais le signal « sans
+    mouvement » (ni surbrillance, ni décompte, ni vue filtrée).
 
 #### Scenario: Fermeture ghost manuelle
 
@@ -329,15 +343,22 @@ fermeture si le dossier est fermé, sinon dernier événement marquant
 
 ### Requirement: Système d'alertes d'inactivité
 
-Un bandeau d'alertes en tête de l'écran « Evénements » affiche le décompte
-des dossiers ouverts sans mouvement depuis plus de `seuil_alerte_jours`
-jours (défaut 7) mais moins de `seuil_inactivite_jours` jours, et le
-décompte des candidats au ghosting (plus de `seuil_inactivite_jours`
-jours, défaut 30). Les deux décomptes sont disjoints. Chaque décompte
-ouvre en un
-clic la liste des dossiers correspondante (vue filtrée de la liste
-générale, combinable avec les autres filtres et la pagination). Le bandeau
-est masqué lorsque les deux listes sont vides.
+Un bandeau d'alertes en tête de l'écran « Evénements » MUST afficher deux
+décomptes disjoints : les dossiers ouverts sans mouvement et les candidats
+au ghosting, chacun ouvrant en un clic la liste des dossiers
+correspondante. Le bandeau est masqué lorsque les deux listes sont vides.
+
+#### Scenario: Décomptes, seuils et accès du bandeau d'alertes
+
+- **WHEN** l'écran « Evénements » est affiché avec des dossiers ouverts
+- **THEN** le bandeau affiche le décompte des dossiers ouverts sans
+  mouvement depuis plus de `seuil_alerte_jours` jours (défaut 7) mais
+  moins de `seuil_inactivite_jours` jours, et le décompte des candidats
+  au ghosting (plus de `seuil_inactivite_jours` jours, défaut 30)
+- **AND** les deux décomptes sont disjoints
+- **AND** chaque décompte ouvre en un clic la liste des dossiers
+  correspondante (vue filtrée de la liste générale, combinable avec les
+  autres filtres et la pagination)
 
 #### Scenario: Accès aux dossiers sans mouvement
 
@@ -366,33 +387,39 @@ est masqué lorsque les deux listes sont vides.
 
 ### Requirement: Liste des dossiers (R7)
 
-La route « / » affiche la liste des dossiers, groupée par date de dernier
-événement en ordre décroissant. Chaque groupe affiche la date, une ligne
-horizontale, puis les cartes de dossiers de ce groupe, au maximum 3 par
-ligne. La pagination limite l'affichage à 5 dates distinctes par page.
-La barre de pagination apparaît **en haut et en bas** de la liste,
-immédiatement au-dessus du premier groupe de dates et après le
-dernier ; les deux barres sont identiques (mêmes liens, mêmes
-libellés, même indicateur « Page X / Y ») et sont absentes lorsque
-la liste tient sur une seule page. Chaque barre offre quatre
-**boutons ronds à icône vectorielle** (type lecteur multimédia),
-**toujours tous visibles** sur une liste multi-pages : barre et
-triangle vers la gauche (première page), triangle vers la gauche
-(page précédente), triangle vers la droite (page suivante), et
-triangle et barre vers la droite (dernière page). Un bouton dont
-la cible n'existe pas — première/précédente en page 1,
-suivante/dernière sur la dernière page — est **grisé et inerte** :
-sans `href` (non cliquable, non focusable au clavier) et
-`aria-disabled="true"`. Le texte est le **fallback
-systématique** : chaque bouton porte un `aria-label` et un `title`
-explicites (« Première page », « Page précédente », « Page
-suivante », « Dernière page ») et l'icône est décorative
-(`aria-hidden`) ; les liens actifs conservent les filtres actifs.
-Chaque carte affiche : nom de la personne, statut de la personne
-sous forme d'étiquette colorée, type et détail de la prestation,
-état du dossier. Un clic sur une carte ouvre l'écran du dossier
-avec la liste de ses événements, où chaque événement peut être
-ajouté, modifié ou supprimé.
+La route « / » MUST afficher la liste des dossiers, groupée par date de
+dernier événement en ordre décroissant. Chaque carte affiche : nom de la
+personne, statut de la personne sous forme d'étiquette colorée, type et
+détail de la prestation, état du dossier.
+
+#### Scenario: Groupes, pagination et accès aux cartes
+
+- **WHEN** la liste des dossiers est affichée
+- **THEN** chaque groupe affiche la date, une ligne horizontale, puis les
+  cartes de dossiers de ce groupe, au maximum 3 par ligne
+- **AND** la pagination limite l'affichage à 5 dates distinctes par page
+- **AND** la barre de pagination apparaît **en haut et en bas** de la
+  liste, immédiatement au-dessus du premier groupe de dates et après le
+  dernier ; les deux barres sont identiques (mêmes liens, mêmes
+  libellés, même indicateur « Page X / Y ») et sont absentes lorsque la
+  liste tient sur une seule page
+- **AND** chaque barre offre quatre **boutons ronds à icône vectorielle**
+  (type lecteur multimédia), **toujours tous visibles** sur une liste
+  multi-pages : barre et triangle vers la gauche (première page),
+  triangle vers la gauche (page précédente), triangle vers la droite
+  (page suivante), et triangle et barre vers la droite (dernière page)
+- **AND** un bouton dont la cible n'existe pas — première/précédente en
+  page 1, suivante/dernière sur la dernière page — est **grisé et
+  inerte** : sans `href` (non cliquable, non focusable au clavier) et
+  `aria-disabled="true"`
+- **AND** le texte est le **fallback systématique** : chaque bouton porte
+  un `aria-label` et un `title` explicites (« Première page »,
+  « Page précédente », « Page suivante », « Dernière page ») et l'icône
+  est décorative (`aria-hidden`) ; les liens actifs conservent les
+  filtres actifs
+- **AND** un clic sur une carte ouvre l'écran du dossier avec la liste de
+  ses événements, où chaque événement peut être ajouté, modifié ou
+  supprimé
 
 #### Scenario: Groupement et tri
 
@@ -464,12 +491,17 @@ ajouté, modifié ou supprimé.
 
 Le type de la personne (statut stocké sur la personne : « prospect »
 ou « client », voir le requirement « Statut porté par la personne »)
-s'affiche sous forme d'étiquette (badge) dans la liste des dossiers et
-dans l'en-tête de l'écran du dossier. La couleur de l'étiquette dépend
-du statut et provient exclusivement de la palette de la charte
-graphique : « client » en nuances de vert, « prospect » en nuances de
-jaune. Un statut inconnu ou vide s'affiche dans une étiquette neutre
-avec le libellé « statut inconnu ».
+MUST s'afficher sous forme d'étiquette (badge) dans la liste des
+dossiers et dans l'en-tête de l'écran du dossier.
+
+#### Scenario: Couleurs de l'étiquette selon le statut
+
+- **WHEN** une étiquette de type de personne est affichée
+- **THEN** la couleur de l'étiquette dépend du statut et provient
+  exclusivement de la palette de la charte graphique : « client » en
+  nuances de vert, « prospect » en nuances de jaune
+- **AND** un statut inconnu ou vide s'affiche dans une étiquette neutre
+  avec le libellé « statut inconnu »
 
 #### Scenario: Prospect dans la liste des dossiers
 
@@ -514,14 +546,18 @@ avec le libellé « statut inconnu ».
 ### Requirement: Filtres de la liste des dossiers (R2-R6)
 
 Le champ « Personne… », le bouton « Filtrer » et le lien « Effacer les
-filtres » conservent leur fonctionnalité et restent toujours visibles.
+filtres » MUST conserver leur fonctionnalité et rester toujours visibles.
 Les autres filtres sont masqués par défaut ; un bouton « Filtres avancés »
-les révèle et ajoute des filtres complémentaires couvrant le reste des
-champs des personnes (téléphone, email, statut — lus sur la personne), des
-prestations (nom, détail — lus sur la prestation du dossier) et des
-événements (action, canal, provenance, action photographe, canal de
-réponse, commentaire, état du dossier). Les filtres s'appliquent
-aux dossiers.
+MUST les révéler, et les filtres s'appliquent aux dossiers.
+
+#### Scenario: Champs couverts par les filtres avancés
+
+- **WHEN** l'utilisateurice clique sur « Filtres avancés »
+- **THEN** des filtres complémentaires couvrent le reste des champs des
+  personnes (téléphone, email, statut — lus sur la personne), des
+  prestations (nom, détail — lus sur la prestation du dossier) et des
+  événements (action, canal, provenance, action photographe, canal de
+  réponse, commentaire, état du dossier)
 
 #### Scenario: Filtres de base visibles seuls
 
@@ -546,13 +582,19 @@ aux dossiers.
 
 ### Requirement: Rattachement rétroactif des événements orphelins
 
-Les événements sans dossier (`dossier_id` NULL) sont rattachés à des
-dossiers reconstruits : parcours par personne dans l'ordre de saisie,
-rejeu des règles d'ouverture/rattachement (une Demande ou Réservation
-ouvre un dossier, les événements suivants s'y rattachent jusqu'à
-fermeture, un nouveau cycle ouvre un nouveau dossier). Un événement
-antérieur à toute demande ouvre un dossier implicite. L'opération est
-idempotente, intégrée au démarrage de l'application (l'outil manuel reste disponible pour un rapport sans écriture) et ne perd aucun événement.
+Les événements sans dossier (`dossier_id` NULL) MUST être rattachés à des
+dossiers reconstruits par une opération idempotente, intégrée au
+démarrage de l'application, qui ne perd aucun événement.
+
+#### Scenario: Reconstruction par rejeu des règles d'ouverture et de rattachement
+
+- **WHEN** les événements orphelins sont rattachés
+- **THEN** le parcours se fait par personne dans l'ordre de saisie, par
+  rejeu des règles d'ouverture/rattachement (une Demande ou Réservation
+  ouvre un dossier, les événements suivants s'y rattachent jusqu'à
+  fermeture, un nouveau cycle ouvre un nouveau dossier)
+- **AND** un événement antérieur à toute demande ouvre un dossier implicite
+- **AND** l'outil manuel reste disponible pour un rapport sans écriture
 
 #### Scenario: Événements du classeur rattachés
 
@@ -569,8 +611,8 @@ idempotente, intégrée au démarrage de l'application (l'outil manuel reste dis
 
 ### Requirement: Onglet « Dossiers »
 
-Le lien de navigation vers la page « / » est libellé « Dossiers » dans
-l'en-tête de toutes les pages. Les routes, URLs et identifiants
+Le lien de navigation vers la page « / » MUST être libellé « Dossiers »
+dans l'en-tête de toutes les pages. Les routes, URLs et identifiants
 internes (`onglet_actif = "evenements"`, gabarit `evenements.html`)
 restent inchangés.
 
@@ -590,26 +632,31 @@ restent inchangés.
 
 ### Requirement: Code couleur du statut des dossiers
 
-Chaque carte de dossier de la liste porte une classe CSS de statut,
-déterminée par son état et les signaux d'inactivité, dont toutes les
-couleurs (liseré gauche de 4 px, fond, texte) proviennent
+Chaque carte de dossier de la liste MUST porter une classe CSS de
+statut, déterminée par son état et les signaux d'inactivité, dont
+toutes les couleurs (liseré gauche de 4 px, fond, texte) proviennent
 exclusivement de la palette de la charte graphique. Priorité :
 ghosté > fermé > candidat au ghosting > sans mouvement > en cours.
 
-- **ghosté** (fermé, motif Ghost) : `carte-ghoste`, liseré jaune
-  foncé #DAB941, fond jaune très clair #F1EAC9 ;
-- **fermé** (Confirmation ou Refus) : `carte-ferme`, liseré sapin
-  clair #B4B6B1, fond beige foncé #EAE6DC, texte atténué #757B74 ;
-- **candidat au ghosting** (ouvert, inactif ≥ seuil de ghosting) :
-  `carte-candidat-ghost`, liseré jaune foncé #DAB941, fond jaune
-  clair #F1E3A1 ;
-- **sans mouvement** (ouvert, seuil d'alerte ≤ inactivité < seuil de
-  ghosting) : `carte-sans-mouvement`, liseré bleu foncé #92AFA6,
-  fond bleu clair #E3E8E3 ;
-- **en cours** (ouvert sans signal) : `carte-en-cours`, liseré vert
-  foncé #ABB59D, fond vert clair #D0D3C5 (nuances du vert de la
-  charte), distinct des nuances de vert clair portées par l'étiquette
-  « client ».
+#### Scenario: Classes et couleurs des statuts
+
+- **WHEN** la carte d'un dossier est affichée
+- **THEN** sa classe et ses couleurs dépendent de son statut :
+
+  - **ghosté** (fermé, motif Ghost) : `carte-ghoste`, liseré jaune
+    foncé #DAB941, fond jaune très clair #F1EAC9 ;
+  - **fermé** (Confirmation ou Refus) : `carte-ferme`, liseré sapin
+    clair #B4B6B1, fond beige foncé #EAE6DC, texte atténué #757B74 ;
+  - **candidat au ghosting** (ouvert, inactif ≥ seuil de ghosting) :
+    `carte-candidat-ghost`, liseré jaune foncé #DAB941, fond jaune
+    clair #F1E3A1 ;
+  - **sans mouvement** (ouvert, seuil d'alerte ≤ inactivité < seuil de
+    ghosting) : `carte-sans-mouvement`, liseré bleu foncé #92AFA6,
+    fond bleu clair #E3E8E3 ;
+  - **en cours** (ouvert sans signal) : `carte-en-cours`, liseré vert
+    foncé #ABB59D, fond vert clair #D0D3C5 (nuances du vert de la
+    charte), distinct des nuances de vert clair portées par l'étiquette
+    « client ».
 
 #### Scenario: Dossier en cours
 
@@ -658,7 +705,7 @@ ghosté > fermé > candidat au ghosting > sans mouvement > en cours.
 
 ### Requirement: Cohérence du code couleur sur l'écran du dossier
 
-L'en-tête de l'écran du dossier (`dossier_detail.html`) suit le même
+L'en-tête de l'écran du dossier (`dossier_detail.html`) MUST suivre le même
 code couleur que la liste : liseré gauche de 4 px aux couleurs du
 statut (jaune pour un dossier ghosté ou candidat au ghosting, bleu
 pour un dossier sans mouvement, vert pour un dossier en cours,
@@ -682,7 +729,7 @@ neutre pour un dossier fermé).
 ### Requirement: Icône de suppression sur chaque carte de dossier
 
 Chaque carte de dossier de la liste (écran « Dossiers », route « / »)
-porte une icône corbeille (🗑️) qui est un lien distinct vers la page
+MUST porter une icône corbeille (🗑️) qui est un lien distinct vers la page
 de confirmation de suppression de ce dossier. La carte conserve son
 lien principal vers l'écran du dossier et son code couleur de statut
 (demande 92) : l'icône n'altère ni le lien principal, ni le liseré,
@@ -722,7 +769,7 @@ du nom de la personne dans son en-tête.
 
 ### Requirement: Confirmation obligatoire avant suppression
 
-La suppression d'un dossier passe par une page de confirmation
+La suppression d'un dossier MUST passer par une page de confirmation
 dediée affichée en GET : elle rappelle la personne, la prestation,
 la date d'ouverture, l'état du dossier et le nombre d'événements
 qu'il contient, avec un avertissement d'irréversibilité. Aucune
@@ -748,7 +795,7 @@ suppression ne s'exécute depuis la liste en un seul clic.
 
 ### Requirement: Suppression en cascade du dossier et de ses événements
 
-La suppression confirmée (POST `/dossier/<id>/supprimer`) supprime
+La suppression confirmée (POST `/dossier/<id>/supprimer`) MUST supprimer
 définitivement le dossier **et tous les événements qui lui sont
 rattachés**, dans une même transaction. La personne liée au dossier
 est conservée, ainsi que ses autres dossiers et événements. La
@@ -792,8 +839,8 @@ toute écriture.
 
 ### Requirement: Préservation du dernier événement d'un dossier
 
-Un dossier DOIT toujours contenir au moins un événement : le dernier
-événement d'un dossier ne DOIT pas pouvoir être supprimé. Pour un
+Un dossier MUST toujours contenir au moins un événement : le dernier
+événement d'un dossier ne MUST pas pouvoir être supprimé. Pour un
 événement unique de son dossier, la page de confirmation de
 suppression n'offre aucun bouton de suppression et explique la règle ;
 le POST de suppression est refusé avec un message d'erreur explicite.
@@ -839,7 +886,7 @@ dans le dossier, et un événement sans dossier reste supprimable.
 
 ### Requirement: Bouton de modification d'un dossier
 
-Chaque dossier offre un accès direct à la modification de ses
+Chaque dossier MUST offrir un accès direct à la modification de ses
 informations (hors événements) : l'écran de détail d'un dossier porte
 une icône de modification ✏️ à côté de l'icône de suppression, et
 chaque carte de dossier de la liste des dossiers porte la même icône
@@ -868,7 +915,7 @@ de la carte vers l'écran du dossier, ni le liseré, ni les badges.
 ### Requirement: Surlignage au survol des boutons d'action d'un dossier
 
 Les icônes de suppression 🗑️ et de modification ✏️ d'un dossier
-DOIVENT présenter au survol (et au focus clavier `:focus-visible`)
+MUST présenter au survol (et au focus clavier `:focus-visible`)
 un surlignage net : pastille de fond arrondie de la palette
 officielle — jaune pour la suppression, bleu pour la modification —
 et léger agrandissement. Le surlignage s'applique aux icônes des
@@ -921,26 +968,32 @@ d'une carte, ni son liseré, ni ses badges.
 ### Requirement: Formulaire de modification d'un dossier (hors événements)
 
 Le formulaire de modification d'un dossier (route
-`/dossier/<id>/modifier`) permet de corriger les informations du
-dossier sans toucher aux événements. Il affiche deux blocs :
+`/dossier/<id>/modifier`) MUST permettre de corriger les informations
+du dossier sans toucher aux événements, dans deux blocs pré-remplis
+avec les valeurs actuelles.
 
-- **Personne** : le nom est figé (affiché, non modifiable — le dossier
-  ne peut pas être réaffecté à une autre personne) ; le téléphone,
-  l'email et le statut sont modifiables ;
-- **Prestation** : le nom et le détail sont modifiables.
+#### Scenario: Blocs et règles d'enregistrement du formulaire
 
-Les champs sont pré-remplis avec les valeurs actuelles. À
-l'enregistrement (POST) : la vérification d'origine s'applique comme à
-toute écriture ; le téléphone non vide doit rester unique parmi les
-autres personnes ; un nom ou un détail de prestation absent du
-référentiel est créé automatiquement (même règle que « + Dossier ») ;
-le statut d'une personne devenue cliente ne peut pas être ramené à
-« prospect » (passage client définitif). En cas de succès,
-l'utilisateurice est redirigée avec un bandeau de confirmation vers
-l'écran du dossier, ou vers la liste des dossiers quand le formulaire
-a été ouvert depuis l'icône d'une carte (`retour=liste`) ; en cas
-d'erreur, le formulaire est réaffiché avec les valeurs saisies et des
-messages par champ.
+- **WHEN** le formulaire est affiché puis enregistré (POST)
+- **THEN** il affiche deux blocs :
+
+  - **Personne** : le nom est figé (affiché, non modifiable — le dossier
+    ne peut pas être réaffecté à une autre personne) ; le téléphone,
+    l'email et le statut sont modifiables ;
+  - **Prestation** : le nom et le détail sont modifiables.
+
+- **AND** les champs sont pré-remplis avec les valeurs actuelles
+- **AND** à l'enregistrement, la vérification d'origine s'applique comme à
+  toute écriture ; le téléphone non vide doit rester unique parmi les
+  autres personnes ; un nom ou un détail de prestation absent du
+  référentiel est créé automatiquement (même règle que « + Dossier ») ;
+  le statut d'une personne devenue cliente ne peut pas être ramené à
+  « prospect » (passage client définitif)
+- **AND** en cas de succès, l'utilisateurice est redirigée avec un
+  bandeau de confirmation vers l'écran du dossier, ou vers la liste
+  des dossiers quand le formulaire a été ouvert depuis l'icône d'une
+  carte (`retour=liste`) ; en cas d'erreur, le formulaire est
+  réaffiché avec les valeurs saisies et des messages par champ
 
 #### Scenario: Accès et pré-remplissage
 
@@ -1015,19 +1068,27 @@ messages par champ.
 
 ### Requirement: Prestation du dossier (entité nom + détail)
 
-La prestation est une entité porteuse du couple (nom, détail) : chaque
-couple est une ligne unique du référentiel prestation (un nom sans
-détail reste une ligne valide). Le dossier référence ce couple — la
-prestation du dossier porte elle-même son détail, indépendamment des
-événements. La carte de dossier et l'en-tête de l'écran du dossier
-affichent le nom et le détail de la prestation du dossier. Les
-événements référencent le même couple : la prestation d'un événement
-est le couple (nom, détail) saisi. Une migration idempotente au
-démarrage transforme les données existantes : chaque événement reçoit
-le couple (sa prestation, son détail), chaque dossier reçoit le couple
-formé de sa prestation et du dernier détail connu de ses événements,
-et le référentiel `detail_prestation` est supprimé au profit des
-couples ; un second démarrage ne modifie rien.
+La prestation MUST être une entité porteuse du couple (nom, détail) :
+chaque couple est une ligne unique du référentiel prestation (un nom
+sans détail reste une ligne valide), référencé par le dossier et par
+les événements.
+
+#### Scenario: Portée du couple (nom, détail) et migration
+
+- **WHEN** un dossier ou un événement référence une prestation, ou que
+  l'application démarre sur une base existante
+- **THEN** le dossier référence ce couple — la prestation du dossier
+  porte elle-même son détail, indépendamment des événements
+- **AND** la carte de dossier et l'en-tête de l'écran du dossier
+  affichent le nom et le détail de la prestation du dossier
+- **AND** les événements référencent le même couple : la prestation
+  d'un événement est le couple (nom, détail) saisi
+- **AND** une migration idempotente au démarrage transforme les
+  données existantes : chaque événement reçoit le couple (sa
+  prestation, son détail), chaque dossier reçoit le couple formé de sa
+  prestation et du dernier détail connu de ses événements, et le
+  référentiel `detail_prestation` est supprimé au profit des couples ;
+  un second démarrage ne modifie rien
 
 #### Scenario: Affichage du détail depuis la prestation du dossier
 
@@ -1060,7 +1121,7 @@ couples ; un second démarrage ne modifie rien.
 
 Un dossier est **abouti** s'il est fermé et contient au moins un
 événement avec action photographe « Confirmation » ou « Paiement ».
-Toute personne d'un dossier abouti passe automatiquement en statut
+Toute personne d'un dossier abouti MUST passer automatiquement en statut
 « client » : sa `date_passage_client` reçoit la date de fermeture du
 dossier si elle n'est pas déjà renseignée. La date une fois inscrite
 n'est jamais écrasée, ni par un événement ultérieur, ni par un autre
@@ -1096,7 +1157,7 @@ dossier, ni par la réouverture du dossier.
 
 ### Requirement: Fermeture du dossier par l'action photographe « Paiement »
 
-Un événement avec action photographe « Paiement » ferme le dossier
+Un événement avec action photographe « Paiement » MUST fermer le dossier
 avec le motif « Confirmation », exactement comme l'action
 photographe « Confirmation » : la date de fermeture est la date de
 l'événement. La règle s'applique à l'ajout comme à la modification
@@ -1118,25 +1179,30 @@ d'événement.
 
 ### Requirement: Statut « client » définitif (cycle de vie prospect → client)
 
-La personne porte son statut stocké (« prospect » ou « client ») ; les
-événements ne portent plus de statut (la colonne disparaît de la table
-des événements, le champ « Statut » du formulaire d'événement est
-retiré — voir la capability `saisie-suivi`). Le statut évolue par :
+La personne MUST porter son statut stocké (« prospect » ou « client ») ;
+les événements ne portent plus de statut (la colonne disparaît de la
+table des événements, le champ « Statut » du formulaire d'événement est
+retiré — voir la capability `saisie-suivi`).
 
-- le **passage client automatique** : dès que `date_passage_client`
-  est renseignée (règles existantes du cycle de vie), le statut stocké
-  devient « client » — le passage en client est définitif, une cliente
-  ne redevient jamais « prospect » ;
-- la **modification manuelle** depuis le formulaire de modification
-  d'un dossier (voir le requirement « Formulaire de modification
-  d'un dossier (hors événements) »), sous la même règle de
-  définitivité.
+#### Scenario: Évolution du statut stocké et migration
 
-À la migration, chaque personne reçoit le statut de son dernier
-événement (ou « client » si `date_passage_client` est renseignée)
-avant que la colonne ne soit supprimée. Les classes et couleurs des
-étiquettes (`badge-client`, `badge-prospect`, statut inconnu) sont
-inchangées.
+- **WHEN** le statut d'une personne évolue ou que la base est migrée
+- **THEN** le statut évolue par :
+
+  - le **passage client automatique** : dès que `date_passage_client`
+    est renseignée (règles existantes du cycle de vie), le statut stocké
+    devient « client » — le passage en client est définitif, une cliente
+    ne redevient jamais « prospect » ;
+  - la **modification manuelle** depuis le formulaire de modification
+    d'un dossier (voir le requirement « Formulaire de modification
+    d'un dossier (hors événements) »), sous la même règle de
+    définitivité.
+
+- **AND** à la migration, chaque personne reçoit le statut de son dernier
+  événement (ou « client » si `date_passage_client` est renseignée)
+  avant que la colonne ne soit supprimée
+- **AND** les classes et couleurs des étiquettes (`badge-client`,
+  `badge-prospect`, statut inconnu) sont inchangées
 
 #### Scenario: Cliente malgré un dernier événement « prospect »
 
@@ -1169,19 +1235,24 @@ inchangées.
 ### Requirement: Reprise des données existantes (cycle de vie)
 
 Au démarrage de l'application, après le rattachement des orphelins,
-une passe idempotente applique rétroactivement les règles du cycle
-de vie :
+une passe idempotente MUST appliquer rétroactivement les règles du
+cycle de vie ; un second démarrage ne modifie rien.
 
-1. tout dossier ouvert contenant un événement avec action
-   photographe « Confirmation » ou « Paiement » est fermé avec le
-   motif « Confirmation », daté du premier de ces événements
-   (ordre chronologique, puis ordre de saisie) ;
-2. toute personne d'un dossier abouti reçoit
-   `date_passage_client = fermeture_date` du dossier si sa date
-   n'est pas déjà renseignée.
+#### Scenario: Règles appliquées par la passe de reprise
 
-Un second démarrage ne modifie rien : les fermetures déjà posées et
-les dates déjà inscrites sont conservées.
+- **WHEN** la passe de reprise s'exécute
+- **THEN** elle applique :
+
+  1. tout dossier ouvert contenant un événement avec action
+     photographe « Confirmation » ou « Paiement » est fermé avec le
+     motif « Confirmation », daté du premier de ces événements
+     (ordre chronologique, puis ordre de saisie) ;
+  2. toute personne d'un dossier abouti reçoit
+     `date_passage_client = fermeture_date` du dossier si sa date
+     n'est pas déjà renseignée.
+
+- **AND** les fermetures déjà posées et les dates déjà inscrites sont
+  conservées
 
 #### Scenario: Fermeture rétroactive d'un dossier payé
 
@@ -1216,11 +1287,11 @@ les dates déjà inscrites sont conservées.
 
 Sur l'écran de détail d'un dossier (`/dossier/<id>`), la liste
 « Événements du dossier » n'affiche plus de lien « Modifier » en bout
-de ligne. Chaque ligne d'événement DOIT être elle-même l'accès à la
+de ligne. Chaque ligne d'événement MUST être elle-même l'accès à la
 modification : un clic n'importe où sur la ligne ouvre le formulaire
 de modification de cet événement (`/evenements/<id>/modifier`). La
 suppression d'un événement reste proposée dans la colonne d'actions,
-et son clic ne DOIT PAS ouvrir la modification.
+et son clic ne MUST PAS ouvrir la modification.
 
 #### Scenario: Clic sur une ligne d'événement
 
@@ -1257,13 +1328,13 @@ et son clic ne DOIT PAS ouvrir la modification.
 
 ### Requirement: Signal visuel et accessibilité de la ligne cliquable
 
-Chaque ligne d'événement cliquable DOIT être signalée comme telle :
+Chaque ligne d'événement cliquable MUST être signalée comme telle :
 curseur pointeur et surlignage net au survol, ainsi qu'au focus clavier
 (`:focus-visible`), avec retour à l'état repos hors interaction. La
-navigation clavier vers la modification DOIT rester possible depuis
+navigation clavier vers la modification MUST rester possible depuis
 chaque ligne, avec un libellé accessible décrivant l'action. Le reste de
 l'écran (en-tête du dossier, icônes ✏️/🗑️ du dossier, formulaire
-d'ajout, retours contextuels du formulaire de modification) DOIT rester
+d'ajout, retours contextuels du formulaire de modification) MUST rester
 inchangé.
 
 #### Scenario: Surlignage au survol et au focus
@@ -1290,15 +1361,22 @@ inchangé.
 ### Requirement: Déroulante unique des prestations sur les formulaires de dossier
 
 Les formulaires de dossier (création « + Dossier » et modification)
-proposent une **seule déroulante « Prestation »** listant les
-prestations actives : chaque prestation y porte un libellé calculé —
-« Nom — Détails » si le nom et le détail sont définis, « Nom » seul
-sinon (jamais « Nom — non défini »). La valeur choisie MUST être le
-couple enregistré sur le dossier ; les déroulantes séparées « Nom » et
-« Détail » disparaissent. Quand aucun couple n'est stocké ni saisi
-(creation vierge, dossier sans prestation), la déroulante sélectionne
-par défaut la valeur obligatoire « prestation non définie », et
-l'option vide « — » n'est plus proposée.
+MUST proposer une **seule déroulante « Prestation »** listant les
+prestations actives ; la valeur choisie MUST être le couple enregistré
+sur le dossier, et les déroulantes séparées « Nom » et « Détail »
+disparaissent.
+
+#### Scenario: Libellés calculés et défauts de la déroulante
+
+- **WHEN** la déroulante « Prestation » d'un formulaire de dossier est
+  affichée
+- **THEN** chaque prestation y porte un libellé calculé —
+  « Nom — Détails » si le nom et le détail sont définis, « Nom » seul
+  sinon (jamais « Nom — non défini »)
+- **AND** quand aucun couple n'est stocké ni saisi (creation vierge,
+  dossier sans prestation), la déroulante sélectionne par défaut la
+  valeur obligatoire « prestation non définie », et l'option vide
+  « — » n'est plus proposée
 
 #### Scenario: Libellés calculés de la liste
 

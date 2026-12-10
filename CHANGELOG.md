@@ -119,6 +119,9 @@ Chaque version est documentée avec ses principales fonctionnalités, correction
 - **Versionnement du package** : nouvelle fiche technique « Versionnement du package » expliquant comment la version est dérivée des tags git jusqu'à l'affichage dans l'interface 📖
   *À destination des personnes qui maintiennent l'application : schémas de version, chaîne de résolution et piège du tiret à éviter*
 
+- **Conformité RFC 2119 des spécifications** : les 15 spécifications OpenSpec passent désormais la validation stricte — chaque exigence porte le mot-clé MUST et tient en une phrase, le détail étant déplacé dans des scénarios WHEN/THEN 📖
+  *127 avertissements résorbés sans aucun changement de comportement : les 119 exigences sont conservées, 40 nouveaux scénarios reprennent mot pour mot le détail retiré des descriptions, et aucune information n'est perdue*
+
 ---
 
 ## 🎉 **1.0.0** *(05 décembre 2026)*
