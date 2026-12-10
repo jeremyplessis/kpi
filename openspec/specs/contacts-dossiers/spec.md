@@ -176,13 +176,14 @@ rattaché, et l'utilisateurice est redirigée vers l'écran du dossier.
     défaut ; une valeur inconnue déclenche la saisie guidée du détail.
     Le couple (nom, détail) est enregistré sur le dossier.
   - **Premier événement (obligatoire)** : date (défaut : date du jour),
-    action du contact (défaut : Demande), canal du contact (défaut :
-    « canal non défini »), provenance (défaut : « provenance non
-    définie »), action photographe (défaut : « action non définie »),
-    canal de réponse (défaut : « canal non défini »), commentaire
-    (vide). Les validations actuelles s'appliquent (listes fermées,
-    origine vérifiée) ; l'option « — » n'est plus proposée par ces
-    listes.
+    action du contact (défaut : « Demande », liste
+    « Actions du contact »), canal du contact (défaut : « canal non
+    défini »), provenance (défaut : « provenance non définie »),
+    action photographe (défaut : « Réponse », liste « Actions de la
+    photographe »), canal de réponse (défaut : « canal non défini »),
+    commentaire (vide). Les validations actuelles s'appliquent
+    (listes fermées, origine vérifiée) ; l'option « — » n'est plus
+    proposée par ces listes.
 
 #### Scenario: Personne nouvelle avec premier événement
 
@@ -234,7 +235,7 @@ rattaché, et l'utilisateurice est redirigée vers l'écran du dossier.
   contact » et « Canal de réponse » sélectionnent
   « canal non défini », « Provenance » sélectionne
   « provenance non définie » et « Action de la photographe »
-  sélectionne « action non définie »
+  sélectionne « Réponse »
 - **AND** « Statut » sélectionne « prospect » et ne propose plus
   « — »
 

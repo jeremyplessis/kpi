@@ -13,8 +13,9 @@ des événements existants est ainsi protégée.
 ### Requirement: Retrait interdit pour une valeur utilisée (D75)
 
 Une valeur d'un référentiel (canal, provenance, statut_contact,
-prestation, action) MUST être interdite de retrait de sa liste tant
-qu'au moins un événement du suivi ou un dossier l'utilise.
+prestation, action_contact, action_photographe) MUST être interdite de
+retrait de sa liste tant qu'au moins un événement du suivi ou un
+dossier l'utilise.
 
 #### Scenario: Assiette de la protection
 
@@ -25,7 +26,9 @@ qu'au moins un événement du suivi ou un dossier l'utilise.
 - **AND** le compteur d'utilisation s'appuie sur
   `COLONNES_UTILISATION` (toutes les colonnes de `suivi_activite` qui
   référencent la table concernée, ex. `canal_id` et `canal2_id` pour
-  `canal`, et `prestation_id` pour `prestation`), complété pour
+  `canal`, `action_public_id` pour `action_contact`,
+  `action_photographe_id` pour `action_photographe`, et
+  `prestation_id` pour `prestation`), complété pour
   `prestation` par la colonne `dossier.prestation_id`
 - **AND** le référentiel `detail_prestation` n'existe plus : le
   détail fait partie de la valeur de prestation
@@ -75,6 +78,16 @@ qu'au moins un événement du suivi ou un dossier l'utilise.
 - **THEN** `compter_utilisation("canal", "mail")` retourne 2
 - **AND** le retrait de « mail » est refusé
 
+#### Scenario: Une action comptée dans sa seule liste
+
+- **GIVEN** la valeur « Devis » existe dans `action_contact`
+  (utilisée par un événement) et dans `action_photographe`
+  (utilisée par aucun événement)
+- **WHEN** les compteurs d'utilisation des deux listes sont évalués
+- **THEN** `compter_utilisation("action_contact", "Devis")` retourne 1
+  (retrait refusé) et `compter_utilisation("action_photographe",
+  "Devis")` retourne 0 (retrait autorisé)
+
 #### Scenario: Une prestation utilisée par un dossier seul
 
 - **WHEN** un dossier référence le couple (« Mariage », « Château »)
@@ -117,8 +130,9 @@ reste autorisé.
 
 #### Scenario: Renommage d'une valeur obligatoire autorisé
 
-- **WHEN** l'utilisatrice renomme la valeur obligatoire « non définie » de
-  la liste des actions
+- **WHEN** l'utilisatrice renomme la valeur obligatoire « Demande » de
+  la liste « Actions du contact » (ou « Réponse » de la liste
+  « Actions de la photographe »)
 - **THEN** le renommage est accepté et la valeur reste obligatoire
   (toujours active, toujours impossible à retirer)
 
@@ -281,3 +295,43 @@ ligne de prestation : elle MUST ouvrir la correction du **nom** et du
 - **WHEN** la correction saisit un nom ou un détail contenant « — »
 - **THEN** la demande est refusée avec un message d'erreur explicitant
   que le nom et le détail ne peuvent pas contenir le séparateur
+### Requirement: Deux sections d'actions sur la page « Listes »
+
+La page « Listes » présente deux sections d'actions indépendantes —
+« Actions du contact » (référentiel `action_contact`, colonne
+« Action du contact » du suivi) et « Actions de la photographe »
+(référentiel `action_photographe`, colonne « Action de la
+photographe ») — chacune MUST proposer ajout, renommage et retrait de
+ses valeurs ; l'ancienne section unique « Actions » disparaît.
+
+#### Scenario: Affichage des deux sections
+
+- **GIVEN** la valeur « Devis » active dans les deux listes,
+  « Demande » obligatoire dans « Actions du contact » et
+  « Réponse » obligatoire dans « Actions de la photographe »
+- **WHEN** la page `/listes` est affichée
+- **THEN** la section « Actions du contact » liste « Devis » et
+  « Demande », la section « Actions de la photographe » liste
+  « Devis » et « Réponse »
+- **AND** « Demande » et « Réponse » portent le badge « obligatoire »
+  et leur bouton « Retirer » est désactivé
+- **AND** aucune section unique « Actions » n'apparaît
+
+#### Scenario: Ajout dans une liste d'actions
+
+- **WHEN** l'utilisatrice ajoute « Relance » dans la section
+  « Actions de la photographe »
+- **THEN** la valeur est créée active dans `action_photographe`
+  uniquement et apparaît dans les suggestions de « Action de la
+  photographe » des formulaires
+
+#### Scenario: Retrait dans une liste d'actions
+
+- **GIVEN** « Devis » inactive dans `action_contact` n'est utilisée
+  par aucun événement en colonne contact
+- **WHEN** l'utilisatrice retire « Devis » de la section
+  « Actions du contact »
+- **THEN** la valeur disparaît de la section et des suggestions de
+  « Action du contact »
+- **AND** « Devis » reste présente dans la section « Actions de la
+  photographe »
