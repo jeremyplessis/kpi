@@ -8,7 +8,10 @@ Le lanceur `KPI.command` met automatiquement à jour le code (git pull) et les d
 
 ### Requirement: Mise à jour du code depuis le dépôt distant
 
-Au lancement de `KPI.command`, si le dossier du projet est un dépôt git ayant un remote `origin`, le script vérifie si la branche courante est en retard et exécute `git pull --ff-only` avant de lancer l'application, puis se ré-exécute une fois.
+Au lancement de `KPI.command`, si le dossier du projet est un dépôt git
+ayant un remote `origin`, le script MUST vérifier si la branche courante
+est en retard, MUST exécuter `git pull --ff-only` avant de lancer
+l'application, puis MUST se ré-exécuter une fois.
 
 #### Scenario: La branche courante est en retard
 
@@ -17,42 +20,53 @@ Au lancement de `KPI.command`, si le dossier du projet est un dépôt git ayant 
 
 #### Scenario: Le code local est à jour
 
+- **WHEN** `git fetch origin` n'indique aucun commit absent de `HEAD`
 - **THEN** aucun `git pull` ni ré-exécution n'a lieu, l'application démarre directement
 
 #### Scenario: Pas d'upstream configuré
 
+- **WHEN** la branche courante n'a pas de branche amont configurée
 - **THEN** le script utilise `origin/<branche-courante>` ; si inexistante, la vérification est ignorée sans erreur
 
 #### Scenario: Hors ligne ou remote injoignable
 
+- **WHEN** `git fetch origin` échoue (pas de réseau, remote injoignable)
 - **THEN** un avertissement est affiché et le script poursuit avec le code local
 
 #### Scenario: Arbre de travail sale
 
+- **WHEN** l'arbre de travail contient des modifications non validées
 - **THEN** un avertissement est affiché et le script poursuit sans ré-exécution
 
 #### Scenario: Dossier hors dépôt git
 
+- **WHEN** le dossier du projet n'est pas un dépôt git
 - **THEN** la vérification git est ignorée silencieusement
 
 ### Requirement: Mise à jour des dépendances de l'environnement virtuel
 
-Si le hash SHA-256 de `pyproject.toml` diffère du stamp `.venv/kpi-pyproject.sha256`, le script exécute `.venv/bin/pip install -e . --quiet` puis réécrit le stamp.
+Si le hash SHA-256 de `pyproject.toml` diffère du stamp
+`.venv/kpi-pyproject.sha256`, le script MUST exécuter
+`.venv/bin/pip install -e . --quiet` puis MUST réécrire le stamp.
 
 #### Scenario: pyproject.toml a changé
 
+- **WHEN** le hash SHA-256 de `pyproject.toml` diffère du stamp
 - **THEN** `pip install -e .` est exécuté, le stamp réécrit, l'application démarre après
 
 #### Scenario: Dépendances déjà à jour
 
+- **WHEN** le stamp correspond au hash SHA-256 courant de `pyproject.toml`
 - **THEN** aucune commande pip n'est exécutée
 
 #### Scenario: Environnement virtuel absent
 
+- **WHEN** `.venv` n'existe pas au lancement
 - **THEN** le venv est créé, les dépendances installées, le stamp écrit
 
 #### Scenario: Échec de l'installation pip
 
+- **WHEN** `.venv/bin/pip install -e . --quiet` échoue
 - **THEN** un avertissement est affiché et le script poursuit
 
 ### Requirement: Ordre des opérations

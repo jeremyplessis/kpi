@@ -12,14 +12,32 @@ des événements existants est ainsi protégée.
 
 ### Requirement: Retrait interdit pour une valeur utilisée (D75)
 
-Une valeur d'un référentiel (canal, provenance, statut_contact,\nprestation, action) **ne peut pas être retirée** de sa liste tant\nqu'au moins un événement du suivi ou un dossier l'utilise. Les\nvaleurs de prestation sont des couples (nom, détail) — une ligne de\nprestation est utilisée si un événement ou un dossier la référence.\nLe compteur d'utilisation s'appuie sur `COLONNES_UTILISATION`\n(toutes les colonnes de `suivi_activite` qui référencent la table\nconcernée, ex. `canal_id` et `canal2_id` pour `canal`, et\n`prestation_id` pour `prestation`), complété pour `prestation` par la\ncolonne `dossier.prestation_id`. Le référentiel `detail_prestation`\nn'existe plus : le détail fait partie de la valeur de prestation.
+Une valeur d'un référentiel (canal, provenance, statut_contact,
+prestation, action) MUST être interdite de retrait de sa liste tant
+qu'au moins un événement du suivi ou un dossier l'utilise.
 
-La protection existe à deux niveaux :
+#### Scenario: Assiette de la protection
 
-- `ReferentielRepository.retirer()` lève `ValeurUtiliseeError` si la valeur
-  est utilisée (garde-fou applicable à toute couche) ;
-- la route `POST /listes/retirer` refuse le retrait avec un message
-  d'erreur explicite et n'écrit aucun changement en base.
+- **WHEN** une demande de retrait est évaluée
+- **THEN** les valeurs de prestation sont des couples (nom, détail) —
+  une ligne de prestation est utilisée si un événement ou un dossier
+  la référence
+- **AND** le compteur d'utilisation s'appuie sur
+  `COLONNES_UTILISATION` (toutes les colonnes de `suivi_activite` qui
+  référencent la table concernée, ex. `canal_id` et `canal2_id` pour
+  `canal`, et `prestation_id` pour `prestation`), complété pour
+  `prestation` par la colonne `dossier.prestation_id`
+- **AND** le référentiel `detail_prestation` n'existe plus : le
+  détail fait partie de la valeur de prestation
+
+#### Scenario: Protection à deux niveaux
+
+- **WHEN** une valeur utilisée fait l'objet d'une demande de retrait
+- **THEN** `ReferentielRepository.retirer()` lève
+  `ValeurUtiliseeError` si la valeur est utilisée (garde-fou
+  applicable à toute couche)
+- **AND** la route `POST /listes/retirer` refuse le retrait avec un
+  message d'erreur explicite et n'écrit aucun changement en base
 
 #### Scenario: Retrait refusé côté web pour une valeur utilisée
 
@@ -185,18 +203,27 @@ séparateur « — » MUST être refusé, de même qu'un détail le contenant.
 ### Requirement: Modification d'une prestation (nom, détail et fusion)
 
 La page « Listes » propose une icône de modification ✏️ sur chaque
-ligne de prestation : elle ouvre la correction du **nom** et du
-**détail** de la prestation sélectionnée, cette ligne seulement — les
-autres prestations portant le même nom ou le même détail ne changent
-pas. Le détail peut être laissé vide : il vaut alors « non défini »
-(l'absence de détail). Quand le couple cible existe déjà — actif ou
-retiré —, la correction MUST fusionner : les dossiers et événements du
-couple source migrent vers le couple cible, la cible est réactivée si
-besoin et la ligne source disparaît. La correction MUST être refusée
-si la source est la prestation obligatoire (fusion d'une valeur
-obligatoire interdite), ou si le nom (requis) ou le détail contient le
-séparateur « — » ; le détail « non défini » MUST être normalisé en
-absence de détail.
+ligne de prestation : elle MUST ouvrir la correction du **nom** et du
+**détail** de la prestation sélectionnée, cette ligne seulement.
+
+#### Scenario: Règles de la correction
+
+- **WHEN** la correction du nom et du détail d'une prestation est
+  demandée
+- **THEN** les autres prestations portant le même nom ou le même
+  détail ne changent pas
+- **AND** le détail peut être laissé vide : il vaut alors « non
+  défini » (l'absence de détail)
+- **AND** quand le couple cible existe déjà — actif ou retiré —, la
+  correction MUST fusionner : les dossiers et événements du couple
+  source migrent vers le couple cible, la cible est réactivée si
+  besoin et la ligne source disparaît
+- **AND** la correction MUST être refusée si la source est la
+  prestation obligatoire (fusion d'une valeur obligatoire
+  interdite), ou si le nom (requis) ou le détail contient le
+  séparateur « — »
+- **AND** le détail « non défini » MUST être normalisé en absence de
+  détail
 
 #### Scenario: Correction du nom et du détail d'une prestation
 

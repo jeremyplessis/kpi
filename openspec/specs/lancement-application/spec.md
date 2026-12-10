@@ -12,11 +12,12 @@ rend le déplacement du dossier transparent pour l'utilisatrice.
 
 ### Requirement: Le lanceur s'appuie sur uv
 
-`KPI.command` utilise uv pour obtenir et maintenir l'environnement virtuel
-`.venv` : la commande `uv sync` (dépendances d'exécution uniquement) crée,
-met à jour ou répare l'environnement à chaque lancement. La mise à jour du
-code (`git fetch` borné + `git pull --ff-only`, ré-exécution du script,
-`KPI_SANS_MISE_A_JOUR=1`) précède la synchronisation.
+Le lanceur `KPI.command` MUST s'appuyer sur uv pour obtenir et maintenir
+l'environnement virtuel `.venv` : `uv sync` (dépendances d'exécution
+uniquement) crée, met à jour ou répare l'environnement à chaque lancement,
+et la mise à jour du code (`git fetch` borné + `git pull --ff-only`,
+ré-exécution du script, `KPI_SANS_MISE_A_JOUR=1`) MUST précéder la
+synchronisation.
 
 #### Scenario: Premier lancement (pas de .venv)
 
@@ -30,27 +31,26 @@ code (`git fetch` borné + `git pull --ff-only`, ré-exécution du script,
 
 ### Requirement: uv est installé automatiquement s'il est absent
 
-Si uv n'est pas présent sur la machine (PATH, `~/.local/bin`, `~/.cargo/bin`),
-`KPI.command` exécute l'installateur officiel autonome
-(`curl -LsSf https://astral.sh/uv/install.sh | sh`), augmente son PATH avec
-les emplacements d'installation, relance la localisation, puis poursuit le
-lancement normalement. L'installation échouée (hors ligne, pas de `curl`)
-produit un message avec la commande à jouer manuellement et un arrêt propre,
-sans lancement de l'application ; le message précise qu'un simple
-relancement de `KPI.command` une fois en ligne rejouera l'installation
-automatiquement.
+Si uv n'est pas présent sur la machine (PATH, `~/.local/bin`,
+`~/.cargo/bin`), `KPI.command` MUST exécuter l'installateur officiel
+autonome, augmenter son PATH des emplacements d'installation, relancer
+la localisation, puis poursuivre le lancement normalement.
 
 #### Scenario: uv absent, installation réussie
 
 - **WHEN** `KPI.command` est lancé et uv est absent de la machine
-- **THEN** l'installateur officiel est exécuté, uv est localisé dans son
-  emplacement d'installation, puis `uv sync` et l'application démarrent
+- **THEN** l'installateur officiel autonome
+  (`curl -LsSf https://astral.sh/uv/install.sh | sh`) est exécuté, le PATH
+  du script est augmenté des emplacements d'installation, uv est localisé,
+  puis `uv sync` et l'application démarrent
 
 #### Scenario: uv absent, installation impossible
 
-- **WHEN** l'installateur officiel échoue (hors ligne)
-- **THEN** le script affiche la commande d'installation manuelle, n'exécute
-  aucun lancement, et s'arrête proprement
+- **WHEN** l'installateur officiel échoue (hors ligne, pas de `curl`)
+- **THEN** un message affiche la commande à jouer manuellement et le
+  script s'arrête proprement, sans lancement de l'application
+- **AND** le message précise qu'un simple relancement de `KPI.command`
+  une fois en ligne rejouera l'installation automatiquement
 
 #### Scenario: uv absent du PATH mais déjà installé
 
@@ -59,9 +59,10 @@ automatiquement.
 
 ### Requirement: Le lanceur survit au déplacement du dossier
 
-Un virtualenv déplacé (shebang obsolète dans `.venv/bin/kpi`) est détecté et
-réparé par `uv sync` sans intervention manuelle : l'environnement invalide
-est reconstruit et l'application démarre depuis le nouvel emplacement.
+Un virtualenv déplacé (shebang obsolète dans `.venv/bin/kpi`) MUST être
+détecté et réparé par `uv sync` sans intervention manuelle :
+l'environnement invalide est reconstruit et l'application démarre depuis
+le nouvel emplacement.
 
 #### Scenario: Dossier déplacé
 
@@ -79,9 +80,9 @@ est reconstruit et l'application démarre depuis le nouvel emplacement.
 
 ### Requirement: KPI_SANS_MISE_A_JOUR ne désactive que la mise à jour du code
 
-La variable `KPI_SANS_MISE_A_JOUR=1` désactive le `git pull` mais pas la
-synchronisation uv, qui reste le seul moyen d'obtenir un environnement
-utilisable au premier lancement.
+La variable `KPI_SANS_MISE_A_JOUR=1` MUST désactiver le `git pull` mais
+pas la synchronisation uv, qui reste le seul moyen d'obtenir un
+environnement utilisable au premier lancement.
 
 #### Scenario: Mise à jour désactivée
 
@@ -90,14 +91,18 @@ utilisable au premier lancement.
 
 ### Requirement: Tests automatisés du lanceur
 
-`tests/test_lanceur.py` exécute le vrai `KPI.command` dans un clone temporaire
-avec un faux binaire `uv` journalisant ses appels, un `$HOME` isolé et un faux
-`curl`, sans jamais toucher au dépôt ni au venv réels. Les scénarios couverts :
-uv absent (installation automatique simulée et échec d'installation), premier
-lancement, lancements répétés, repli hors ligne, déplacement simulé,
-comportement git inchangé.
+`tests/test_lanceur.py` MUST exécuter le vrai `KPI.command` dans un clone
+temporaire avec un faux binaire `uv` journalisant ses appels, un `$HOME`
+isolé et un faux `curl`, sans jamais toucher au dépôt ni au venv réels.
 
 #### Scenario: Harnais isolé
 
 - **WHEN** les tests du lanceur s'exécutent
 - **THEN** aucune commande n'est exécutée contre le vrai `.venv` du projet
+
+#### Scenario: Scénarios couverts par le harnais
+
+- **WHEN** la suite du lanceur s'exécute
+- **THEN** elle couvre : uv absent (installation automatique simulée et
+  échec d'installation), premier lancement, lancements répétés, repli
+  hors ligne, déplacement simulé et comportement git inchangé

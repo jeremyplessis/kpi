@@ -8,7 +8,13 @@ L'écran de saisie du suivi d'activité garantit l'hygiène des données : les a
 
 ### Requirement: Liste fermée pour le référentiel `action` à la saisie web
 
-Lors de l'enregistrement d'un événement via le formulaire web, les champs `action_public` et `action_photographe` doivent contenir une valeur **active** du référentiel `action`. Une valeur inconnue est refusée : le formulaire est réaffiché avec un message d'erreur, aucune ligne n'est enregistrée, aucune valeur n'est créée dans le référentiel. L'import initial depuis le classeur Excel conserve la création automatique des valeurs inconnues.
+Lors de l'enregistrement d'un événement via le formulaire web, les
+champs `action_public` et `action_photographe` MUST contenir une valeur
+**active** du référentiel `action` : une valeur inconnue est refusée
+(formulaire réaffiché avec un message d'erreur, aucune ligne
+enregistrée, aucune valeur créée dans le référentiel), et l'import
+initial depuis le classeur Excel conserve la création automatique des
+valeurs inconnues.
 
 #### Scenario: Saisie d'une action inconnue
 
@@ -34,7 +40,11 @@ Lors de l'enregistrement d'un événement via le formulaire web, les champs `act
 
 ### Requirement: Nettoyage des valeurs one-shot du référentiel `action`
 
-Les valeurs du référentiel `action` utilisées par un seul événement et manifestement saisies pour une seule occasion (ex. « rdv programmé 20/02 », « Ghost ») sont retirées de la liste (`actif = 0`). Les événements qui les référencent restent inchangés et continuent d'afficher la valeur.
+Les valeurs du référentiel `action` utilisées par un seul événement
+et manifestement saisies pour une seule occasion (ex. « rdv programmé
+20/02 », « Ghost ») MUST être retirées de la liste (`actif = 0`), les
+événements qui les référencent restant inchangés et continuant
+d'afficher la valeur.
 
 #### Scenario: Retrait d'une valeur one-shot
 
@@ -45,11 +55,11 @@ Les valeurs du référentiel `action` utilisées par un seul événement et mani
 ### Requirement: Champ Statut absent du formulaire d'événement
 
 Le formulaire d'événement — ajout (`/evenements`), modification
-(`/evenements/{id}/modifier`) et ré-affichage après erreur — ne comporte
-pas de champ « Statut » : les événements ne portent plus de statut. Le
-statut d'une personne se gère sur la personne (formulaire « + Dossier »
-à la création, formulaire de modification du dossier ensuite — voir la
-capability `contacts-dossiers`).
+(`/evenements/{id}/modifier`) et ré-affichage après erreur — MUST être
+dépourvu de champ « Statut » : les événements ne portent plus de
+statut, le statut d'une personne se gère sur la personne (formulaire
+« + Dossier » à la création, formulaire de modification du dossier
+ensuite — voir la capability `contacts-dossiers`).
 
 #### Scenario: Ajout d'un événement
 
@@ -66,15 +76,21 @@ capability `contacts-dossiers`).
 ### Requirement: Champ Dossier absent du formulaire d'événement
 
 Le formulaire d'événement — ajout (`/evenements`), modification
-(`/evenements/{id}/modifier`) et ré-affichage après erreur — ne comporte
-pas de champ « Dossier » : le rattachement au dossier n'est pas une
-information de saisie. À l'ajout, l'événement est toujours créé depuis
-l'écran d'un dossier et y est rattaché ; il n'existe plus de saisie
-« sans dossier précisé » depuis le web (les règles automatiques
-d'ouverture et de rattachement restent la règle de l'import initial et
-du rattachement rétroactif — voir la capability `contacts-dossiers`).
-À la modification, le dossier stocké de l'événement est conservé tel
-quel.
+(`/evenements/{id}/modifier`) et ré-affichage après erreur — MUST être
+dépourvu de champ « Dossier » : le rattachement au dossier n'est pas
+une information de saisie.
+
+#### Scenario: Rattachement implicite et conservation du dossier
+
+- **WHEN** un événement est ajouté ou modifié depuis le formulaire web
+- **THEN** à l'ajout, l'événement est toujours créé depuis l'écran
+  d'un dossier et y est rattaché ; il n'existe plus de saisie
+  « sans dossier précisé » depuis le web (les règles automatiques
+  d'ouverture et de rattachement restent la règle de l'import initial
+  et du rattachement rétroactif — voir la capability
+  `contacts-dossiers`)
+- **AND** à la modification, le dossier stocké de l'événement est
+  conservé tel quel
 
 #### Scenario: Ajout d'un événement
 
@@ -110,16 +126,23 @@ quel.
 ### Requirement: Pré-remplissage du formulaire pour une personne existante
 
 Quand la page de saisie est ouverte depuis l'écran d'un dossier, les
-champs canal, provenance et canal de réponse sont pré-remplis avec les
-valeurs du **dernier événement** de la personne du dossier (dernier au
-sens date puis ordre de saisie). La date vaut aujourd'hui et le
-commentaire est vide ; l'action du contact vaut « Demande » ; les champs
-sans valeur reprise prennent leur valeur obligatoire par défaut
-(« canal non défini » pour les canaux, « provenance non définie » pour
-la provenance et « action non définie » pour l'action de la photographe), et aucune liste du formulaire ne propose
-l'option « — ». La personne, le téléphone, l'email et la prestation ne
-sont plus pré-remplis : ces champs n'existent plus dans le formulaire
-d'événement (portés par le dossier).
+champs canal, provenance et canal de réponse MUST être pré-remplis avec
+les valeurs du **dernier événement** de la personne du dossier (dernier
+au sens date puis ordre de saisie).
+
+#### Scenario: Valeurs par défaut des champs non repris
+
+- **WHEN** la page de saisie est ouverte depuis l'écran d'un dossier
+- **THEN** la date vaut aujourd'hui et le commentaire est vide
+- **AND** l'action du contact vaut « Demande »
+- **AND** les champs sans valeur reprise prennent leur valeur
+  obligatoire par défaut (« canal non défini » pour les canaux,
+  « provenance non définie » pour la provenance et « action non
+  définie » pour l'action de la photographe), et aucune liste du
+  formulaire ne propose l'option « — »
+- **AND** la personne, le téléphone, l'email et la prestation ne sont
+  plus pré-remplis : ces champs n'existent plus dans le formulaire
+  d'événement (portés par le dossier)
 
 #### Scenario: Enchaînement sur la même personne
 
@@ -148,14 +171,20 @@ d'événement (portés par le dossier).
 
 ### Requirement: Pas de doublon de personne à la saisie
 
-Deux noms qui ne diffèrent que par la casse, les accents ou les espaces
-sont considérés comme la même personne. Cette règle s'applique aux
+Deux noms qui ne diffèrent que par la casse, les accents ou les
+espaces MUST être considérés comme la même personne dans les
 formulaires de dossier (« + Dossier » à la création, modification du
-dossier ensuite) : si le nom saisi (normalisé) correspond à une personne
-active existante, c'est cette personne qui est utilisée, aucune nouvelle
-ligne n'est créée dans `personne`, et l'utilisateurice en est informée.
-Le formulaire d'événement ne saisit plus de nom : il ne crée ni ne
-réutilise aucune personne.
+dossier ensuite).
+
+#### Scenario: Comportement de la normalisation et périmètre
+
+- **WHEN** le nom saisi (normalisé) dans un formulaire de dossier
+  correspond à une personne active existante
+- **THEN** c'est cette personne qui est utilisée, aucune nouvelle
+  ligne n'est créée dans `personne`, et l'utilisateurice en est
+  informée
+- **AND** le formulaire d'événement ne saisit plus de nom : il ne
+  crée ni ne réutilise aucune personne
 
 #### Scenario: Nom saisi avec casse différente
 
@@ -178,7 +207,12 @@ réutilise aucune personne.
 
 ### Requirement: Index sur les colonnes de filtre de `suivi_activite`
 
-La table `suivi_activite` comporte des index sur `prestation_id`, `canal_id`, `canal2_id`, `provenance_id`, `action_public_id` et `action_photographe_id`. Les colonnes `statut_contact_id` et `detail_prestation_id` n'existent plus (le statut migre vers `personne`, le détail vers la prestation). La création est idempotente (réouverture de la base ne recrée rien).
+La table `suivi_activite` MUST comporter des index sur
+`prestation_id`, `canal_id`, `canal2_id`, `provenance_id`,
+`action_public_id` et `action_photographe_id` ; les colonnes
+`statut_contact_id` et `detail_prestation_id` n'existent plus (le
+statut migre vers `personne`, le détail vers la prestation) et la
+création est idempotente (réouverture de la base ne recrée rien).
 
 #### Scenario: Ouverture d'une base existante
 
@@ -190,14 +224,21 @@ La table `suivi_activite` comporte des index sur `prestation_id`, `canal_id`, `c
 
 L'écran de formulaire d'événement — qu'il s'agisse de l'ajout
 (`/evenements`), de la modification (`/evenements/{id}/modifier`) ou
-du ré-affichage après erreur de validation — occupe toute la largeur
-de l'interface : la carte du formulaire s'étend sur l'ensemble du
-conteneur de page (largeur maximale de la charte, 1240 px). Les
-grilles internes de champs s'organisent automatiquement sur
-plusieurs colonnes selon la largeur disponible. L'ancienne disposition
-à deux colonnes (colonne de saisie étroite réservée au formulaire)
-n'est plus utilisée : aucune classe `disposition`, `colonne-saisie`
-ou `colonne-liste` ne figure dans le rendu de ces écrans.
+du ré-affichage après erreur de validation — MUST occuper toute la
+largeur de l'interface : la carte du formulaire s'étend sur
+l'ensemble du conteneur de page (largeur maximale de la charte,
+1240 px).
+
+#### Scenario: Grilles multi-colonnes et anciennes classes
+
+- **WHEN** l'écran du formulaire d'événement est affiché (ajout,
+  modification ou ré-affichage après erreur)
+- **THEN** les grilles internes de champs s'organisent
+  automatiquement sur plusieurs colonnes selon la largeur disponible
+- **AND** l'ancienne disposition à deux colonnes (colonne de saisie
+  étroite réservée au formulaire) n'est plus utilisée : aucune classe
+  `disposition`, `colonne-saisie` ou `colonne-liste` ne figure dans
+  le rendu de ces écrans
 
 #### Scenario: Écran de modification en pleine largeur
 
@@ -237,14 +278,21 @@ ou `colonne-liste` ne figure dans le rendu de ces écrans.
 ### Requirement: Retour contextuel de l'abandon du formulaire d'événement en modification
 
 Le formulaire de modification d'un événement (route
-`/evenements/<id>/modifier`) DOIT ramener l'abandon (« Fermer ») à l'écran
-du dossier de l'événement (`/dossier/<id>`), où se trouve la liste des
-événements d'où vient l'utilisateurice. Ce retour DOIT être conservé par le
-formulaire réaffiché après une erreur de validation, et retomber sur la
-liste des dossiers (« / ») si l'événement n'a pas de dossier. « Tout
-effacer » n'est plus un abandon : il ne quitte pas le formulaire (exigence
-« Effacement local des champs par "Tout effacer" »). Le formulaire d'ajout
-n'est pas concerné.
+`/evenements/<id>/modifier`) MUST ramener l'abandon (« Fermer ») à
+l'écran du dossier de l'événement (`/dossier/<id>`), où se trouve la
+liste des événements d'où vient l'utilisateurice, ou sur la liste des
+dossiers (« / ») si l'événement n'a pas de dossier.
+
+#### Scenario: Variantes du retour
+
+- **WHEN** le formulaire de modification est affiché, y compris
+  réaffiché après une erreur de validation
+- **THEN** ce retour est conservé par le formulaire réaffiché après
+  une erreur de validation
+- **AND** « Tout effacer » n'est plus un abandon : il ne quitte pas le
+  formulaire (exigence « Effacement local des champs par "Tout
+  effacer" »)
+- **AND** le formulaire d'ajout n'est pas concerné
 
 #### Scenario: Abandon depuis la modification d'un événement rattaché
 
@@ -284,15 +332,21 @@ n'est pas concerné.
 
 ### Requirement: Effacement local des champs par « Tout effacer »
 
-Sur le formulaire d'événement (ajout comme modification), « Tout effacer »
-DOIT réinitialiser uniquement les champs « Action du contact », « Canal
-du contact », « Provenance », « Action de la photographe », « Canal de
-réponse » et « Commentaire » à leurs valeurs par défaut — « Demande »
-pour l'action du contact, « non défini » pour les canaux, « non
-définie » pour la provenance et l'action de la photographe, commentaire
-vide —, sans recharger la page ni quitter le formulaire. Le champ date,
-y compris sa valeur du jour, DOIT rester inchangé, ainsi que le champ
-caché « dossier » qui porte le rattachement.
+Sur le formulaire d'événement (ajout comme modification), « Tout
+effacer » MUST réinitialiser uniquement les champs « Action du
+contact », « Canal du contact », « Provenance », « Action de la
+photographe », « Canal de réponse » et « Commentaire » à leurs valeurs
+par défaut, sans recharger la page ni quitter le formulaire.
+
+#### Scenario: Valeurs réinitialisées et champs protégés
+
+- **WHEN** l'utilisateurice clique « Tout effacer » sur le formulaire
+  d'événement
+- **THEN** les valeurs par défaut sont : « Demande » pour l'action du
+  contact, « non défini » pour les canaux, « non définie » pour la
+  provenance et l'action de la photographe, commentaire vide
+- **AND** le champ date, y compris sa valeur du jour, reste inchangé,
+  ainsi que le champ caché « dossier » qui porte le rattachement
 
 #### Scenario: Effacement sur le formulaire d'ajout depuis un dossier
 
@@ -330,11 +384,11 @@ caché « dossier » qui porte le rattachement.
 ### Requirement: Retour contextuel du refus de suppression d'un événement
 
 La page de confirmation de suppression d'un événement (route
-`/evenements/<id>/supprimer`) DOIT ramener le refus de suppression
+`/evenements/<id>/supprimer`) MUST ramener le refus de suppression
 (« Non, revenir à la saisie ») à l'écran du dossier de l'événement
 (`/dossier/<id>`), où se trouve la liste des événements d'où vient
-l'utilisateurice. Si l'événement n'est rattaché à aucun dossier, le refus
-DOIT retomber sur la liste des dossiers (« / »).
+l'utilisateurice. Si l'événement n'est rattaché à aucun dossier, le
+refus MUST retomber sur la liste des dossiers (« / »).
 
 #### Scenario: Refus depuis l'écran d'un dossier
 
@@ -356,13 +410,18 @@ DOIT retomber sur la liste des dossiers (« / »).
 ### Requirement: Champs personne et prestation absents du formulaire d'événement
 
 Le formulaire d'événement — ajout (`/evenements`), modification
-(`/evenements/{id}/modifier`) et ré-affichage après erreur — ne comporte
-pas de champs « Personne », « Téléphone », « Email », « Prestation » ni
-« Détail » : l'identité (personne, coordonnées) et la prestation sont
-portées par le dossier. À l'ajout, la personne enregistrée est celle du
-dossier d'ouverture et la prestation de la ligne est reprise du dossier.
-À la modification, la personne et la prestation stockées sont conservées
-telles quelles.
+(`/evenements/{id}/modifier`) et ré-affichage après erreur — MUST être
+dépourvu des champs « Personne », « Téléphone », « Email »,
+« Prestation » et « Détail » : l'identité (personne, coordonnées) et la
+prestation sont portées par le dossier.
+
+#### Scenario: Reprise depuis le dossier
+
+- **WHEN** un événement est ajouté ou modifié depuis le formulaire web
+- **THEN** à l'ajout, la personne enregistrée est celle du dossier
+  d'ouverture et la prestation de la ligne est reprise du dossier
+- **AND** à la modification, la personne et la prestation stockées
+  sont conservées telles quelles
 
 #### Scenario: Ajout depuis l'écran d'un dossier
 
@@ -393,11 +452,12 @@ telles quelles.
 
 ### Requirement: Ajout d'événement limité au contexte d'un dossier
 
-L'écran « Nouvel événement » n'est accessible que depuis l'écran d'un
-dossier : le paramètre `?dossier=N` est obligatoire et doit désigner un
-dossier existant. Sans paramètre, la page renvoie à la liste des
-dossiers ; un identifiant inconnu répond 404. L'enregistrement
-(`POST /evenements`) sans dossier valide est refusé de la même façon.
+L'écran « Nouvel événement » MUST être accessible uniquement depuis
+l'écran d'un dossier : le paramètre `?dossier=N` est obligatoire et
+doit désigner un dossier existant ; sans paramètre, la page renvoie à
+la liste des dossiers, un identifiant inconnu répond 404, et
+l'enregistrement (`POST /evenements`) sans dossier valide est refusé
+de la même façon.
 
 #### Scenario: Ouverture sans paramètre de dossier
 
