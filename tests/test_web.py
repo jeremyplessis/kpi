@@ -26,6 +26,7 @@ from kpi.bdd.modeles import (  # noqa: E402 - chemin ajusté pour les tests
     PersonneRepository,
     ReferentielRepository,
     SuiviRepository,
+    ValeurObligatoireError,
 )
 from kpi.suivi import EvenementSuivi  # noqa: E402 - chemin ajusté pour les tests
 from kpi.web.routes import (  # noqa: E402 - chemin ajusté pour les tests
@@ -34,20 +35,24 @@ from kpi.web.routes import (  # noqa: E402 - chemin ajusté pour les tests
 )
 
 #: Valeurs de référence minimales pour alimenter les listes déroulantes.
+#: Les deux listes d'actions (142) reçoivent le même jeu de valeurs :
+#: chaque champ résout dans son propre référentiel.
+ACTIONS_TEST = [
+    "Demande",
+    "Paiement",
+    "Réponse",
+    "RDV",
+    "Réservation",
+    "Relance",
+    "Refus",
+    "Devis",
+    "Confirmation",
+]
 REFERENTIELS_TEST = {
     "statut_contact": ["prospect", "client"],
     "prestation": ["Mariage", "Séances"],
-    "action": [
-        "Demande",
-        "Paiement",
-        "Réponse",
-        "RDV",
-        "Réservation",
-        "Relance",
-        "Refus",
-        "Devis",
-        "Confirmation",
-    ],
+    "action_contact": ACTIONS_TEST,
+    "action_photographe": ACTIONS_TEST,
     "canal": ["mail", "téléphone", "instagram"],
     "provenance": ["Google", "Instagram"],
 }
@@ -772,7 +777,7 @@ class TestEcranSaisie(unittest.TestCase):
         try:
             self.assertIn(
                 "rdv programmé 20/02",
-                ReferentielRepository(_base).lister("action"),
+                ReferentielRepository(_base).lister("action_contact"),
             )
         finally:
             _base.fermer()
@@ -795,7 +800,8 @@ class TestEcranSaisie(unittest.TestCase):
         """Une action retirée (actif=0) resaisie est réactivée (138)."""
         # Retirer « Paiement » via l'écran Listes.
         self._client.post(
-            "/listes/retirer", data={"table": "action", "ancienne": "Paiement"}
+            "/listes/retirer",
+            data={"table": "action_photographe", "ancienne": "Paiement"},
         )
         _dossier = creer_dossier(self._chemin_base)
         _reponse = self._client.post(
@@ -813,7 +819,7 @@ class TestEcranSaisie(unittest.TestCase):
         try:
             self.assertIn(
                 "Paiement",
-                ReferentielRepository(_base).lister("action"),
+                ReferentielRepository(_base).lister("action_photographe"),
             )
         finally:
             _base.fermer()
@@ -837,7 +843,7 @@ class TestEcranSaisie(unittest.TestCase):
             )
             self.assertIn(
                 "Ghost",
-                ReferentielRepository(_base).lister("action"),
+                ReferentielRepository(_base).lister("action_contact"),
             )
         finally:
             _base.fermer()
@@ -4876,7 +4882,7 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
 
         Valeurs témoins : prestation « prestation non définie », canaux
         « canal non défini », provenance « provenance non définie »,
-        action photographe « action non définie », action du contact
+        action photographe « Réponse », action du contact
         « Demande » ; le statut, lui, présente « prospect » par
         défaut (133).
         """
@@ -4887,7 +4893,7 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
             "canal": "canal non défini",
             "canal2": "canal non défini",
             "provenance": "provenance non définie",
-            "action_photographe": "action non définie",
+            "action_photographe": "Réponse",
             "action_public": "Demande",
         }
         for _champ, _valeur in _attendus.items():
@@ -4908,7 +4914,7 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
             "canal": "canal non défini",
             "canal2": "canal non défini",
             "provenance": "provenance non définie",
-            "action_photographe": "action non définie",
+            "action_photographe": "Réponse",
         }
         for _champ, _valeur in _attendus.items():
             _bloc = bloc_saisissable(_reponse.text, _champ)
@@ -4940,7 +4946,7 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
             bloc_saisissable(_reponse.text, "provenance"),
         )
         self.assertIn(
-            'value="action non définie"',
+            'value="Réponse"',
             bloc_saisissable(_reponse.text, "action_photographe"),
         )
 
@@ -5025,7 +5031,7 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
                 _evenements[0].provenance, "provenance non définie"
             )
             self.assertEqual(
-                _evenements[0].action_photographe, "action non définie"
+                _evenements[0].action_photographe, "Réponse"
             )
             self.assertEqual(_evenements[0].canal2, "canal non défini")
         finally:
@@ -5044,32 +5050,36 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
         self.assertIn('value="canal non défini"', _bloc)
         self.assertIn("pas valide (jj/mm/aaaa)", _reponse.text)
 
-    def test_action_demande_absente_sans_defaut(self) -> None:
-        """« Demande » inactive : plus de défaut sur l'action (133)."""
+    def test_action_demande_obligatoire_defaut_inchange(self) -> None:
+        """« Demande » obligatoire : retrait refusé, défaut conservé (142).
+
+        Valeurs témoins : le retrait de « Demande » du référentiel du
+        contact lève l'erreur des valeurs obligatoires, et le champ
+        « Action du contact » du formulaire « + Dossier » présente
+        toujours « Demande » avec son data-defaut.
+        """
         _base = BaseDonnees(self._chemin_base)
         try:
-            self.assertTrue(
-                ReferentielRepository(_base).retirer("action", "Demande")
-            )
-            _base.valider()
+            with self.assertRaises(ValeurObligatoireError):
+                ReferentielRepository(_base).retirer(
+                    "action_contact", "Demande"
+                )
         finally:
             _base.fermer()
         _reponse = self._client.get("/nouveau-dossier")
         self.assertEqual(_reponse.status_code, 200)
         _bloc = bloc_saisissable(_reponse.text, "action_public")
-        # Sans valeur par défaut disponible, le champ saisissable reste
-        # vide et ne porte pas de data-defaut (133, 138).
-        self.assertNotIn("data-defaut", _bloc)
-        self.assertRegex(_bloc, r'value=""')
-        self.assertNotIn('value="Demande"', _bloc)
+        self.assertIn('data-defaut="Demande"', _bloc)
+        self.assertIn('value="Demande"', _bloc)
 
     def test_kpi_canaux_normalises_apres_renommage(self) -> None:
         """KPI : NULL et valeur obligatoire regroupés après renommage (133).
 
         Valeur témoin : canal obligatoire renommé « N/D », un événement
         sans canal et un événement portant « N/D » — la normalisation
-        les aligne tous deux sur « N/D ». L'action obligatoire est
-        neutralisée en absence d'action (None).
+        les aligne tous deux sur « N/D ». Les actions obligatoires
+        (« Demande », « Réponse », 142) ne sont jamais neutralisées :
+        une demande reste une demande.
         """
         _base = BaseDonnees(self._chemin_base)
         try:
@@ -5088,7 +5098,8 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
                 ),
                 EvenementSuivi(
                     date=date(2026, 1, 7), personne="Carole",
-                    action_public="action non définie",
+                    action_public="Demande",
+                    action_photographe="Réponse",
                 ),
             ]
             _normalises = ApplicationWeb._normaliser_evenements_kpi(
@@ -5101,7 +5112,10 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
                 [_e.canal2 for _e in _normalises], ["N/D", "N/D", "N/D"]
             )
             self.assertEqual(
-                [_e.action_public for _e in _normalises][2], None
+                _normalises[2].action_public, "Demande"
+            )
+            self.assertEqual(
+                _normalises[2].action_photographe, "Réponse"
             )
         finally:
             _base.fermer()

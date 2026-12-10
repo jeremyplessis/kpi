@@ -49,10 +49,12 @@ URL_DOCUMENTATION_HTML = "/documentation/utilisateur/README.html"
 
 #: Tables de référence simples proposées sur la page « Listes » (125 :
 #: les prestations sont gérées en deux listes décomposées — noms et
-#: détails — et non plus en couples fusionnés).
+#: détails — et non plus en couples fusionnés ; les actions vivent
+#: dans deux listes distinctes depuis 142).
 TABLES_FORMULAIRE = (
     "statut_contact",
-    "action",
+    "action_contact",
+    "action_photographe",
     "canal",
     "provenance",
 )
@@ -66,7 +68,8 @@ TABLES_GESTION = TABLES_FORMULAIRE + ("prestation",)
 LIBELLES_LISTES = {
     "statut_contact": "Statut du contact",
     "prestation": "Prestations",
-    "action": "Actions (contact et photographe)",
+    "action_contact": "Actions du contact",
+    "action_photographe": "Actions de la photographe",
     "canal": "Canaux",
     "provenance": "Provenances",
 }
@@ -1302,7 +1305,12 @@ class ApplicationWeb:
             "referentiels": {
                 "statut_contact": _referentiels.lister("statut_contact"),
                 "prestation": _referentiels.lister("prestation"),
-                "action": _referentiels.lister("action"),
+                "action_contact": _referentiels.lister(
+                    "action_contact"
+                ),
+                "action_photographe": _referentiels.lister(
+                    "action_photographe"
+                ),
                 "canal": _referentiels.lister("canal"),
                 "provenance": _referentiels.lister("provenance"),
             },
@@ -1314,28 +1322,27 @@ class ApplicationWeb:
         """Valeurs par défaut des listes à valeur obligatoire unique (133).
 
         Chaque liste dont le référentiel porte une valeur obligatoire
-        unique la présente par défaut ; « Action du contact » fait
-        exception avec « Demande », retenu seulement si cette valeur
-        est active dans le référentiel ``action``. La résolution passe
-        par l'identité suivie (117) : un renommage ultérieur est suivi.
+        unique la présente par défaut : « Demande » pour l'action du
+        contact, « Réponse » pour l'action de la photographe (142).
+        La résolution passe par l'identité suivie (117) : un renommage
+        ultérieur est suivi.
         """
         _referentiels = ReferentielRepository(_base)
 
         def _nom(_table: str, _role: str) -> str:
             return _referentiels.nom_obligatoire(_table, _role) or ""
 
-        _defauts = {
+        return {
             "prestation": _nom("prestation", "prestation_non_definie"),
             "canal": _nom("canal", "canal_non_defini"),
             "canal2": _nom("canal", "canal_non_defini"),
             "provenance": _nom("provenance", "provenance_non_definie"),
-            "action_photographe": _nom("action", "action_non_definie"),
+            "action_public": _nom("action_contact", "action_demande"),
+            "action_photographe": _nom(
+                "action_photographe", "action_reponse"
+            ),
             "statut_contact": _nom("statut_contact", "statut_prospect"),
         }
-        _defauts["action_public"] = (
-            "Demande" if _referentiels.est_active("action", "Demande") else ""
-        )
-        return _defauts
 
     def _normaliser_defauts(
         self,
@@ -2135,38 +2142,25 @@ class ApplicationWeb:
     ) -> list[EvenementSuivi]:
         """Normalise les valeurs obligatoires pour les KPI (133).
 
-        Deux états historiquement distincts deviennent un seul : un
-        canal (ou canal de réponse) absent (NULL) désigne le même état
-        que la valeur obligatoire du canal — regroupés sous son nom
-        courant, résolu par identité ; une action (contact ou
-        photographe) portant la valeur obligatoire désigne l'absence
-        d'action, comme le tiret « - » du classeur d'origine — elle
-        est neutralisée en absence (``None``) pour que les règles
-        métier (demandes, réponses, ghosting) la traitent comme telle.
-        Les événements sont remplacés, jamais modifiés en place, et la
-        liste retourne intacte si aucun rôle n'est suivi.
+        Un canal (ou canal de réponse) absent (NULL) désigne le même
+        état que la valeur obligatoire du canal — regroupés sous son
+        nom courant, résolu par identité. Les valeurs obligatoires
+        d'action (« Demande », « Réponse », 142) sont des actions
+        pleines : elles ne sont jamais neutralisées (une demande reste
+        une demande, une réponse une réponse). Les événements sont
+        remplacés, jamais modifiés en place, et la liste retourne
+        intacte si le rôle du canal n'est pas suivi.
         """
         _defauts = ApplicationWeb._defauts_obligatoires(_base)
         _canal_defaut = _defauts["canal"]
-        _action_absence = _defauts["action_photographe"]
-        if not _canal_defaut and not _action_absence:
+        if not _canal_defaut:
             return _evenements
 
         def _normaliser(_evenement: EvenementSuivi) -> EvenementSuivi:
-            _canal = _evenement.canal or _canal_defaut
-            _canal2 = _evenement.canal2 or _canal_defaut
-            _action_public = _evenement.action_public
-            if _action_public == _action_absence:
-                _action_public = None
-            _action_photographe = _evenement.action_photographe
-            if _action_photographe == _action_absence:
-                _action_photographe = None
             return replace(
                 _evenement,
-                canal=_canal,
-                canal2=_canal2,
-                action_public=_action_public,
-                action_photographe=_action_photographe,
+                canal=_evenement.canal or _canal_defaut,
+                canal2=_evenement.canal2 or _canal_defaut,
             )
 
         return [_normaliser(_evenement) for _evenement in _evenements]
@@ -2452,7 +2446,12 @@ class ApplicationWeb:
             return {
                 "requete": _requete,
                 "referentiels": {
-                    "action": _referentiels.lister("action"),
+                    "action_contact": _referentiels.lister(
+                        "action_contact"
+                    ),
+                    "action_photographe": _referentiels.lister(
+                        "action_photographe"
+                    ),
                     "canal": _referentiels.lister("canal"),
                     "provenance": _referentiels.lister("provenance"),
                 },

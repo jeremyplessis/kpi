@@ -138,7 +138,12 @@ class ImportateurClasseur:
             "provenance": 1,
             "statut_contact": 2,
             "prestation": 3,
-            "action": 9,
+            # La colonne d'actions du classeur est unique : ses valeurs
+            # sont créées dans les deux listes (142) — l'onglet ne
+            # dit pas de quelle colonne du suivi elles relèvent, et
+            # les événements importés résolvent ensuite la leur.
+            "action_contact": 9,
+            "action_photographe": 9,
         }
         for _ligne in _onglet.iter_rows(min_row=3, values_only=True):
             for _table, _colonne in _colonnes.items():

@@ -187,6 +187,62 @@ class TestNbDemandes(unittest.TestCase):
         )
         self.assertEqual(_janvier, 3)  # Alice, Bob, Chloé : une seule fois Alice
 
+    def test_evenements_renommes_comptes_comme_demandes(self) -> None:
+        """Les événements historiques re-pointés comptent (142).
+
+        Valeur témoin : un événement dont l'action du contact portait
+        l'ancienne valeur obligatoire (« action non définie », ex-tiret
+        fusionné) porte « Demande » après la migration — il compte
+        comme une demande, au même titre qu'une saisie directe.
+        """
+        _evenements = [
+            EvenementSuivi(
+                date=date(2025, 8, 1),
+                personne="Karine",
+                action_public="Demande",
+                canal="mail",
+            ),
+        ]
+        _lignes = NbDemandes().calculer(_evenements)
+        _aout = sum(
+            int(_ligne.valeur)
+            for _ligne in _lignes
+            if _ligne.dimensions[:2] == (2025, 8)
+        )
+        self.assertEqual(_aout, 1)
+
+    def test_reponse_photographe_neutre_pour_les_demandes(self) -> None:
+        """« Réponse » en action de la photographe n'est pas une demande (142).
+
+        Valeur témoin : un événement portant « Réponse » en action de
+        la photographe (défaut de la liste photographe) n'entre dans
+        aucun comptage d'indicateur par le fait de cette action — ni
+        demandes (colonne contact), ni RDV ni conversions (colonnes
+        réservées à ces actions).
+        """
+        _evenements = [
+            EvenementSuivi(
+                date=date(2025, 9, 1),
+                personne="Léa",
+                action_public="Demande",
+                canal="mail",
+                action_photographe="Réponse",
+            ),
+        ]
+        _lignes = NbDemandes().calculer(_evenements)
+        _septembre = sum(
+            int(_ligne.valeur)
+            for _ligne in _lignes
+            if _ligne.dimensions[:2] == (2025, 9)
+        )
+        # Seule l'action du contact « Demande » compte : 1.
+        self.assertEqual(_septembre, 1)
+        _rdv = [
+            _ligne
+            for _ligne in RdvParCanal().calculer(_evenements)
+        ]
+        self.assertEqual(_rdv, [])
+
 
 class TestTauxGhosting(unittest.TestCase):
     """Tests de l'indicateur « Taux de ghosting »."""

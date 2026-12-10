@@ -7,6 +7,7 @@ personne réelle n'est versionnée.
 import sys
 import tempfile
 import unittest
+import sqlite3
 from datetime import date
 from pathlib import Path
 
@@ -53,7 +54,8 @@ class TestBaseDonnees(unittest.TestCase):
             "provenance",
             "statut_contact",
             "prestation",
-            "action",
+            "action_contact",
+            "action_photographe",
             "personne",
             "suivi_activite",
             "ga_visiteurs",
@@ -171,14 +173,15 @@ class TestCatalogueValeursObligatoires(unittest.TestCase):
     """Tests du catalogue des valeurs obligatoires (117)."""
 
     def test_catalogue_couvre_les_cinq_referentiels(self) -> None:
-        """Le catalogue couvre exactement les valeurs attendues (117).
+        """Le catalogue couvre exactement les valeurs attendues (117, 142).
 
         Valeurs témoins (calculées à la main) : 2 statuts de contact
         (« client », « prospect »), 1 couple de prestation (« prestation non définie »
-        sans détail), 1 action, 1 canal et 1 provenance — soit 6 valeurs
-        réparties sur les 5 tables de référence.
+        sans détail), 2 actions (« Demande » pour le contact,
+        « Réponse » pour la photographe), 1 canal et 1 provenance —
+        soit 7 valeurs réparties sur les 6 tables de référence.
         """
-        self.assertEqual(len(VALEURS_OBLIGATOIRES), 6)
+        self.assertEqual(len(VALEURS_OBLIGATOIRES), 7)
         _par_table: dict[str, list[str]] = {}
         for _table, _role, _nom, _detail in VALEURS_OBLIGATOIRES:
             _par_table.setdefault(_table, []).append(_nom)
@@ -191,7 +194,8 @@ class TestCatalogueValeursObligatoires(unittest.TestCase):
             ["client", "prospect"],
         )
         self.assertEqual(_par_table["prestation"], ["prestation non définie"])
-        self.assertEqual(_par_table["action"], ["action non définie"])
+        self.assertEqual(_par_table["action_contact"], ["Demande"])
+        self.assertEqual(_par_table["action_photographe"], ["Réponse"])
         self.assertEqual(_par_table["canal"], ["canal non défini"])
         self.assertEqual(_par_table["provenance"], ["provenance non définie"])
         # Chaque valeur du catalogue porte un rôle unique : c'est lui qui
@@ -224,7 +228,11 @@ class TestAmorcageValeursObligatoires(unittest.TestCase):
                     _referentiels.lister("provenance"), ["provenance non définie"]
                 )
                 self.assertEqual(
-                    _referentiels.lister("action"), ["action non définie"]
+                    _referentiels.lister("action_contact"), ["Demande"]
+                )
+                self.assertEqual(
+                    _referentiels.lister("action_photographe"),
+                    ["Réponse"],
                 )
                 self.assertIn(
                     "prestation non définie", _referentiels.lister("prestation")
@@ -483,8 +491,12 @@ class TestReferentiels(unittest.TestCase):
 
     def test_ajouter_existant_retourne_faux(self) -> None:
         """Ajouter une valeur déjà présente ne fait rien."""
-        self.assertTrue(self._referentiels.ajouter("action", "Demande"))
-        self.assertFalse(self._referentiels.ajouter("action", "Demande"))
+        self.assertTrue(
+            self._referentiels.ajouter("action_contact", "Relance")
+        )
+        self.assertFalse(
+            self._referentiels.ajouter("action_contact", "Relance")
+        )
 
 
 class TestObtenirOuCreerSaisie(unittest.TestCase):
@@ -783,7 +795,10 @@ class TestSuiviRepository(unittest.TestCase):
         )
         self.assertIn("Action libre saisie", self._suivi.lister()[0].action_public or "")
         _referentiels = ReferentielRepository(self._base)
-        self.assertIn("Action libre saisie", _referentiels.lister("action"))
+        self.assertIn(
+            "Action libre saisie",
+            _referentiels.lister("action_contact"),
+        )
 
     def test_personne_dedoublonnee(self) -> None:
         """Deux événements d'une même personne ne créent qu'une personne."""
@@ -2778,17 +2793,16 @@ class TestMigrationNomsObligatoires133(unittest.TestCase):
         """Un ancien nom (« non défini(e) ») est renommé au nom courant.
 
         Valeurs témoins : canal « non défini » → « canal non défini »,
-        action « non définie » → « action non définie », provenance
-        « non définie » → « provenance non définie », prestation
-        « non définie » → « prestation non définie » ; l'identité
-        suivie est conservée (le même identifiant reste suivi).
+        provenance « non définie » → « provenance non définie »,
+        prestation « non définie » → « prestation non définie » ;
+        l'identité suivie est conservée (le même identifiant reste
+        suivi). Les actions ne relèvent plus de cette migration : leurs
+        anciens noms sont traités par l'éclatement de la table
+        historique (142, TestMigrationActions142).
         """
         self._preparer_anciens_noms()
         self.assertIn(
             "canal non défini", self._referentiels.lister("canal")
-        )
-        self.assertIn(
-            "action non définie", self._referentiels.lister("action")
         )
         self.assertIn(
             "provenance non définie",
@@ -2834,80 +2848,344 @@ class TestMigrationNomsObligatoires133(unittest.TestCase):
         )
 
 
-class TestFusionTiretAction133(unittest.TestCase):
-    """Tests de la fusion du tiret historique dans l'action (133)."""
+class TestMigrationActions142(unittest.TestCase):
+    """Tests de la migration de l'ancienne table ``action`` (142).
+
+    Une base antérieure à 142 porte une table ``action`` unique
+    référencée par les deux colonnes du suivi. À l'ouverture, le
+    schéma recâble ``suivi_activite`` vers ``action_contact`` /
+    ``action_photographe`` puis l'amorçage éclate les valeurs selon
+    leur usage, renomme la valeur obligatoire (« action non
+    définie » ou « non définie » → « Demande »), fusionne le doublon
+    « Demande » et le tiret historique (« - » / « — », 133) et
+    re-pointe les références photographe de la valeur obligatoire
+    vers « Réponse ». La table ``action`` disparaît.
+    """
+
+    #: Schéma d'une base 133 : table ``action`` unique.
+    ANCIEN_SCHEMA = """
+    CREATE TABLE canal (id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE provenance (id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE statut_contact (id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE prestation (id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nom TEXT NOT NULL, detail TEXT, actif INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE action (id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nom TEXT NOT NULL UNIQUE, actif INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE personne (id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nom TEXT NOT NULL, telephone TEXT, email TEXT,
+        statut_contact_id INTEGER REFERENCES statut_contact(id),
+        date_passage_client TEXT, actif INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE dossier (id INTEGER PRIMARY KEY AUTOINCREMENT,
+        personne_id INTEGER NOT NULL REFERENCES personne(id),
+        prestation_id INTEGER REFERENCES prestation(id),
+        date_ouverture TEXT NOT NULL, libelle TEXT,
+        fermeture_motif TEXT, fermeture_date TEXT);
+    CREATE TABLE parametre (nom TEXT PRIMARY KEY, valeur TEXT NOT NULL);
+    CREATE TABLE suivi_activite (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        ordre_saisie INTEGER NOT NULL DEFAULT 0,
+        personne_id INTEGER NOT NULL REFERENCES personne(id),
+        action_public_id INTEGER REFERENCES action(id),
+        canal_id INTEGER REFERENCES canal(id),
+        provenance_id INTEGER REFERENCES provenance(id),
+        prestation_id INTEGER REFERENCES prestation(id),
+        action_photographe_id INTEGER REFERENCES action(id),
+        canal2_id INTEGER REFERENCES canal(id),
+        dossier_id INTEGER REFERENCES dossier(id),
+        commentaire TEXT);
+    """
 
     def setUp(self) -> None:
-        """Ouvre une base temporaire amorcée pour chaque test."""
+        """Prépare un dossier temporaire pour chaque test."""
         self._dossier = tempfile.TemporaryDirectory()
         self._chemin = Path(self._dossier.name) / "test.sqlite3"
-        self._base = BaseDonnees(self._chemin)
 
     def tearDown(self) -> None:
-        """Ferme la base et supprime le dossier temporaire."""
-        self._base.fermer()
+        """Supprime le dossier temporaire."""
         self._dossier.cleanup()
 
-    def test_tiret_fusionné_dans_l_action_obligatoire(self) -> None:
-        """Les événements au tiret migrent vers l'action obligatoire (133).
+    def _creer_base_ancienne(self) -> None:
+        """Crée une base 133 : schéma ancien, actions et événements."""
+        _connexion = sqlite3.connect(self._chemin)
+        _connexion.executescript(self.ANCIEN_SCHEMA)
+        _connexion.execute(
+            "INSERT INTO personne (id, nom) VALUES (1, 'Alice Martin')"
+        )
+        _connexion.commit()
+        _connexion.close()
 
-        Valeurs témoins : une action « - » référencée par deux
-        événements (action du contact et action photographe) ; à la
-        réouverture, les événements portent « action non définie » et
-        la ligne « - » disparaît. Idempotent : une seconde ouverture
-        ne réécrit rien.
+    def _action(
+        self, _connexion, _identifiant: int, _nom: str, _actif: int = 1
+    ) -> None:
+        """Ajoute une ligne à l'ancienne table ``action``."""
+        _connexion.execute(
+            "INSERT INTO action (id, nom, actif) VALUES (?, ?, ?)",
+            (_identifiant, _nom, _actif),
+        )
+
+    def _evenement(
+        self, _connexion, _public: int | None, _photographe: int | None
+    ) -> None:
+        """Ajoute un événement pointant ces actions."""
+        _connexion.execute(
+            "INSERT INTO suivi_activite "
+            "(date, ordre_saisie, personne_id, action_public_id, "
+            "action_photographe_id) VALUES (?, 0, 1, ?, ?)",
+            ("2025-01-14", _public, _photographe),
+        )
+
+    def _ouvrir_migree(self):
+        """Ouvre la base ancienne : la migration 142 s'y joue."""
+        _base = BaseDonnees(self._chemin)
+        self.addCleanup(_base.fermer)
+        return _base
+
+    def test_eclatement_selon_l_usage(self) -> None:
+        """Les valeurs sont copiées selon l'usage de leur colonne.
+
+        Valeurs témoins (calculées à la main) : « Réservation »
+        (utilisée en colonne contact uniquement) → liste contact ;
+        « RDV » (colonne photographe uniquement) → liste photographe ;
+        « Devis » (les deux colonnes) → les deux listes ; « Relance »
+        (aucune) → les deux listes. Identifiants conservés : les
+        événements restent valides sans re-pointage.
         """
-        _id_tiret = ReferentielRepository(
-            self._base
-        ).obtenir_ou_creer("action", "-")
-        _id_obligatoire = obligatoires.identifiant_role(
-            self._base.connexion, "action", "action_non_definie"
-        )
-        _id_personne = PersonneRepository(
-            self._base
-        ).obtenir_ou_creer("Alice Martin")
-        self._base.connexion.execute(
-            "INSERT INTO suivi_activite (date, ordre_saisie, personne_id,"
-            " action_public_id) VALUES (?, 0, ?, ?)",
-            ("2025-01-14", _id_personne, _id_tiret),
-        )
-        self._base.connexion.execute(
-            "INSERT INTO suivi_activite (date, ordre_saisie, personne_id,"
-            " action_photographe_id) VALUES (?, 1, ?, ?)",
-            ("2025-01-15", _id_personne, _id_tiret),
-        )
-        self._base.valider()
-        self._base.fermer()
-        self._base = BaseDonnees(self._chemin)
-        _compteur = self._base.connexion.execute(
-            "SELECT COUNT(*) FROM action WHERE nom IN ('—', '-')"
-        ).fetchone()[0]
-        self.assertEqual(int(_compteur), 0)
-        for _colonne in ("action_public_id", "action_photographe_id"):
-            _lignes = self._base.connexion.execute(
-                f"SELECT {_colonne} FROM suivi_activite"  # noqa: S608 - colonne listée blanche
-                " ORDER BY id"
-            ).fetchall()
-            _valeurs = [int(_ligne[0]) for _ligne in _lignes
-                        if _ligne[0] is not None]
-            # Chaque événement ne référence plus que l'action
-            # obligatoire, jamais le tiret disparu.
-            self.assertEqual(set(_valeurs), {_id_obligatoire})
+        self._creer_base_ancienne()
+        _connexion = sqlite3.connect(self._chemin)
+        self._action(_connexion, 3, "Réservation")
+        self._action(_connexion, 4, "RDV")
+        self._action(_connexion, 5, "Devis")
+        self._action(_connexion, 6, "Relance")
+        self._evenement(_connexion, 3, None)
+        self._evenement(_connexion, None, 4)
+        self._evenement(_connexion, 5, 5)
+        _connexion.commit()
+        _connexion.close()
+        _base = self._ouvrir_migree()
+        _referentiels = ReferentielRepository(_base)
         self.assertEqual(
-            int(
-                self._base.connexion.execute(
-                    "SELECT action_public_id FROM suivi_activite"
-                    " WHERE date = '2025-01-14'"
-                ).fetchone()[0]
-            ),
-            _id_obligatoire,
+            sorted(_referentiels.lister("action_contact")),
+            sorted(["Demande", "Réservation", "Devis", "Relance"]),
         )
         self.assertEqual(
+            sorted(_referentiels.lister("action_photographe")),
+            sorted(["Réponse", "RDV", "Devis", "Relance"]),
+        )
+        _tables = {
+            _ligne["name"]
+            for _ligne in _base.connexion.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        self.assertNotIn("action", _tables)
+
+    def test_ancien_nom_renomme_et_doublon_fusionne(self) -> None:
+        """L'ancienne valeur obligatoire devient « Demande » (133, 142).
+
+        Valeurs témoins : la valeur obligatoire (identité suivie)
+        porte encore « action non définie » et un doublon ordinaire
+        « Demande » existe, référencé par un événement ; à l'ouverture,
+        la valeur obligatoire porte « Demande », les événements du
+        doublon la référencent et la ligne doublon disparaît.
+        """
+        self._creer_base_ancienne()
+        _connexion = sqlite3.connect(self._chemin)
+        self._action(_connexion, 1, "action non définie")
+        self._action(_connexion, 2, "Demande")
+        _connexion.execute(
+            "INSERT INTO parametre (nom, valeur) VALUES "
+            "('obligatoire.action.action_non_definie', '1')"
+        )
+        self._evenement(_connexion, 1, None)
+        self._evenement(_connexion, 2, None)
+        _connexion.commit()
+        _connexion.close()
+        _base = self._ouvrir_migree()
+        _referentiels = ReferentielRepository(_base)
+        self.assertEqual(
+            _referentiels.lister("action_contact"), ["Demande"]
+        )
+        self.assertEqual(
             int(
-                self._base.connexion.execute(
-                    "SELECT action_photographe_id FROM suivi_activite"
-                    " WHERE date = '2025-01-15'"
+                _base.connexion.execute(
+                    "SELECT COUNT(*) FROM action_contact "
+                    "WHERE nom = 'Demande'"
                 ).fetchone()[0]
             ),
-            _id_obligatoire,
+            1,
+        )
+        _lignes = _base.connexion.execute(
+            "SELECT action_public_id FROM suivi_activite ORDER BY id"
+        ).fetchall()
+        self.assertEqual(
+            [int(_ligne[0]) for _ligne in _lignes], [1, 1]
+        )
+
+    def test_references_obligatoire_re_pointees(self) -> None:
+        """Les références photographe de l'obligatoire vont à « Réponse ».
+
+        Valeur témoin : un événement référence la valeur obligatoire
+        en colonne photographe (ex-tiret fusionné en 133) ; après
+        migration il porte « Réponse », la valeur obligatoire de la
+        liste photographe, tandis que la référence contact suit
+        « Demande ».
+        """
+        self._creer_base_ancienne()
+        _connexion = sqlite3.connect(self._chemin)
+        self._action(_connexion, 1, "action non définie")
+        _connexion.execute(
+            "INSERT INTO parametre (nom, valeur) VALUES "
+            "('obligatoire.action.action_non_definie', '1')"
+        )
+        self._evenement(_connexion, 1, 1)
+        _connexion.commit()
+        _connexion.close()
+        _base = self._ouvrir_migree()
+        _id_reponse = obligatoires.identifiant_role(
+            _base.connexion, "action_photographe", "action_reponse"
+        )
+        _id_demande = obligatoires.identifiant_role(
+            _base.connexion, "action_contact", "action_demande"
+        )
+        self.assertEqual(_id_demande, 1)
+        _ligne = _base.connexion.execute(
+            "SELECT action_public_id, action_photographe_id "
+            "FROM suivi_activite"
+        ).fetchone()
+        self.assertEqual(int(_ligne[0]), 1)
+        self.assertEqual(int(_ligne[1]), _id_reponse)
+
+    def test_tiret_fusionne_vers_les_valeurs_obligatoires(self) -> None:
+        """Le tiret historique rejoint la valeur obligatoire (133, 142).
+
+        Valeurs témoins : une action « - » référencée en colonne
+        contact puis en colonne photographe ; après migration, la
+        référence contact porte « Demande », la référence photographe
+        « Réponse », et la ligne « - » a disparu.
+        """
+        self._creer_base_ancienne()
+        _connexion = sqlite3.connect(self._chemin)
+        self._action(_connexion, 1, "action non définie")
+        self._action(_connexion, 2, "-")
+        _connexion.execute(
+            "INSERT INTO parametre (nom, valeur) VALUES "
+            "('obligatoire.action.action_non_definie', '1')"
+        )
+        self._evenement(_connexion, 2, None)
+        self._evenement(_connexion, None, 2)
+        _connexion.commit()
+        _connexion.close()
+        _base = self._ouvrir_migree()
+        _id_reponse = obligatoires.identifiant_role(
+            _base.connexion, "action_photographe", "action_reponse"
+        )
+        _lignes = _base.connexion.execute(
+            "SELECT action_public_id, action_photographe_id "
+            "FROM suivi_activite ORDER BY id"
+        ).fetchall()
+        self.assertEqual(
+            [tuple(_ligne) for _ligne in _lignes],
+            [(1, None), (None, _id_reponse)],
+        )
+
+    def test_reponse_utilisee_en_photo_devient_obligatoire(self) -> None:
+        """Un « Réponse » ordinaire photographe fusionne avec l'obligatoire.
+
+        Valeur témoin : une valeur « Réponse » de l'ancienne table est
+        utilisée en colonne photographe et en colonne contact ; après
+        migration, la liste photographe ne compte qu'un « Réponse »
+        (la valeur obligatoire, identité conservée) et la liste
+        contact porte un « Réponse » ordinaire.
+        """
+        self._creer_base_ancienne()
+        _connexion = sqlite3.connect(self._chemin)
+        self._action(_connexion, 7, "Réponse")
+        self._evenement(_connexion, 7, 7)
+        _connexion.commit()
+        _connexion.close()
+        _base = self._ouvrir_migree()
+        _referentiels = ReferentielRepository(_base)
+        self.assertEqual(
+            _referentiels.lister("action_photographe"), ["Réponse"]
+        )
+        self.assertIn("Réponse", _referentiels.lister("action_contact"))
+        self.assertEqual(
+            obligatoires.identifiant_role(
+                _base.connexion, "action_photographe", "action_reponse"
+            ),
+            7,
+        )
+
+    def test_cles_identite_migrees(self) -> None:
+        """Le suivi d'identité migre vers les nouveaux rôles (142).
+
+        Valeurs témoins : la clé ``obligatoire.action.action_non_definie``
+        disparaît, ``obligatoire.action_contact.action_demande`` reprend
+        son identifiant et ``obligatoire.action_photographe.action_reponse``
+        est suivie.
+        """
+        self._creer_base_ancienne()
+        _connexion = sqlite3.connect(self._chemin)
+        self._action(_connexion, 1, "action non définie")
+        _connexion.execute(
+            "INSERT INTO parametre (nom, valeur) VALUES "
+            "('obligatoire.action.action_non_definie', '1')"
+        )
+        _connexion.commit()
+        _connexion.close()
+        _base = self._ouvrir_migree()
+        _parametres = {
+            _ligne[0]
+            for _ligne in _base.connexion.execute(
+                "SELECT nom FROM parametre"
+            )
+        }
+        self.assertNotIn(
+            "obligatoire.action.action_non_definie", _parametres
+        )
+        self.assertEqual(
+            obligatoires.identifiant_role(
+                _base.connexion, "action_contact", "action_demande"
+            ),
+            1,
+        )
+        self.assertIsNotNone(
+            obligatoires.lire_identifiant(
+                _base.connexion, "action_photographe", "action_reponse"
+            )
+        )
+
+    def test_base_migree_idempotente(self) -> None:
+        """Une base déjà migrée n'est pas réécrite à l'ouverture (142).
+
+        Valeur témoin : après migration, les noms des deux listes et
+        les identifiants suivis sont inchangés par une seconde
+        ouverture, et un second amorçage ne rapporte aucune écriture.
+        """
+        self._creer_base_ancienne()
+        _connexion = sqlite3.connect(self._chemin)
+        self._action(_connexion, 1, "action non définie")
+        _connexion.execute(
+            "INSERT INTO parametre (nom, valeur) VALUES "
+            "('obligatoire.action.action_non_definie', '1')"
+        )
+        _connexion.commit()
+        _connexion.close()
+        _base = self._ouvrir_migree()
+        _referentiels = ReferentielRepository(_base)
+        _apercu = (
+            _referentiels.lister("action_contact"),
+            _referentiels.lister("action_photographe"),
+        )
+        self.assertFalse(obligatoires.amorcer(_base.connexion))
+        self.assertEqual(
+            (
+                _referentiels.lister("action_contact"),
+                _referentiels.lister("action_photographe"),
+            ),
+            _apercu,
         )

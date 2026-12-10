@@ -54,8 +54,9 @@ l'indicateur concerné, en conservant les filtres de période actifs.
 > 💡 Les regroupements par canal utilisent la valeur obligatoire
 > « canal non défini » : un événement sans canal y est compté avec
 > ceux qui le portent explicitement, jamais sous une étiquette
-> « (vide) ». Une action « action non définie » (ou l'ancien tiret
-> « - ») compte comme l'absence d'action : ni demande, ni réponse.
+> « (vide) ». Les actions obligatoires « Demande » (contact) et
+> « Réponse » (photographe, neutre pour les indicateurs) sont des
+> actions pleines : une « Demande » compte comme une demande.
 
 ## 📅 Filtrer par période
 

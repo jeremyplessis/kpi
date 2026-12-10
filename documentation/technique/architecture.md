@@ -133,8 +133,8 @@ erDiagram
     canal ||--o{ suivi_activite : "canal de réponse"
     provenance ||--o{ suivi_activite : "vient de"
     prestation ||--o{ suivi_activite : "porte sur (couple nom + détail)"
-    action ||--o{ suivi_activite : "action public"
-    action ||--o{ suivi_activite : "action photographe"
+    action_contact ||--o{ suivi_activite : "action public"
+    action_photographe ||--o{ suivi_activite : "action photographe"
     personne {
         int id PK
         text nom
@@ -203,8 +203,10 @@ colonne `actif` pour désactiver une valeur sans perdre l'historique.
 
 Certaines valeurs sont **obligatoires** (117) : « client » et « prospect »
 pour les statuts, la valeur préfixée de chaque liste (« prestation non
-définie », « action non définie », « canal non défini »,
-« provenance non définie », 133). Elles
+définie », « canal non défini », « provenance non définie », 133) et,
+depuis la séparation des actions en deux référentiels (142),
+« Demande » pour `action_contact` et « Réponse » pour
+`action_photographe`. Elles
 sont garanties présentes et actives à l'ouverture de la base, impossible à
 retirer (même non utilisées) et résolues par identité pour que leur
 renommage ne casse ni le moteur KPI ni le cycle de vie — voir
@@ -216,7 +218,8 @@ renommage ne casse ni le moteur KPI ni le cycle de vie — voir
 | `provenance` | Google, Instagram, FB, Bouche à oreille, Prestataires, photographe, Galerie/Expo, exposition, Crèche ?, fourmillart, autre |
 | `statut_contact` | prospect, client — référencé par la **personne** (98) |
 | `prestation` | entité (nom, détail) : chaque couple « Mariage — Famille », « Séances », … est une ligne unique (98) ; un nom sans détail reste une ligne valide. Depuis la 125, la page « Listes » gère les prestations **ligne par ligne** en colonnes décomposées (Nom, Détails — « non défini » si absent —, Utilisée par) : correction du couple par `renommer_prestation`, retrait par `retirer_prestation`, ajout en deux champs par `ajouter_prestation` |
-| `action` | Liste unique des actions (Demande, Paiement, RDV, Relance, Refus, Réservation, Réponse, Devis, Confirmation…), utilisée à la fois pour l'action du public et celle du photographe |
+| `action_contact` | Liste des actions du contact (Demande obligatoire, Réservation, Refus, Paiement, Réponse…), référencée par la colonne « Action du contact » du suivi (142) |
+| `action_photographe` | Liste des actions de la photographe (Réponse obligatoire, RDV, Devis, Relance, Confirmation…), référencée par la colonne « Action de la photographe » du suivi (142) |
 | `personne` | Personnes créées automatiquement à la saisie (nom, téléphone et email facultatifs, date de passage client datée automatiquement — D2) |
 
 ### Table principale

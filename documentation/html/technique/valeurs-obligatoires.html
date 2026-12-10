@@ -163,9 +163,14 @@ impossibles à retirer.</p>
 <td>prestation non définie (couple sans détail)</td>
 </tr>
 <tr>
-<td><code>action</code></td>
-<td><code>action_non_definie</code></td>
-<td>action non définie (action contact <strong>et</strong> photographe)</td>
+<td><code>action_contact</code></td>
+<td><code>action_demande</code></td>
+<td>Demande</td>
+</tr>
+<tr>
+<td><code>action_photographe</code></td>
+<td><code>action_reponse</code></td>
+<td>Réponse</td>
 </tr>
 <tr>
 <td><code>canal</code></td>
@@ -183,13 +188,19 @@ impossibles à retirer.</p>
 <li>« client » et « prospect » sont attendus par le cycle de vie des
   prospects (passage client définitif) et par le moteur de calcul des KPI
   (nombre de prospects, taux de conversion).</li>
-<li>Les valeurs préfixées « prestation non définie », « action non
-  définie », « canal non défini » et « provenance non définie »
-  expriment l'absence de renseignement dans chaque liste ; le préfixe
-  du référentiel les distingue à l'œil dans les listes déroulantes
-  (133). Les bases existantes sont migrées à l'ouverture : seules les
-  valeurs portant encore l'ancien nom (« non défini(e) ») sont
-  renommées, un renommage libre reste en place.</li>
+<li>Les valeurs préfixées « prestation non définie », « canal non
+  défini » et « provenance non définie » expriment l'absence de
+  renseignement dans chaque liste ; le préfixe du référentiel les
+  distingue à l'œil dans les listes déroulantes (133). Les bases
+  existantes sont migrées à l'ouverture : seules les valeurs portant
+  encore l'ancien nom (« non défini(e) ») sont renommées, un
+  renommage libre reste en place.</li>
+<li>Depuis la demande 142, les actions vivent dans <strong>deux
+  référentiels</strong> : « Demande » (<code>action_contact</code>, colonne « Action du
+  contact » du suivi) et « Réponse » (<code>action_photographe</code>, colonne
+  « Action de la photographe »). Le contact demande, la photographe
+  répond : ce ne sont plus des valeurs d'absence, mais des actions
+  pleines, comptées comme telles par le moteur KPI.</li>
 </ul>
 <h3>🧩 Le cas particulier du détail « non défini » (125)</h3>
 <p>Depuis la demande 125, le détail « non défini » accompagne les
@@ -272,6 +283,51 @@ modifie pas le schéma. Aucune migration n'est nécessaire : la table
     H --&gt; J
     J --&gt; K[&quot;Base garantie conforme&lt;br/&gt;(commit seulement si écriture)&quot;]
 </pre>
+<h2>🔀 Migration des actions vers deux listes (142)</h2>
+<p>Avant la demande 142, une table <code>action</code> unique alimentait les deux
+colonnes du suivi. À l'ouverture d'une base ancienne, deux niveaux
+coopèrent :</p>
+<ol>
+<li><strong>Schéma</strong> (<code>connexion._migrer_actions_deux_listes</code>) : la table
+   <code>suivi_activite</code> est reconstruite (procédure officielle SQLite,
+   identifiants conservés, index recréés) pour référencer
+   <code>action_contact</code> et <code>action_photographe</code>. La sauvegarde horodatée
+   (110) précède toujours cette modification ;</li>
+<li><strong>Données</strong> (<code>obligatoires.amorcer</code>, passes dédiées jouées hors
+   contrainte d'intégrité) :</li>
+<li><code>_migrer_action_historique</code> : adoption du suivi d'identité
+     d'une base antérieure à 117, renommage de l'ancienne valeur
+     obligatoire (« non définie » ou « action non définie ») vers
+     « Demande », fusion d'un doublon « Demande » ordinaire, fusion
+     du tiret historique (« — » / « - », 133) ;</li>
+<li><code>_eclater_action</code> : copie de chaque ligne selon l'usage de sa
+     colonne — utilisée en colonne contact → <code>action_contact</code>,
+     en colonne photographe → <code>action_photographe</code>, inutilisée →
+     les deux — identifiants conservés ; les références
+     photographe de la valeur obligatoire rejoignent « Réponse » ;
+     un « Réponse » ordinaire utilisé en photographe fournit la
+     valeur obligatoire (identité conservée) ; migration des clés
+     <code>parametre</code> (<code>action.action_non_definie</code> →
+     <code>action_contact.action_demande</code>, suivi de
+     <code>action_photographe.action_reponse</code>) ; suppression de la table
+     <code>action</code>.</li>
+</ol>
+<pre class="mermaid">flowchart LR
+    A[&quot;Table action unique&lt;br/&gt;(base 133)&quot;] --&gt; B{&quot;Ligne utilisée&lt;br/&gt;en colonne…&quot;}
+    B -- contact --&gt; C[&quot;action_contact&quot;]
+    B -- photographe --&gt; D[&quot;action_photographe&quot;]
+    B -- aucune --&gt; E[&quot;les deux listes&quot;]
+    A --&gt; F[&quot;Valeur obligatoire renommée&lt;br/&gt;« Demande »&quot;]
+    F --&gt; C
+    F --&gt; G[&quot;ses références photographe&lt;br/&gt;rejoignent « Réponse »&quot;]
+    G --&gt; D
+    A --&gt; H[&quot;« Réponse » ordinaire&lt;br/&gt;utilisé en photographe&quot;]
+    H --&gt; D
+</pre>
+<p>Conséquence KPI assumée : les événements historiques portant
+l'ancienne valeur obligatoire en colonne contact comptent désormais
+comme des <strong>demandes</strong> ; en colonne photographe ils portent
+« Réponse », neutre pour les indicateurs.</p>
 <h2>🛡️ Protection contre le retrait</h2>
 <p>Une valeur obligatoire ne peut pas être retirée, <strong>même si aucun événement
 ni dossier ne l'utilise</strong> — là où la demande D75 ne protège que les
@@ -325,15 +381,16 @@ substituée silencieusement. L'amorçage au prochain démarrage répare la
 base.</p>
 <h2>🖋️ Valeur obligatoire unique : défaut des listes de saisie (133)</h2>
 <p>Quand un référentiel ne porte <strong>qu'une seule</strong> valeur obligatoire
-(prestation, canal, provenance, action), elle est <strong>présélectionnée
-par défaut</strong> dans les listes des formulaires de dossier (« + Dossier »,
-modification) et d'événement (ajout, modification, ré-affichage après
-erreur) : l'option vide « — » disparaît de ces listes, et
-l'enregistrement stocke la valeur explicitement (plus de colonne NULL
-silencieuse pour ces champs). Le <strong>Statut</strong> garde « — » (deux valeurs
-obligatoires) et l'<strong>Action du contact</strong> fait exception avec
-« Demande » — retenu par nom actif, sans suivi d'identité : si cette
-valeur est absente ou inactive, le champ retombe sur l'option vide.</p>
+(prestation, canal, provenance, <code>action_contact</code>,
+<code>action_photographe</code>), elle est <strong>présélectionnée par défaut</strong> dans
+les listes des formulaires de dossier (« + Dossier », modification)
+et d'événement (ajout, modification, ré-affichage après erreur) :
+l'option vide « — » disparaît de ces listes, et l'enregistrement
+stocke la valeur explicitement (plus de colonne NULL silencieuse pour
+ces champs). L'« Action du contact » présente « Demande » et l'«
+Action de la photographe » « Réponse », chacune résolue par identité.
+Le <strong>Statut</strong> garde « — » (deux valeurs obligatoires) : seule
+exception, il présente tout de même « prospect » sur « + Dossier ».</p>
 <pre class="mermaid">flowchart LR
     A[&quot;🔐 Valeur obligatoire unique&lt;br/&gt;résolue par identité&quot;] --&gt; B[&quot;📋 Défaut du formulaire&lt;br/&gt;_defauts_obligatoires&quot;]
     B --&gt; C[&quot;🖊️ Liste présélectionnée&lt;br/&gt;data-defaut + sans « — »&quot;]
@@ -356,19 +413,17 @@ valeur est absente ou inactive, le champ retombe sur l'option vide.</p>
   aligne l'absence de canal (NULL) sur le nom courant de la valeur
   obligatoire avant le calcul des indicateurs : l'étiquette
   « (vide) » n'apparaît plus pour les canaux dans les tableaux KPI.
-  Elle neutralise aussi une action portant la valeur obligatoire en
-  absence (<code>None</code>) : les règles métier (demandes, réponses, ghosting)
-  la traitent comme l'absence d'action, rôle historique du tiret
-  « - » du classeur d'origine. Le repli « (vide) » et « - » du moteur
+  Les actions obligatoires (« Demande », « Réponse », 142) ne sont
+  <strong>jamais neutralisées</strong> : une demande reste une demande, une
+  réponse une réponse. Le repli « (vide) » et « - » du moteur
   reste valable pour un appel direct des indicateurs avec des
   données brutes ;</li>
-<li>à l'ouverture de la base, <code>amorcer</code> migre l'état historique
-  (133) : une valeur obligatoire portant encore son ancien nom
+<li>à l'ouverture de la base, <code>amorcer</code> migre l'état historique :
+  une valeur obligatoire portant encore son ancien nom
   (<code>ANCIENS_NOMS</code>, « non défini(e) ») est renommée sur le nom courant
   du catalogue — un renommage libre de l'utilisatrice est respecté —
-  et <code>_fusionner_tiret_action</code> fusionne les lignes d'action
-  « — » / « - » dans « action non définie » (événements re-pointés,
-  lignes supprimées, passe idempotente) ;</li>
+  et la passe 142 (voir ci-dessous) traite l'ancienne table
+  <code>action</code> ;</li>
 <li>le Statut de « + Dossier » présente « prospect » par défaut
   (résolu par identité) ; la modification d'un dossier normalise
   uniquement la prestation : un statut vide y signifie « ne pas
@@ -412,13 +467,16 @@ valeur est absente ou inactive, le champ retombe sur l'option vide.</p>
 <li><code>tests/test_web.py</code> : refus de retrait côté page Listes, badge
   « obligatoire », badges de cartes après renommage ;</li>
 <li><code>tests/test_bdd.py</code> (<code>TestNomObligatoire</code>,
-  <code>TestMigrationNomsObligatoires133</code>, <code>TestFusionTiretAction133</code>) et
+  <code>TestMigrationNomsObligatoires133</code>, <code>TestMigrationActions142</code>) et
   <code>tests/test_web.py</code> (<code>TestDefautsObligatoiresSaisie</code>) : nom courant
-  après renommage, migration des anciens noms et du tiret, renommage
+  après renommage, migration des anciens noms, migration de
+  l'ancienne table <code>action</code> (éclatement selon l'usage, renommage vers
+  « Demande », fusion du doublon et du tiret, re-pointage photographe
+  vers « Réponse », clés d'identité, idempotence), renommage
   libre respecté, défauts affichés sur les quatre écrans, valeur
-  stockée prime, stockage explicite, repli sans défaut quand
-  « Demande » est inactive, normalisation KPI des canaux et de
-  l'action obligatoire.</li>
+  stockée prime, stockage explicite, protection du retrait de
+  « Demande », normalisation KPI des canaux (les actions
+  obligatoires ne sont jamais neutralisées).</li>
 </ul>
 </main>
 <script src="../mermaid.min.js"></script>

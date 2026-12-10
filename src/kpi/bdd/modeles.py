@@ -19,14 +19,17 @@ TABLES_REFERENTIELLES = (
     "provenance",
     "statut_contact",
     "prestation",
-    "action",
+    "action_contact",
+    "action_photographe",
 )
 
 
 #: Colonnes qui référencent chaque référentiel, préfixées par leur table
-#: (l'action et le canal sont utilisés à deux endroits du formulaire ;
-#: la prestation est portée par les événements et les dossiers, le statut
-#: par la personne depuis la demande 98).
+#: (le canal est utilisé à deux endroits du formulaire ; les actions
+#: vivent dans deux référentiels distincts depuis 142, chacun référencé
+#: par sa colonne du suivi ; la prestation est portée par les
+#: événements et les dossiers, le statut par la personne depuis la
+#: demande 98).
 COLONNES_UTILISATION = {
     "canal": (("suivi_activite", "canal_id"), ("suivi_activite", "canal2_id")),
     "provenance": (("suivi_activite", "provenance_id"),),
@@ -35,8 +38,10 @@ COLONNES_UTILISATION = {
         ("suivi_activite", "prestation_id"),
         ("dossier", "prestation_id"),
     ),
-    "action": (
+    "action_contact": (
         ("suivi_activite", "action_public_id"),
+    ),
+    "action_photographe": (
         ("suivi_activite", "action_photographe_id"),
     ),
 }
@@ -500,9 +505,8 @@ class ReferentielRepository:
     def est_active(self, _table: str, _valeur: str) -> bool:
         """Retourne True si la valeur est une valeur active du référentiel.
 
-        Utilisé pour résoudre le défaut « Demande » de l'action du
-        contact (133) : ce défaut ne s'applique que si la valeur est
-        bien dans la liste.
+        Utile pour vérifier qu'une valeur proposée par défaut ou une
+        suggestion existe bien dans la liste active.
         """
         if _table not in TABLES_REFERENTIELLES:
             raise ValueError(f"Table de référence inconnue : {_table}")
@@ -1133,12 +1137,14 @@ class DossierRepository:
               AND d.fermeture_motif IS NULL
               AND NOT EXISTS (
                   SELECT 1 FROM suivi_activite s
-                  JOIN action ap ON ap.id = s.action_public_id
+                  JOIN action_contact ap
+                      ON ap.id = s.action_public_id
                   WHERE s.dossier_id = d.id AND ap.nom = 'Refus'
               )
               AND NOT EXISTS (
                   SELECT 1 FROM suivi_activite s
-                  JOIN action aph ON aph.id = s.action_photographe_id
+                  JOIN action_photographe aph
+                      ON aph.id = s.action_photographe_id
                   WHERE s.dossier_id = d.id AND aph.nom = 'Confirmation'
               )
             ORDER BY d.date_ouverture DESC, d.id DESC
@@ -1235,7 +1241,8 @@ class DossierRepository:
                 WHERE d.fermeture_motif IS NULL
                   AND EXISTS (
                     SELECT 1 FROM suivi_activite s
-                    JOIN action aph ON aph.id = s.action_photographe_id
+                    JOIN action_photographe aph
+                        ON aph.id = s.action_photographe_id
                     WHERE s.dossier_id = d.id
                       AND aph.nom IN (?, ?)
                   )
@@ -1252,7 +1259,8 @@ class DossierRepository:
                   AND d.fermeture_date IS NOT NULL
                   AND EXISTS (
                     SELECT 1 FROM suivi_activite s
-                    JOIN action aph ON aph.id = s.action_photographe_id
+                    JOIN action_photographe aph
+                        ON aph.id = s.action_photographe_id
                     WHERE s.dossier_id = d.id
                       AND aph.nom IN (?, ?)
                   )
@@ -1291,8 +1299,10 @@ class DossierRepository:
                    ap.nom AS action_public,
                    aph.nom AS action_photographe
             FROM suivi_activite s
-            LEFT JOIN action ap ON ap.id = s.action_public_id
-            LEFT JOIN action aph ON aph.id = s.action_photographe_id
+            LEFT JOIN action_contact ap
+     ON ap.id = s.action_public_id
+            LEFT JOIN action_photographe aph
+     ON aph.id = s.action_photographe_id
             WHERE s.dossier_id IS NULL
             ORDER BY s.personne_id, s.ordre_saisie ASC, s.id ASC
             """
@@ -1459,7 +1469,8 @@ class DossierRepository:
             SELECT 1
             FROM dossier d
             JOIN suivi_activite s ON s.dossier_id = d.id
-            JOIN action aph ON aph.id = s.action_photographe_id
+            JOIN action_photographe aph
+                ON aph.id = s.action_photographe_id
             WHERE d.id = ? AND d.fermeture_motif IS NOT NULL
               AND aph.nom IN (?, ?)
             LIMIT 1
@@ -1480,7 +1491,8 @@ class DossierRepository:
             """
             SELECT s.date AS date
             FROM suivi_activite s
-            JOIN action aph ON aph.id = s.action_photographe_id
+            JOIN action_photographe aph
+                ON aph.id = s.action_photographe_id
             WHERE s.dossier_id = ? AND aph.nom IN (?, ?)
             ORDER BY s.date, s.ordre_saisie
             LIMIT 1
@@ -1515,7 +1527,8 @@ class DossierRepository:
             WHERE d.fermeture_motif IS NULL
               AND EXISTS (
                 SELECT 1 FROM suivi_activite s
-                JOIN action aph ON aph.id = s.action_photographe_id
+                JOIN action_photographe aph
+                    ON aph.id = s.action_photographe_id
                 WHERE s.dossier_id = d.id AND aph.nom IN (?, ?)
               )
             ORDER BY d.id
@@ -1536,7 +1549,8 @@ class DossierRepository:
               AND d.fermeture_date IS NOT NULL
               AND EXISTS (
                 SELECT 1 FROM suivi_activite s
-                JOIN action aph ON aph.id = s.action_photographe_id
+                JOIN action_photographe aph
+                    ON aph.id = s.action_photographe_id
                 WHERE s.dossier_id = d.id AND aph.nom IN (?, ?)
               )
               AND EXISTS (
@@ -1608,8 +1622,10 @@ class DossierRepository:
             """
             SELECT ap.nom AS action
             FROM suivi_activite s
-            LEFT JOIN action ap ON ap.id = s.action_public_id
-            LEFT JOIN action aph ON aph.id = s.action_photographe_id
+            LEFT JOIN action_contact ap
+     ON ap.id = s.action_public_id
+            LEFT JOIN action_photographe aph
+     ON aph.id = s.action_photographe_id
             WHERE s.dossier_id = ?
               AND (ap.nom = 'Refus' OR aph.nom = 'Confirmation')
             ORDER BY s.ordre_saisie DESC
@@ -1625,7 +1641,8 @@ class DossierRepository:
             """
             SELECT ap.nom AS action
             FROM suivi_activite s
-            JOIN action ap ON ap.id = s.action_public_id
+            JOIN action_contact ap
+                ON ap.id = s.action_public_id
             WHERE s.dossier_id = ?
             ORDER BY s.ordre_saisie DESC
             """,
@@ -1677,11 +1694,13 @@ class DossierRepository:
                 WHERE d.fermeture_motif IS NULL
                   AND NOT EXISTS (
                       SELECT 1 FROM suivi_activite s2
-                      JOIN action ap ON ap.id = s2.action_public_id
+                      JOIN action_contact ap
+                          ON ap.id = s2.action_public_id
                       WHERE s2.dossier_id = d.id AND ap.nom = 'Refus')
                   AND NOT EXISTS (
                       SELECT 1 FROM suivi_activite s3
-                      JOIN action aph ON aph.id = s3.action_photographe_id
+                      JOIN action_photographe aph
+                          ON aph.id = s3.action_photographe_id
                       WHERE s3.dossier_id = d.id
                         AND aph.nom = 'Confirmation')
                 GROUP BY d.id
@@ -1807,13 +1826,17 @@ class SuiviRepository:
                 _evenement.date.isoformat(),
                 _ordre_saisie,
                 _personne_id,
-                self._id_referentiel("action", _evenement.action_public),
+                self._id_referentiel(
+                    "action_contact", _evenement.action_public
+                ),
                 self._id_referentiel("canal", _evenement.canal),
                 self._id_referentiel("provenance", _evenement.provenance),
                 self._id_prestation(
                     _evenement.prestation, _evenement.detail_prestation
                 ),
-                self._id_referentiel("action", _evenement.action_photographe),
+                self._id_referentiel(
+                    "action_photographe", _evenement.action_photographe
+                ),
                 self._id_referentiel("canal", _evenement.canal2),
                 _dossier_id,
                 _evenement.commentaire,
@@ -1932,11 +1955,13 @@ class SuiviRepository:
             FROM suivi_activite s
             JOIN personne p ON p.id = s.personne_id
             LEFT JOIN statut_contact sc ON sc.id = p.statut_contact_id
-            LEFT JOIN action ap ON ap.id = s.action_public_id
+            LEFT JOIN action_contact ap
+     ON ap.id = s.action_public_id
             LEFT JOIN canal c1 ON c1.id = s.canal_id
             LEFT JOIN provenance pr ON pr.id = s.provenance_id
             LEFT JOIN prestation pe ON pe.id = s.prestation_id
-            LEFT JOIN action aph ON aph.id = s.action_photographe_id
+            LEFT JOIN action_photographe aph
+     ON aph.id = s.action_photographe_id
             LEFT JOIN canal c2 ON c2.id = s.canal2_id
             """
 
@@ -2021,13 +2046,17 @@ class SuiviRepository:
             (
                 _evenement.date.isoformat(),
                 _personne_id,
-                self._id_referentiel("action", _evenement.action_public),
+                self._id_referentiel(
+                    "action_contact", _evenement.action_public
+                ),
                 self._id_referentiel("canal", _evenement.canal),
                 self._id_referentiel("provenance", _evenement.provenance),
                 self._id_prestation(
                     _evenement.prestation, _evenement.detail_prestation
                 ),
-                self._id_referentiel("action", _evenement.action_photographe),
+                self._id_referentiel(
+                    "action_photographe", _evenement.action_photographe
+                ),
                 self._id_referentiel("canal", _evenement.canal2),
                 _evenement.dossier_id,
                 _evenement.commentaire,

@@ -12,17 +12,18 @@ de calcul de les résoudre de façon stable même après renommage.
 
 Le système SHALL garantir un jeu de valeurs obligatoires par
 référentiel, couvrant les statuts de contact, les prestations (avec
-leur détail obligatoire), les actions, les canaux et les provenances.
+leur détail obligatoire), les actions du contact et de la
+photographe, les canaux et les provenances.
 
 #### Scenario: Détail du catalogue des valeurs obligatoires
 
 - **WHEN** le système garantit son jeu de valeurs obligatoires
 - **THEN** « client » et « prospect » sont garantis pour le statut
   de contact ; le couple « prestation non définie » (sans détail)
-  pour les prestations ; « action non définie » pour les actions
-  (utilisée à la fois comme action contact et action photographe) ;
-  « canal non défini » pour les canaux ; « provenance non définie »
-  pour les provenances
+  pour les prestations ; « Demande » pour les actions du contact ;
+  « Réponse » pour les actions de la photographe ; « canal non
+  défini » pour les canaux ; « provenance non définie » pour les
+  provenances
 - **AND** le détail « non défini » est garanti pour les prestations,
   valeur décomposée représentant l'absence de détail (voir le
   requirement « Détail obligatoire « non défini » des prestations »)
@@ -34,12 +35,29 @@ leur détail obligatoire), les actions, les canaux et les provenances.
   « prospect »
 - **AND** le référentiel `prestation` garantit le couple
   (« prestation non définie », sans détail)
-- **AND** le référentiel `action` garantit « action non définie »
+- **AND** le référentiel `action_contact` garantit « Demande »
+- **AND** le référentiel `action_photographe` garantit « Réponse »
 - **AND** le référentiel `canal` garantit « canal non défini »
 - **AND** le référentiel `provenance` garantit
   « provenance non définie »
 - **AND** les prestations garantissent le détail « non défini »
   (l'absence de détail)
+
+#### Scenario: Retrait interdit des valeurs obligatoires d'action
+
+- **WHEN** une demande de retrait vise « Demande » de la liste
+  « Actions du contact » ou « Réponse » de la liste « Actions de la
+  photographe », même non utilisée par aucun événement
+- **THEN** le retrait est refusé avec un message d'erreur explicitant
+  le caractère obligatoire de la valeur
+- **AND** la valeur reste active dans son référentiel
+
+#### Scenario: Renommage des valeurs obligatoires d'action autorisé
+
+- **WHEN** l'utilisatrice renomme « Demande » ou « Réponse »
+- **THEN** le renommage est accepté et l'identité suivie est
+  conservée (les événements référencent toujours la même valeur, et
+  les défauts suivent le nouveau nom)
 
 ### Requirement: Détail obligatoire « non défini » des prestations
 
@@ -155,8 +173,10 @@ obligatoire.
 
 - **WHEN** les listes de ces écrans sont affichées
 - **THEN** l'option vide « — » disparaît de ces listes
-- **AND** exceptions : « Action du contact » a « Demande » pour
-  valeur par défaut ; le Statut, bien que portant deux valeurs
+- **AND** « Action du contact » présente « Demande » et « Action de
+  la photographe » présente « Réponse » (valeur obligatoire unique
+  de leur référentiel respectif)
+- **AND** seule exception : le Statut, bien que portant deux valeurs
   obligatoires, présente « prospect » par défaut sur le formulaire
   « + Dossier » (et y perd son option « — »)
 - **AND** une valeur stockée prime toujours sur le défaut
@@ -167,9 +187,9 @@ obligatoire.
 - **THEN** « Prestation » présente « prestation non définie »,
   « Canal du contact » et « Canal de réponse » présentent
   « canal non défini », « Provenance » présente
-  « provenance non définie », « Action de la photographe » présente
-  « action non définie »
+  « provenance non définie »
 - **AND** « Action du contact » présente « Demande »
+- **AND** « Action de la photographe » présente « Réponse »
 - **AND** « Statut » présente « prospect » et ne propose plus
   l'option « — »
 
@@ -179,10 +199,18 @@ obligatoire.
   l'écran d'un dossier
 - **THEN** « Canal du contact » et « Canal de réponse » présentent
   « canal non défini », « Provenance » présente
-  « provenance non définie », « Action de la photographe » présente
-  « action non définie »
+  « provenance non définie »
 - **AND** « Action du contact » présente « Demande »
+- **AND** « Action de la photographe » présente « Réponse »
 - **AND** aucune de ces listes ne propose l'option « — »
+
+#### Scenario: Repli d'un champ vide sur la valeur obligatoire
+
+- **GIVEN** le formulaire d'ajout d'un événement affiché
+- **WHEN** il est soumis avec « Action de la photographe » vide
+  (POST forgé : la liste n'offre pas de choix vide)
+- **THEN** l'événement stocké porte « Réponse » comme action de la
+  photographe
 
 #### Scenario: Défaut en modification sans valeur stockée
 
@@ -220,6 +248,7 @@ obligatoire.
 - **WHEN** « + Dossier » est validé sans toucher au champ Statut
 - **THEN** la personne créée porte le statut obligatoire
   « prospect » (résolu par identité)
+
 ### Requirement: Enregistrement explicite de la valeur par défaut
 
 Quand un formulaire est enregistré avec une liste présentant sa valeur
@@ -233,8 +262,9 @@ de valeur NULL.
   sans modifier « Canal du contact », « Provenance », « Action de la
   photographe » ni « Canal de réponse »
 - **THEN** l'événement stocké porte « canal non défini » comme canal
-  du contact, « provenance non définie » comme provenance et action
-  de la photographe, « canal non défini » comme canal de réponse
+  du contact, « provenance non définie » comme provenance,
+  « Réponse » comme action de la photographe et « canal non défini »
+  comme canal de réponse
 - **AND** aucune de ces colonnes n'est NULL
 
 #### Scenario: La valeur obligatoire stockée s'affiche telle quelle
@@ -271,26 +301,93 @@ obligatoire du référentiel `canal`, résolu par identité. L'étiquette
 - **THEN** aucune ligne « (vide) » n'apparaît : l'absence est portée
   par la valeur obligatoire du référentiel `canal`
 
-### Requirement: Migration des anciens noms et du tiret à l'ouverture de la base
+### Requirement: Migration des actions vers deux listes à l'ouverture de la base
 
 À l'ouverture d'une base existante, le système SHALL migrer l'état
-historique vers le catalogue courant : toute valeur obligatoire qui
-porte encore son ancien nom est renommée sur le nom du catalogue, et
-toute ligne d'action tiret (« — » ou « - ») est fusionnée dans la
-valeur obligatoire « action non définie ».
+historique vers le catalogue courant : renommage des anciens noms
+d'action vers « Demande », fusions du doublon « Demande » et du tiret
+(« — » / « - ») dans la valeur obligatoire, puis éclatement du
+référentiel `action` en deux listes (`action_contact`,
+`action_photographe`) avec re-pointage des événements vers la copie
+de leur colonne. Un renommage libre de l'utilisatrice MUST être
+respecté.
 
-#### Scenario: Périmètre de la migration
+#### Scenario: Éclatement selon l'usage
 
-- **WHEN** une base existante est ouverte
-- **THEN** toute valeur obligatoire qui porte encore son ancien nom
-  (« non définie » / « non défini ») est renommée sur le nom du
-  catalogue, identité et suivi conservés
-- **AND** toute ligne d'action nommée « — » ou « - » (le tiret du
-  classeur d'origine) est fusionnée dans la valeur obligatoire
-  « action non définie » — ses événements la référencent désormais,
-  la ligne tiret disparaît
-- **AND** un renommage libre de l'utilisatrice MUST être respecté :
-  seules les valeurs portant encore l'ancien nom sont migrées
+- **GIVEN** une base dont le référentiel `action` contient des
+  valeurs : « Réservation » utilisée uniquement en colonne contact,
+  « RDV » utilisée uniquement en colonne photographe, « Devis »
+  utilisée dans les deux colonnes, « Relance » utilisée par aucun
+  événement
+- **WHEN** la base est ouverte
+- **THEN** `action_contact` contient « Réservation », « Devis » et
+  « Relance » ; `action_photographe` contient « RDV », « Devis » et
+  « Relance »
+- **AND** les événements de chaque colonne référencent la copie de
+  leur liste
+- **AND** la table `action` a disparu
+
+#### Scenario: Valeur inutilisée créée dans les deux listes
+
+- **GIVEN** une valeur de `action` utilisée par aucun événement
+- **WHEN** la base est ouverte
+- **THEN** la valeur existe, avec son état actif, dans
+  `action_contact` et dans `action_photographe`
+
+#### Scenario: Références de l'ancienne valeur obligatoire
+
+- **GIVEN** des événements dont la colonne contact ou photographe
+  référence la valeur obligatoire d'action (renommée « Demande »,
+  ex-tirets fusionnés compris)
+- **WHEN** la base est ouverte
+- **THEN** leurs références de colonne contact pointent « Demande »
+  dans `action_contact` (identité suivie migrée)
+- **AND** leurs références de colonne photographe pointent
+  « Réponse » dans `action_photographe` (valeur obligatoire de la
+  liste photographe)
+
+#### Scenario: Fusion du doublon « Demande »
+
+- **GIVEN** une base où la valeur obligatoire d'action porte encore
+  « action non définie » et où une valeur ordinaire « Demande »
+  existe, référencée par des événements
+- **WHEN** la base est ouverte
+- **THEN** la valeur obligatoire porte « Demande »
+- **AND** les événements de l'ancienne valeur « Demande »
+  référencent la valeur obligatoire renommée
+- **AND** la ligne doublon « Demande » a disparu du référentiel
+
+#### Scenario: Fusion du doublon « Réponse » photographe
+
+- **GIVEN** une base où une valeur ordinaire « Réponse » est utilisée
+  en colonne photographe et en colonne contact
+- **WHEN** la base est ouverte
+- **THEN** les références de colonne photographe pointent la valeur
+  obligatoire « Réponse » de `action_photographe`, sans doublon dans
+  cette liste
+- **AND** les références de colonne contact pointent une valeur
+  ordinaire « Réponse » de `action_contact`
+
+#### Scenario: Fusion du tiret historique
+
+- **GIVEN** une base dont le référentiel `action` contient une ligne
+  « - » référencée par des événements (action du contact ou action
+  photographe)
+- **WHEN** la base est ouverte
+- **THEN** ces événements référencent la valeur obligatoire
+  (« Demande » pour la colonne contact, « Réponse » pour la colonne
+  photographe)
+- **AND** la ligne « - » a disparu du référentiel
+
+#### Scenario: Renommage libre respecté
+
+- **GIVEN** une base où la valeur obligatoire du canal a été renommée
+  « N/D » par l'utilisatrice, et une base où la valeur obligatoire
+  d'action a été renommée « Sans action »
+- **WHEN** la base est ouverte
+- **THEN** ces valeurs portent toujours leur nom libre, aucune
+  valeur « canal non défini » ni « Demande » n'est créée en doublon
+  pour elles
 
 #### Scenario: Ancien nom migré à l'ouverture
 
@@ -300,30 +397,43 @@ valeur obligatoire « action non définie ».
 - **THEN** la valeur porte « canal non défini », son identité suivie
   est inchangée et aucun doublon n'est créé
 
-#### Scenario: Renommage libre respecté
+#### Scenario: Base déjà migrée non réécrite
 
-- **GIVEN** une base où la valeur obligatoire du canal a été renommée
-  « N/D » par l'utilisatrice
+- **GIVEN** une base où les tables `action_contact` et
+  `action_photographe` existent et la table `action` a disparu
 - **WHEN** la base est ouverte
-- **THEN** la valeur porte toujours « N/D », aucune valeur
-  « canal non défini » n'est créée
+- **THEN** aucune écriture de migration n'a lieu (passe idempotente)
+### Requirement: Valeurs obligatoires d'action dans les indicateurs
 
-#### Scenario: Fusion du tiret historique
+Le système SHALL traiter les valeurs obligatoires d'action comme des
+actions pleines dans le moteur d'indicateurs : « Demande » en colonne
+contact compte comme une demande (au même titre que
+« Réservation ») ; « Réponse » en colonne contact compte comme une
+réponse du contact ; « Réponse » en colonne photographe n'alimente
+aucun indicateur (ni RDV, ni conversions). Les événements historiques
+re-pointés par la migration suivent ce traitement.
 
-- **GIVEN** une base dont le référentiel `action` contient une ligne
-  « - » référencée par des événements (action du contact ou action
-  photographe)
-- **WHEN** la base est ouverte
-- **THEN** ces événements référencent la valeur obligatoire
-  « action non définie »
-- **AND** la ligne « - » a disparu du référentiel
+#### Scenario: Événements historiques renommés comptent comme demandes
 
-#### Scenario: L'action obligatoire vaut absence d'action pour les KPI
+- **GIVEN** une base dont des événements portent, en colonne contact,
+  la valeur obligatoire d'action encore nommée « action non définie »
+- **WHEN** la base est ouverte puis les indicateurs sont calculés
+- **THEN** la valeur porte « Demande » dans `action_contact` et ces
+  événements comptent comme des demandes (nb demandes, taux de
+  ghosting)
 
-- **GIVEN** un événement portant « action non définie » en action du
-  contact ou en action photographe
-- **WHEN** les indicateurs sont calculés (demandes, réponses,
-  ghosting, RDV, conversions)
-- **THEN** l'événement est traité comme s'il n'avait pas d'action,
-  comme le tiret « - » du classeur d'origine : ce n'est ni une
-  demande, ni une réponse
+#### Scenario: « Réponse » du contact compte comme une réponse
+
+- **GIVEN** un événement portant « Réponse » en action du contact
+- **WHEN** les indicateurs sont calculés (réponses, taux de
+  ghosting)
+- **THEN** l'événement compte comme une réponse du contact
+
+#### Scenario: « Réponse » de la photographe est neutre
+
+- **GIVEN** un événement portant « Réponse » en action de la
+  photographe
+- **WHEN** les indicateurs sont calculés (RDV, conversions,
+  ghosting)
+- **THEN** cet événement n'entre dans le comptage d'aucun de ces
+  indicateurs par le fait de cette action
