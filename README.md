@@ -53,8 +53,7 @@ La documentation est rédigée au fil du développement, dans le dossier
 - `documentation/utilisateur/` : pour l'utilisatrice au quotidien (voir sa
   [table des matières](documentation/utilisateur/README.md)) —
   - `saisie-suivi.md` : guide de l'écran de saisie du suivi ;
-  - `consultation-kpi.md` : guide de l'écran de consultation des KPI (tableau de bord) ;
-  - `sauvegardes-automatiques.md` : guide des sauvegardes horodatées de la base.
+  - `consultation-kpi.md` : guide de l'écran de consultation des KPI (tableau de bord).
 
 ## Conventions de code
 

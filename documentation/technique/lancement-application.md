@@ -41,7 +41,7 @@ si uv est absent.
 ```mermaid
 flowchart TD
     A[Double-clic KPI.command] --> B{uv installé ?<br/>PATH, ~/.local/bin, ~/.cargo/bin}
-    B -- non --> B2["curl install.sh | sh<br/>PATH augmenté, re-cherche"]
+    B -- non --> B2[curl install.sh \| sh<br/>PATH augmenté, re-cherche]
     B2 --> B3{uv utilisable ?}
     B3 -- non --> C[Message : commande curl manuelle<br/>arrêt propre]
     B3 -- oui --> D

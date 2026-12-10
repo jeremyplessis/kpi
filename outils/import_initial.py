@@ -22,11 +22,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 from kpi.bdd.connexion import BaseDonnees
-from kpi.bdd.modeles import (
-    GoogleAnalyticsRepository,
-    PersonneRepository,
-    SuiviRepository,
-)
+from kpi.bdd.modeles import GoogleAnalyticsRepository, SuiviRepository
 from kpi.suivi import EvenementSuivi
 
 #: Correspondance nom de mois -> numéro (onglet « Suivi » du classeur).
@@ -84,7 +80,6 @@ class ImportateurClasseur:
         """Prépare les dépôts utilisés pendant l'import."""
         self._base = _base
         self._suivi = SuiviRepository(_base)
-        self._personnes = PersonneRepository(_base)
         self._ga = GoogleAnalyticsRepository(_base)
         self._rapport = RapportImport()
 
@@ -125,12 +120,7 @@ class ImportateurClasseur:
         return self._rapport
 
     def _importer_listes(self, _onglet) -> None:
-        """Crée les référentiels à partir de l'onglet « Listes ».
-
-        La colonne « Détails de prestation » est ignorée (98) : le
-        détail fait partie de la prestation et les couples (nom, détail)
-        sont créés à l'import du suivi.
-        """
+        """Crée les référentiels à partir de l'onglet « Listes »."""
         from kpi.bdd.modeles import TABLES_REFERENTIELLES
 
         _colonnes = {
@@ -138,12 +128,8 @@ class ImportateurClasseur:
             "provenance": 1,
             "statut_contact": 2,
             "prestation": 3,
-            # La colonne d'actions du classeur est unique : ses valeurs
-            # sont créées dans les deux listes (142) — l'onglet ne
-            # dit pas de quelle colonne du suivi elles relèvent, et
-            # les événements importés résolvent ensuite la leur.
-            "action_contact": 9,
-            "action_photographe": 9,
+            "detail_prestation": 4,
+            "action": 9,
         }
         for _ligne in _onglet.iter_rows(min_row=3, values_only=True):
             for _table, _colonne in _colonnes.items():
@@ -174,35 +160,23 @@ class ImportateurClasseur:
         (``ordre_saisie`` = 1, 2, 3… selon la position de la ligne).
         Les lignes incomplètes (colonnes manquantes en fin de ligne) sont
         acceptées : les valeurs absentes valent simplement None.
-
-        Les événements ne portent plus de statut (98) : la colonne statut
-        du classeur alimente le statut stocké de chaque personne (le
-        dernier statut **non vide** de ses lignes, « client » si la
-        personne est devenue cliente par le cycle de vie pendant
-        l'import).
         """
         _curseur_personnes = self._base.connexion.execute(
             "SELECT COUNT(*) AS total FROM personne"
         )
         _nb_personnes_avant = _curseur_personnes.fetchone()["total"]
         _ordre_saisie = 0
-        _statuts: dict[str, str | None] = {}
         for _ligne in _onglet.iter_rows(min_row=2, values_only=True):
             _date = _valeur_colonne(_ligne, 2)
             _nom = _valeur_colonne(_ligne, 3)
             if _date is None or _nom is None:
                 continue
             _ordre_saisie += 1
-            _nom = str(_nom).strip()
-            _statut_ligne = _nettoyer(_valeur_colonne(_ligne, 4))
-            if _statut_ligne is not None:
-                # Dernier statut saisi de la personne : les lignes sans
-                # statut (suite d'une demande) ne l'effacent pas.
-                _statuts[_nom] = _statut_ligne
             _evenement = EvenementSuivi(
                 date=_date.date() if isinstance(_date, datetime) else _date,
                 ordre_saisie=_ordre_saisie,
-                personne=_nom,
+                personne=str(_nom).strip(),
+                statut_contact=_nettoyer(_valeur_colonne(_ligne, 4)),
                 action_public=_nettoyer(_valeur_colonne(_ligne, 5)),
                 canal=_nettoyer(_valeur_colonne(_ligne, 6)),
                 provenance=_nettoyer(_valeur_colonne(_ligne, 7)),
@@ -219,17 +193,6 @@ class ImportateurClasseur:
                     f"Date suspecte conservée telle quelle : "
                     f"{_evenement.date.isoformat()} ({_evenement.personne})"
                 )
-        # Statut stocké de chaque personne : le dernier statut saisi du
-        # classeur, « client » si le cycle de vie a déjà fait passer la
-        # personne cliente pendant l'import (98).
-        for _nom, _statut in _statuts.items():
-            _pid = self._personnes.trouver_par_nom(_nom)
-            if _pid is None:
-                continue
-            _personne = self._personnes.obtenir(_pid)
-            if _personne is not None and _personne.date_passage_client:
-                _statut = "client"
-            self._personnes.poser_statut(_pid, _statut)
         _curseur_personnes = self._base.connexion.execute(
             "SELECT COUNT(*) AS total FROM personne"
         )

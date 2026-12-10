@@ -8,7 +8,7 @@ L'écran `/kpi` permet de sélectionner un indicateur et une période, mais il m
 
 ### Requirement: Vue tableau de bord par défaut
 
-La page `/kpi` sans paramètre `indicateur` MUST afficher un tableau de bord synthétique au lieu d'un message vide.
+La page `/kpi` sans paramètre `indicateur` affiche un tableau de bord synthétique au lieu d'un message vide.
 
 #### Scenario: Accès direct à /kpi
 
@@ -24,7 +24,7 @@ La page `/kpi` sans paramètre `indicateur` MUST afficher un tableau de bord syn
 
 ### Requirement: Cartes de synthèse cliquables
 
-Chaque carte du tableau de bord MUST être un lien vers la page détaillée de l'indicateur correspondant.
+Chaque carte du tableau de bord est un lien vers la page détaillée de l'indicateur correspondant.
 
 #### Scenario: Clic sur une carte
 
@@ -34,7 +34,7 @@ Chaque carte du tableau de bord MUST être un lien vers la page détaillée de l
 
 ### Requirement: Sparkline de tendance mensuelle
 
-Chaque carte MUST afficher un mini-graphique (sparkline) montrant l'évolution mensuelle de l'indicateur sur la période.
+Chaque carte affiche un mini-graphique (sparkline) montrant l'évolution mensuelle de l'indicateur sur la période.
 
 #### Scenario: Affichage du sparkline
 
@@ -49,7 +49,7 @@ Chaque carte MUST afficher un mini-graphique (sparkline) montrant l'évolution m
 
 ### Requirement: Valeurs agrégées cohérentes
 
-Les totaux affichés dans les cartes MUST correspondre exactement à la somme des valeurs affichées dans les tableaux détaillés pour la même période.
+Les totaux affichés dans les cartes correspondent exactement à la somme des valeurs affichées dans les tableaux détaillés pour la même période.
 
 #### Scenario: Cohérence total vs détail
 
@@ -58,7 +58,7 @@ Les totaux affichés dans les cartes MUST correspondre exactement à la somme de
 
 ### Requirement: Indicateur en pourcentage
 
-La carte « Taux de ghosting » MUST afficher le taux moyen en pourcentage, pas en décimal.
+La carte "Taux de ghosting" affiche le taux moyen en pourcentage, pas en décimal.
 
 #### Scenario: Affichage du taux de ghosting
 
@@ -68,10 +68,10 @@ La carte « Taux de ghosting » MUST afficher le taux moyen en pourcentage, pas 
 
 ### Requirement: Rendu JavaScript des tableaux multi-dimensions sans erreur d'échappement
 
-Les données passées au JavaScript pour le tableau dépliable et les
-graphiques MUST être sérialisées avec le filtre `|tojson` de Jinja2, et
-non par concaténation manuelle de chaînes : aucun caractère n'est
-échappé en entité HTML (`&#34;`) dans le code JavaScript généré.
+Les données passées au JavaScript pour le tableau dépliable et les graphiques
+sont sérialisées avec le filtre `|tojson` de Jinja2, et non par concaténation
+manuelle de chaînes. Aucun caractère n'est échappé en entité HTML (`&#34;`)
+dans le code JavaScript généré.
 
 #### Scenario: Sélection d'un indicateur à 3 dimensions
 
@@ -81,7 +81,7 @@ non par concaténation manuelle de chaînes : aucun caractère n'est
 
 ### Requirement: Histogramme empilé par canal pour NbProspects et NbDemandes
 
-Lorsque l'indicateur `NbProspects` ou `NbDemandes` est sélectionné, le graphique MUST être un histogramme (bar chart) dont chaque barre mensuelle est **empilée par canal** (un dataset par canal).
+Lorsque l'indicateur `NbProspects` ou `NbDemandes` est sélectionné, le graphique est un histogramme (bar chart) dont chaque barre mensuelle est **empilée par canal** (un dataset par canal).
 
 #### Scenario: Rendu empilé par canal
 
@@ -99,23 +99,10 @@ Lorsque l'indicateur `NbProspects` ou `NbDemandes` est sélectionné, le graphiq
 
 ### Requirement: Application des filtres de période sans indicateur sélectionné
 
-Le formulaire de filtres de `/kpi` MUST permettre de modifier la
-période sans sélectionner d'indicateur : la soumission n'est pas
-bloquée et le tableau de bord est recalculé sur la période demandée.
-
-#### Scenario: Application des filtres sans indicateur
-
-- **WHEN** l'utilisatrice modifie la période (année/mois de début
-  et/ou de fin) dans le formulaire de `/kpi` et clique sur
-  « Appliquer les filtres » **sans** sélectionner d'indicateur
-  (option « — Choisir un indicateur — »)
-- **THEN** le formulaire est soumis sans erreur de validation
-  navigateur (aucun attribut `required` sur le sélecteur
-  d'indicateur)
+- **WHEN** l'utilisatrice modifie la période (année/mois de début et/ou de fin) dans le formulaire de `/kpi` et clique sur « Appliquer les filtres » **sans** sélectionner d'indicateur (option « — Choisir un indicateur — »)
+- **THEN** le formulaire est soumis sans erreur de validation navigateur (aucun attribut `required` sur le sélecteur d'indicateur)
 - **AND** l'URL générée est `/kpi?annee_debut=...&mois_debut=...&annee_fin=...&mois_fin=...` (paramètre `indicateur` vide ou absent)
-- **AND** le tableau de bord (indicateurs miniatures) est recalculé
-  sur la période demandée : totaux et sparklines couvrent uniquement
-  la période filtrée
+- **AND** le tableau de bord (indicateurs miniatures) est recalculé sur la période demandée : totaux et sparklines couvrent uniquement la période filtrée
 
 #### Scenario: Changement de période seul (2025/01 → 2026/12)
 
@@ -131,17 +118,8 @@ bloquée et le tableau de bord est recalculé sur la période demandée.
 
 ### Requirement: Sélection d'un indicateur toujours possible
 
-Sélectionner un indicateur dans le formulaire de filtres de `/kpi`
-MUST rester possible et conduire à la page détaillée, calculée sur la
-période filtrée.
-
-#### Scenario: Sélection puis application
-
-- **WHEN** l'utilisatrice sélectionne un indicateur dans la liste
-  puis clique sur « Appliquer les filtres »
-- **THEN** le comportement est inchangé : la page détaillée de
-  l'indicateur s'affiche, calculée sur la période filtrée, avec les
-  filtres conservés dans l'URL
+- **WHEN** l'utilisatrice sélectionne un indicateur dans la liste puis clique sur « Appliquer les filtres »
+- **THEN** le comportement est inchangé : la page détaillée de l'indicateur s'affiche, calculée sur la période filtrée, avec les filtres conservés dans l'URL
 
 #### Scenario: Non-régression de la page détaillée
 
@@ -150,22 +128,17 @@ période filtrée.
 
 ### Requirement: Le sélecteur d'indicateur n'est pas obligatoire
 
-Le sélecteur `indicateur` du formulaire de filtres de `/kpi` MUST
-rester optionnel : il n'impose aucun choix et conserve son option par
-défaut tant qu'aucun indicateur n'est sélectionné.
-
-#### Scenario: Sélecteur optionnel
-
 - **WHEN** le formulaire de filtres de `/kpi` est rendu
-- **THEN** le sélecteur `indicateur` ne porte pas l'attribut HTML
-  `required`
-- **AND** son option par défaut « — Choisir un indicateur — »
-  (valeur vide) reste sélectionnée quand aucun indicateur n'est choisi
+- **THEN** le sélecteur `indicateur` ne porte pas l'attribut HTML `required`
+- **AND** son option par défaut « — Choisir un indicateur — » (valeur vide) reste sélectionnée quand aucun indicateur n'est choisi
 
 ### Requirement: Le graphique du taux de ghosting est un histogramme
 
-Lorsque l'indicateur `TauxGhosting` est consulté, le graphique MUST
-être de type `bar` (histogramme), pas `line` (courbe).
+- **WHEN** l'utilisatrice consulte `/kpi?indicateur=TauxGhosting`
+- **THEN** le graphique affiché est de type `bar` (histogramme), pas `line` (courbe)
+- **AND** chaque mois est représenté par une barre verticale dont la hauteur correspond au taux de ghosting (%) du mois
+- **AND** l'axe Y reste borné entre 0 et 100 %
+- **AND** la couleur des barres est le jaune foncé de la charte graphique `rgba(218, 185, 65, ...)` (#DAB941), identique à la couleur du taux sur la page de détail `/kpi/TauxGhosting`
 
 #### Scenario: Consultation du taux de ghosting
 
@@ -173,34 +146,12 @@ Lorsque l'indicateur `TauxGhosting` est consulté, le graphique MUST
 - **THEN** le JavaScript du gabarit instancie `new Chart(ctx, { type: 'bar', ... })` pour le canvas `chartGhosting`
 - **AND** le tooltip affiche le taux en pourcentage avec une décimale
 
-#### Scenario: Comportement de l'histogramme
-
-- **WHEN** l'utilisatrice consulte `/kpi?indicateur=TauxGhosting`
-- **THEN** le graphique affiché est de type `bar` (histogramme),
-  pas `line` (courbe)
-- **AND** chaque mois est représenté par une barre verticale dont la
-  hauteur correspond au taux de ghosting (%) du mois
-- **AND** l'axe Y reste borné entre 0 et 100 %
-- **AND** la couleur des barres est le jaune foncé de la charte
-  graphique `rgba(218, 185, 65, ...)` (#DAB941), identique à la
-  couleur du taux sur la page de détail `/kpi/TauxGhosting`
-
 ### Requirement: Les libellés de mois sont formatés sur 2 chiffres via le filtre `mois02`
 
-Chaque libellé de mois affiché dans les graphiques MUST être formaté
-sur exactement 2 chiffres via le filtre Jinja2 personnalisé `mois02`
-enregistré dans `routes.py`.
-
-#### Scenario: Formatage des libellés
-
-- **WHEN** le graphique affiche des libellés année/mois (taux de
-  ghosting sur `/kpi` et page de détail `/kpi/TauxGhosting`)
-- **THEN** chaque mois est formaté sur exactement 2 chiffres (`01` à
-  `12`)
-- **AND** aucun libellé ne contient plus de 2 chiffres pour le mois
-  (pas de `010`, `0101`, `0102`)
-- **AND** le formatage passe par le filtre Jinja2 personnalisé
-  `mois02` enregistré dans `routes.py`
+- **WHEN** le graphique affiche des libellés année/mois (taux de ghosting sur `/kpi` et page de détail `/kpi/TauxGhosting`)
+- **THEN** chaque mois est formaté sur exactement 2 chiffres (`01` à `12`)
+- **AND** aucun libellé ne contient plus de 2 chiffres pour le mois (pas de `010`, `0101`, `0102`)
+- **AND** le formatage passe par le filtre Jinja2 personnalisé `mois02` enregistré dans `routes.py`
 
 #### Scenario: Libellés corrects pour les mois à 2 chiffres
 
@@ -215,16 +166,9 @@ enregistré dans `routes.py`.
 
 ### Requirement: Le filtre Jinja2 `mois02` existe et formate sur 2 chiffres
 
-Le filtre `mois02` MUST être enregistré dans l'environnement Jinja2 de
-l'application web et formater un mois sur 2 chiffres.
-
-#### Scenario: Enregistrement du filtre
-
 - **WHEN** l'application web est instanciée
-- **THEN** le filtre `mois02` est enregistré dans l'environnement
-  Jinja2 (`env.filters["mois02"]`)
-- **AND** `mois02(1)` retourne `"01"`, `mois02(9)` retourne `"09"`,
-  `mois02(10)` retourne `"10"`, `mois02(12)` retourne `"12"`
+- **THEN** le filtre `mois02` est enregistré dans l'environnement Jinja2 (`env.filters["mois02"]`)
+- **AND** `mois02(1)` retourne `"01"`, `mois02(9)` retourne `"09"`, `mois02(10)` retourne `"10"`, `mois02(12)` retourne `"12"`
 
 #### Scenario: Non-régression des autres indicateurs
 
@@ -233,7 +177,7 @@ l'application web et formater un mois sur 2 chiffres.
 
 ### Requirement: Un camembert par année pour RdvParCanal
 
-Lorsque l'indicateur sélectionné est `RdvParCanal`, le graphique affiché MUST être un ensemble de camemberts (Chart.js `type: 'pie'`), un par année présente dans la période filtrée.
+Lorsque l'indicateur sélectionné est `RdvParCanal`, le graphique affiché est un ensemble de camemberts (Chart.js `type: 'pie'`), un par année présente dans la période filtrée.
 
 #### Scenario: Affichage des camemberts
 
@@ -261,7 +205,7 @@ Lorsque l'indicateur sélectionné est `RdvParCanal`, le graphique affiché MUST
 
 ### Requirement: Cohérence visuelle des camemberts RdvParCanal
 
-Chaque camembert MUST utiliser la même palette de couleurs que les autres graphiques de l'application (fonction `getRandomColor` existante), avec la même couleur pour un canal donné d'une année à l'autre.
+Chaque camembert utilise la même palette de couleurs que les autres graphiques de l'application (fonction `getRandomColor` existante), avec la même couleur pour un canal donné d'une année à l'autre.
 
 #### Scenario: Couleurs cohérentes entre années
 
@@ -271,7 +215,7 @@ Chaque camembert MUST utiliser la même palette de couleurs que les autres graph
 
 ### Requirement: Infobulle des camemberts RdvParCanal
 
-L'infobulle MUST afficher le nom du canal et le nombre de RDV correspondant.
+L'infobulle affiche le nom du canal et le nombre de RDV correspondant.
 
 #### Scenario: Survol d'une part
 
@@ -280,13 +224,7 @@ L'infobulle MUST afficher le nom du canal et le nombre de RDV correspondant.
 
 ### Requirement: Camemberts par année pour NbConversions
 
-Lorsque l'indicateur sélectionné est `NbConversions`, le graphique
-affiché MUST être un ensemble de camemberts (Chart.js `type: 'pie'`),
-un par année présente dans la période filtrée. Chaque part d'un
-camembert correspond à une combinaison « statut — canal » (la
-catégorie « Tous » est exclue des camemberts), la couleur est
-déterminée par le canal via `getRandomColor`, et l'infobulle affiche
-« <statut> — <canal> : <nombre> conversion(s) ».
+Lorsque l'indicateur sélectionné est `NbConversions`, le graphique affiché est un ensemble de camemberts (Chart.js `type: 'pie'`), un par année présente dans la période filtrée. Chaque part d'un camembert correspond à une combinaison « statut — canal » (la catégorie « Tous » est exclue des camemberts). La couleur de chaque part est déterminée par le canal via `getRandomColor`, identique aux camemberts `RdvParCanal`. L'infobulle affiche « <statut> — <canal> : <nombre> conversion(s) ».
 
 #### Scenario: Un camembert par année avec parts statut/canal
 

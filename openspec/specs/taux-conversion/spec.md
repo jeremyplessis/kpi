@@ -8,16 +8,9 @@ Deux indicateurs mesurent la conversion des demandes en séances (prestation ré
 
 ### Requirement: Indicateur « Nombre de conversions » regroupé par année, statut et canal
 
-L'application MUST compter les événements `action_photographe = "Confirmation"` dans la période filtrée de l'écran KPI, avec une hiérarchie dépliable à 3 niveaux : **année → statut → canal**. Les dimensions de l'indicateur sont `("année", "statut", "canal")`.
+L'application compte les événements `action_photographe = "Confirmation"` dans la période filtrée de l'écran KPI, avec une hiérarchie dépliable à 3 niveaux : **année → statut → canal**. Les dimensions de l'indicateur sont `("année", "statut", "canal")`.
 
-#### Scenario: Niveau statut et statut d'une conversion
-
-- **WHEN** le tableau dépliable affiche le niveau 2 (statut) de l'indicateur
-- **THEN** on trouve le statut fictif **« Tous »** (cumul de tous les
-  statuts par canal) suivi des vrais statuts (client, prospect)
-- **AND** le statut d'une conversion est le **statut stocké de la
-  personne** (capability `contacts-dossiers`) ; une personne sans
-  statut stocké vaut « prospect »
+Au niveau 2 (statut), on trouve le statut fictif **« Tous »** (cumul de tous les statuts par canal) suivi des vrais statuts (client, prospect).
 
 #### Scenario: Hiérarchie année → Tous/statut → canal
 
@@ -54,7 +47,7 @@ L'application MUST compter les événements `action_photographe = "Confirmation"
 
 - **WHEN** l'utilisatrice déplie une ligne de statut sous une année
 - **THEN** les sous-lignes par canal apparaissent avec le nombre de conversions
-- **AND** le statut est le statut stocké de la personne de l'événement
+- **AND** le statut est celui de la première demande de la personne (chronologiquement)
 
 #### Scenario: Période sur une seule année
 
@@ -69,7 +62,7 @@ L'application MUST compter les événements `action_photographe = "Confirmation"
 
 ### Requirement: Le graphique exclut la catégorie fictive « Tous »
 
-Le tableau dépliable affiche « Tous » au niveau 2, mais le graphique en barres empilées (indicateurs à 3 dimensions) MUST exclure la catégorie fictive « Tous » des datasets : sinon le total visuel serait doublé (barre « Tous » + barres des vrais statuts).
+Le tableau dépliable affiche « Tous » au niveau 2, mais le graphique en barres empilées (indicateurs à 3 dimensions) **ne doit pas** afficher la catégorie fictive « Tous » comme dataset : sinon le total visuel serait doublé (barre « Tous » + barres des vrais statuts).
 
 #### Scenario: Graphique stacked sans « Tous »
 
@@ -80,22 +73,16 @@ Le tableau dépliable affiche « Tous » au niveau 2, mais le graphique en barre
 
 ### Requirement: Indicateur « Taux de conversion » regroupé par année, statut et canal
 
-L'application MUST calculer le taux de conversion sur la période filtrée : pourcentage de demandes ouvertes converties en séances. La hiérarchie dépliable est à 3 niveaux : **année → statut → canal**. Les dimensions de l'indicateur sont `("année", "statut", "canal")`.
+L'application calcule le taux de conversion sur la période filtrée : pourcentage de demandes ouvertes converties en séances. La hiérarchie dépliable est à 3 niveaux : **année → statut → canal**. Les dimensions de l'indicateur sont `("année", "statut", "canal")`.
 
-#### Scenario: Règles de calcul du taux
+Au niveau 2 (statut), on trouve le statut fictif **« Tous »** (cumul de tous les statuts par canal) suivi des vrais statuts (client, prospect). Les canaux dont le taux vaut 0 % ne sont pas affichés.
 
-- **WHEN** le taux de conversion est calculé sur la période P
-- **THEN** les formules appliquées sont : `taux_global = nb_confirmations_dans_P / nb_demandeurs_ouverts × 100` et `taux_année_A_statut_S_canal_C = confirmations_{A,S,C} / demandeurs_{A,S,C} × 100`
-- **AND** l'année d'une conversion est celle de l'événement
-  Confirmation ; l'année d'un demandeur est celle de sa première
-  demande
-- **AND** le statut d'un demandeur ou d'une conversion est le
-  **statut stocké de la personne** ; une personne sans statut stocké
-  vaut « prospect »
-- **AND** au niveau 2 (statut), on trouve le statut fictif
-  **« Tous »** (cumul de tous les statuts par canal) suivi des vrais
-  statuts (client, prospect)
-- **AND** les canaux dont le taux vaut 0 % ne sont pas affichés
+```
+taux_global           = nb_confirmations_dans_P / nb_demandeurs_ouverts × 100
+taux_année_A_statut_S_canal_C = confirmations_{A,S,C} / demandeurs_{A,S,C} × 100
+```
+
+L'année d'une conversion est celle de l'événement Confirmation ; l'année d'un demandeur est celle de sa première demande.
 
 #### Scenario: Hiérarchie année → Tous/statut → canal
 
@@ -137,8 +124,8 @@ L'application MUST calculer le taux de conversion sur la période filtrée : pou
 
 #### Scenario: Statut vide = prospect
 
-- **WHEN** une personne n'a pas de statut stocké (colonne de statut de la personne vide)
-- **THEN** son statut vaut « prospect » pour l'indicateur
+- **WHEN** une personne a une Demande avec `statut_contact = None` (vide)
+- **THEN** son statut est « prospect »
 - **AND** elle apparaît dans la composante « prospect » du dépliement
 
 #### Scenario: Taux borné entre 0 et 100 %
@@ -148,7 +135,7 @@ L'application MUST calculer le taux de conversion sur la période filtrée : pou
 
 ### Requirement: Intégration dans le registre et l'interface
 
-Les deux indicateurs MUST apparaître dans la liste de `/kpi`, dans les cartes du tableau de bord, et dans la page de détail avec tableau dépliable et graphique.
+Les deux indicateurs apparaissent dans la liste de `/kpi`, dans les cartes du tableau de bord, et dans la page de détail avec tableau dépliable et graphique.
 
 #### Scenario: Tableau de bord
 

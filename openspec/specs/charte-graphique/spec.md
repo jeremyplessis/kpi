@@ -8,7 +8,7 @@ L'application adopte l'identité visuelle officielle de Cécile Plessis Photogra
 
 ### Requirement: Palette officielle en variables CSS
 
-Le thème de l'application MUST être défini exclusivement à partir des couleurs de la charte graphique de Cécile Plessis Photographe (novembre 2026) : Jaune #ECD981, Bleu #C1D3CE, Vert clair #D1CF95, Vert #879675, Beige #F4F2ED, Sapin #353F38 et leurs nuances.
+Le thème de l'application est défini exclusivement à partir des couleurs de la charte graphique de Cécile Plessis Photographe (novembre 2026) : Jaune #ECD981, Bleu #C1D3CE, Vert clair #D1CF95, Vert #879675, Beige #F4F2ED, Sapin #353F38 et leurs nuances.
 
 #### Scenario: Lecture des variables CSS
 
@@ -23,7 +23,7 @@ Le thème de l'application MUST être défini exclusivement à partir des couleu
 
 ### Requirement: Boutons primaires en vert sapin
 
-Les boutons d'action principale MUST être remplis en vert sapin #353F38 avec du texte blanc, et passer au sapin très foncé #0B100C au survol.
+Les boutons d'action principale sont remplis en vert sapin #353F38 avec du texte blanc, et passent au sapin très foncé #0B100C au survol.
 
 #### Scenario: Survol d'un bouton primaire
 
@@ -32,7 +32,7 @@ Les boutons d'action principale MUST être remplis en vert sapin #353F38 avec du
 
 ### Requirement: Typographie conforme à la hiérarchie de la charte
 
-Les titres (h1, h2, legend) MUST utiliser une police serif expressive (substitut de Laviossa), le texte courant une police sans-serif lisible (substitut de Roundo). Des replis système garantissent la lisibilité si les polices ne sont pas chargées.
+Les titres (h1, h2, legend) utilisent une police serif expressive (substitut de Laviossa), le texte courant une police sans-serif lisible (substitut de Roundo). Des replis système garantissent la lisibilité si les polices ne sont pas chargées.
 
 #### Scenario: Chargement avec connexion
 
@@ -46,7 +46,7 @@ Les titres (h1, h2, legend) MUST utiliser une police serif expressive (substitut
 
 ### Requirement: Motif papier millimétré subtil en arrière-plan
 
-Le fond de page MUST comporter un quadrillage très léger (lignes de la palette à faible opacité), conformément au motif « papier millimétré » de la charte, sans gêner la lecture.
+Le fond de page comporte un quadrillage très léger (lignes de la palette à faible opacité), conformément au motif « papier millimétré » de la charte, sans gêner la lecture.
 
 #### Scenario: Affichage du fond
 
@@ -55,7 +55,7 @@ Le fond de page MUST comporter un quadrillage très léger (lignes de la palette
 
 ### Requirement: Favicon = pictogramme de la marque
 
-Le favicon de l'application MUST être le pictogramme (submark) de la charte, en version monochrome vert sapin.
+Le favicon de l'application est le pictogramme (submark) de la charte, en version monochrome vert sapin.
 
 #### Scenario: Onglet du navigateur
 
@@ -64,7 +64,7 @@ Le favicon de l'application MUST être le pictogramme (submark) de la charte, en
 
 ### Requirement: Pied de page avec le logo primaire
 
-Toutes les pages MUST afficher un pied de page contenant le logo primaire de la charte en version monochrome sapin, conformément à la recommandation « logo primaire en pied de page du site ».
+Toutes les pages affichent un pied de page contenant le logo primaire de la charte en version monochrome sapin, conformément à la recommandation « logo primaire en pied de page du site ».
 
 #### Scenario: Bas de page
 
@@ -73,7 +73,7 @@ Toutes les pages MUST afficher un pied de page contenant le logo primaire de la 
 
 ### Requirement: Graphiques Chart.js dans la palette
 
-Toutes les séries des graphiques des écrans KPI MUST utiliser exclusivement des couleurs de la palette officielle (sapin, vert, bleu, jaune, vert clair et leurs nuances).
+Toutes les séries des graphiques des écrans KPI utilisent exclusivement des couleurs de la palette officielle (sapin, vert, bleu, jaune, vert clair et leurs nuances).
 
 #### Scenario: Graphique d'un indicateur
 

@@ -20,14 +20,7 @@ class EvenementSuivi:
 
     date: date
     personne: str
-    #: Statut stocké de la personne (jointure à la lecture,
-    #: jamais saisi : les événements ne portent plus de
-    #: statut depuis la demande 98).
-    statut_personne: str | None = None
-    #: Rôle canonique du statut obligatoire (« client » ou « prospect »),
-    #: résolu par l'identité suivie en base (117) : il survit au
-    #: renommage du statut, contrairement au nom.
-    statut_obligatoire: str | None = None
+    statut_contact: str | None = None
     action_public: str | None = None
     canal: str | None = None
     provenance: str | None = None
@@ -40,8 +33,6 @@ class EvenementSuivi:
     id: int | None = None
     #: Rang chronologique de saisie (calculé à l'enregistrement).
     ordre_saisie: int | None = None
-    #: Dossier rattaché (vide = règles automatiques d'ouverture/rattachement).
-    dossier_id: int | None = None
 
     @property
     def annee(self) -> int:

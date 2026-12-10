@@ -10,9 +10,9 @@ et chaque écriture est validée (ou annulée) dans la foulée, avant la
 redirection.
 """
 
-from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from subprocess import run as _run_subprocess
 from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, HTTPException, Request
@@ -23,17 +23,9 @@ from fastapi.templating import Jinja2Templates
 from kpi import __version__
 from kpi.bdd.connexion import BaseDonnees
 from kpi.bdd.modeles import (
-    DETAIL_NON_DEFINI,
-    SEPARATEUR_COUPLE,
-    DossierRepository,
-    ParametreRepository,
     PersonneRepository,
     ReferentielRepository,
     SuiviRepository,
-    TelephoneUtiliseError,
-    analyser_libelle_couple,
-    libelle_couple,
-    normaliser_detail,
 )
 from kpi.kpi.indicateurs import (
     REGISTRE_INDICATEURS,
@@ -41,167 +33,79 @@ from kpi.kpi.indicateurs import (
 )
 from kpi.suivi import EvenementSuivi
 
-#: Routes locales des pages HTML servies par l'application (115) :
-#: CHANGELOG et table des matières du volet utilisateur, générées par
-#: ``outils/generer_html.py`` dans ``documentation/html/``.
-URL_CHANGELOG_HTML = "/documentation/changelog.html"
-URL_DOCUMENTATION_HTML = "/documentation/utilisateur/README.html"
-
-#: Tables de référence simples proposées sur la page « Listes » (125 :
-#: les prestations sont gérées en deux listes décomposées — noms et
-#: détails — et non plus en couples fusionnés ; les actions vivent
-#: dans deux listes distinctes depuis 142).
+#: Tables de référence proposées dans les listes déroulantes du formulaire.
 TABLES_FORMULAIRE = (
     "statut_contact",
-    "action_contact",
-    "action_photographe",
+    "prestation",
+    "detail_prestation",
+    "action",
     "canal",
     "provenance",
 )
 
-#: Listes acceptées par les routes de gestion des listes (ajout,
-#: renommage, retrait) : les tables simples, plus les prestations,
-#: gérées ligne par ligne (125).
-TABLES_GESTION = TABLES_FORMULAIRE + ("prestation",)
+#: Champs attendus dans le formulaire de saisie.
+CHAMPS_FORMULAIRE = (
+    "date",
+    "personne",
+    "statut_contact",
+    "action_public",
+    "canal",
+    "provenance",
+    "prestation",
+    "detail_prestation",
+    "action_photographe",
+    "canal2",
+    "commentaire",
+)
+
+#: Colonnes triables de la liste des événements (clé -> attribut lu).
+COLONNES_TRI = (
+    "date",
+    "personne",
+    "statut_contact",
+    "action_public",
+    "canal",
+    "action_photographe",
+    "commentaire",
+)
+
+#: Filtres de la liste des événements (paramètre d'URL -> attribut lu).
+FILTRES_LISTE = (
+    ("filtre_personne", "personne"),
+    ("filtre_statut", "statut_contact"),
+    ("filtre_action", "action_public"),
+    ("filtre_canal", "canal"),
+    ("filtre_photographe", "action_photographe"),
+    ("filtre_commentaire", "commentaire"),
+)
+
+#: Nombre d'événements affichés par page dans la liste.
+EVENEMENTS_PAR_PAGE = 10
+
+#: Clés d'URL des filtres de période sur la page KPI.
+CLES_PERIODE = ("annee_debut", "mois_debut", "annee_fin", "mois_fin")
 
 #: Libellés conviviaux des listes sur la page de paramétrage.
 LIBELLES_LISTES = {
     "statut_contact": "Statut du contact",
     "prestation": "Prestations",
-    "action_contact": "Actions du contact",
-    "action_photographe": "Actions de la photographe",
+    "detail_prestation": "Détails de prestation",
+    "action": "Actions (contact et photographe)",
     "canal": "Canaux",
     "provenance": "Provenances",
 }
 
-#: Champs attendus dans le formulaire d'événement (98 : plus de statut,
-#: porté par la personne ; 111 : plus de personne, téléphone, email ni
-#: prestation, portées par le dossier — jamais lues dans le POST).
-CHAMPS_FORMULAIRE = (
-    "date",
-    "dossier",
-    "action_public",
-    "canal",
-    "provenance",
-    "action_photographe",
-    "canal2",
-    "commentaire",
-)
 
-#: Filtre toujours visible de la liste des dossiers (R2).
-FILTRES_BASE = ("filtre_personne",)
-
-#: Filtres masqués derrière « Filtres avancés » (R5-R6) : le premier
-#: élément de chaque couple est le paramètre d'URL, le second la clé de
-#: la carte de dossier (ou « evenement » pour une recherche sur les
-#: événements du dossier).
-FILTRES_AVANCES = (
-    ("filtre_statut", "statut"),
-    ("filtre_telephone", "telephone"),
-    ("filtre_email", "email"),
-    ("filtre_prestation", "prestation"),
-    ("filtre_detail", "detail"),
-    ("filtre_etat", "etat"),
-    ("filtre_action", "evenement.action_public"),
-    ("filtre_canal", "evenement.canal"),
-    ("filtre_provenance", "evenement.provenance"),
-    ("filtre_photographe", "evenement.action_photographe"),
-    ("filtre_commentaire", "evenement.commentaire"),
-)
-
-#: Vues d'alerte présélectionnées (R1-R7, bandeau d'alertes).
-ALERTES = ("sans_mouvement", "candidat_ghost")
-
-#: Nombre de dates distinctes affichées par page de la liste (R7).
-DATES_PAR_PAGE = 5
-
-#: Champs du formulaire « + Dossier » (R1). La prestation se choisit
-#: dans une déroulante unique de libellés « Nom — Détails » (125).
-CHAMPS_FORMULAIRE_DOSSIER = (
-    "personne",
-    "telephone",
-    "email",
-    "statut_contact",
-    "prestation",
-    "date",
-    "action_public",
-    "canal",
-    "provenance",
-    "action_photographe",
-    "canal2",
-    "commentaire",
-)
-
-#: Champs du formulaire de modification d'un dossier (98) : le nom de
-#: la personne est figé, les événements ne se modifient pas ici.
-CHAMPS_FORMULAIRE_MODIFICATION = (
-    "telephone",
-    "email",
-    "statut_contact",
-    "prestation",
-)
-
-#: Clés d'URL des filtres de période sur la page KPI.
-CLES_PERIODE = ("annee_debut", "mois_debut", "annee_fin", "mois_fin")
-
-
-def formater_date_fr(_valeur: date | str | None) -> str:
-    """Formate une date en français court (jj/mm/aaaa), vide si absente.
-
-    Accepte une date, une chaîne ISO (dates stockées en base) ou None.
-    """
-    if _valeur is None or _valeur == "":
+def formater_date_fr(_valeur: date | None) -> str:
+    """Formate une date en français court (jj/mm/aaaa), vide si absente."""
+    if _valeur is None:
         return ""
-    if isinstance(_valeur, str):
-        try:
-            _valeur = date.fromisoformat(_valeur)
-        except ValueError:
-            return _valeur
     return f"{_valeur.day:02d}/{_valeur.month:02d}/{_valeur.year}"
 
 
 def formater_mois_02d(_mois: int) -> str:
     """Formate un numéro de mois sur 2 chiffres (01 à 12)."""
     return f"{_mois:02d}"
-
-
-def classe_statut(_statut: str | None) -> str:
-    """Classe CSS de l'étiquette du type de la personne.
-
-    L'entrée est le **rôle canonique** du statut obligatoire (117) :
-    « client » reçoit les nuances de vert de la charte, « prospect »
-    les nuances de jaune ; tout autre rôle (inconnu, vide, statut non
-    obligatoire) reçoit l'étiquette neutre. Le rôle étant résolu par
-    identité en base, un renommage du statut ne change pas le badge.
-    La comparaison ignore la casse et les espaces.
-    """
-    _normalise = (_statut or "").strip().lower()
-    if _normalise == "client":
-        return "badge badge-client"
-    if _normalise == "prospect":
-        return "badge badge-prospect"
-    return "badge"
-
-
-def classe_etat_dossier(_carte: dict | None) -> str:
-    """Classe CSS du code couleur du statut d'un dossier (92).
-
-    Priorité : ghosté (fermé avec le motif Ghost) > fermé
-    (Confirmation ou Refus) > candidat au ghosting > sans mouvement >
-    en cours. Les clés absentes d'une carte replient sur « en cours »
-    (robustesse pour les gabarits partiels).
-    """
-    if not _carte:
-        return "carte-en-cours"
-    if _carte.get("ferme"):
-        if str(_carte.get("etat") or "").strip().lower() == "ghost":
-            return "carte-ghoste"
-        return "carte-ferme"
-    if _carte.get("candidat_ghost"):
-        return "carte-candidat-ghost"
-    if _carte.get("sans_mouvement"):
-        return "carte-sans-mouvement"
-    return "carte-en-cours"
 
 
 def _bornes_annees_mois(
@@ -233,77 +137,14 @@ class ApplicationWeb:
         self.modeles = Jinja2Templates(directory=str(_dossier_gabarits))
         self.modeles.env.filters["date_fr"] = formater_date_fr
         self.modeles.env.filters["mois02"] = formater_mois_02d
-        self.modeles.env.filters["classe_statut"] = classe_statut
-        self.modeles.env.filters["classe_etat_dossier"] = classe_etat_dossier
         self.modeles.env.globals["version"] = __version__
-        self.modeles.env.globals["url_changelog"] = URL_CHANGELOG_HTML
-        self.modeles.env.globals["url_documentation"] = URL_DOCUMENTATION_HTML
+        self.modeles.env.globals["url_changelog"] = self._url_changelog()
         self.application = FastAPI(title="Suivi d'activité")
         _dossier_statique = Path(__file__).parent / "static"
         self.application.mount(
             "/static", StaticFiles(directory=str(_dossier_statique)), name="static"
         )
-        # Pages HTML locales de la documentation et du CHANGELOG (115) :
-        # générées par ``outils/generer_html.py`` et servies telles quelles.
-        # Le dossier est résolu depuis la racine du dépôt (installation
-        # éditaire, usage local) ; s'il est absent, le montage répond 404.
-        _dossier_html = (
-            Path(__file__).resolve().parents[3] / "documentation" / "html"
-        )
-        self.application.mount(
-            "/documentation",
-            StaticFiles(
-                directory=str(_dossier_html), html=True, check_dir=False
-            ),
-            name="documentation",
-        )
-        self._rattacher_orphelins()
-        self._reprendre_cycle_vie()
         self._configurer_routes()
-
-    def _rattacher_orphelins(self) -> None:
-        """Rattache les événements orphelins au démarrage (R1-R7).
-
-        La migration rétroactive est intégrée : l'utilisatrice n'a pas
-        de commande à lancer. Le rejeu est idempotent et rapide (les
-        orphelins sont trouvés via l'index ``idx_suivi_dossier``), seuls
-        les événements sans dossier sont traités — les événements
-        hérités du classeur comme les événements récents sans dossier
-        ouvert. Si la passe va écrire, une sauvegarde horodatée de la
-        base est prise au préalable (110). L'outil
-        ``outils/rattacher_dossiers.py`` reste disponible pour un
-        rapport sans écriture (``--dry-run``).
-        """
-        _base = self._ouvrir_base()
-        try:
-            _depot = DossierRepository(_base)
-            if _depot.compter_orphelins() > 0:
-                _base.sauvegarder_une_fois()
-                _depot.rattacher_orphelins()
-                _base.valider()
-        finally:
-            _base.fermer()
-
-    def _reprendre_cycle_vie(self) -> None:
-        """Reprend le cycle de vie prospect → client au démarrage (89).
-
-        La migration rétroactive est intégrée : les dossiers existants
-        contenant une action photographe « Confirmation » ou « Paiement »
-        sont fermés s'ils ne le sont pas, et leurs personnes passent en
-        statut « client » (date de fermeture du dossier). La passe est
-        idempotente et rapide, rejouée à chaque démarrage sans effet
-        sur les données déjà traitées. Si la passe va écrire, une
-        sauvegarde horodatée de la base est prise au préalable (110).
-        """
-        _base = self._ouvrir_base()
-        try:
-            _depot = DossierRepository(_base)
-            if _depot.compter_reprises_cycle_vie() > 0:
-                _base.sauvegarder_une_fois()
-                _depot.reprendre_dossiers_aboutis()
-                _base.valider()
-        finally:
-            _base.fermer()
 
     # ------------------------------------------------------------------
     # Routes
@@ -312,37 +153,16 @@ class ApplicationWeb:
     def _configurer_routes(self) -> None:
         """Déclare les pages de l'application."""
         _app = self.application
-        _app.get("/")(self.page_evenements)
-        _app.get("/nouveau-dossier")(self.page_nouveau_dossier)
-        _app.post("/dossier")(self.creer_dossier)
-        _app.get("/dossier/{_identifiant}")(self.page_dossier)
-        _app.post("/dossier/{_identifiant}/ghost")(self.fermer_dossier_ghost)
-        _app.get("/dossier/{_identifiant}/supprimer")(
-            self.page_supprimer_dossier
-        )
-        _app.post("/dossier/{_identifiant}/supprimer")(
-            self.supprimer_dossier
-        )
-        _app.get("/dossier/{_identifiant}/modifier")(
-            self.page_modifier_dossier
-        )
-        _app.post("/dossier/{_identifiant}/modifier")(
-            self.modifier_dossier
-        )
-        _app.get("/evenements/nouveau")(self.page_saisie)
+        _app.get("/")(self.page_saisie)
         _app.post("/evenements")(self.enregistrer_evenement)
         _app.get("/evenements/{_identifiant}/modifier")(self.page_modifier)
         _app.post("/evenements/{_identifiant}/modifier")(self.modifier_evenement)
         _app.get("/evenements/{_identifiant}/supprimer")(self.page_supprimer)
         _app.post("/evenements/{_identifiant}/supprimer")(self.supprimer_evenement)
         _app.get("/listes")(self.page_listes)
-        _app.get("/listes/prestation/modifier")(
-            self.page_modifier_prestation
-        )
         _app.post("/listes/ajouter")(self.ajouter_valeur_liste)
         _app.post("/listes/renommer")(self.renommer_valeur_liste)
         _app.post("/listes/retirer")(self.retirer_valeur_liste)
-        _app.post("/listes/parametres")(self.enregistrer_parametres)
         # Routes pour la consultation des KPI
         _app.get("/kpi")(self.page_kpi)
         _app.get("/kpi/{_indicateur}")(self.page_kpi_indicateur)
@@ -352,1074 +172,98 @@ class ApplicationWeb:
         return BaseDonnees(self.chemin_base)
 
     # ------------------------------------------------------------------
-    # Écran « Evénements » : liste des dossiers (R7)
+    # Lien vers le CHANGELOG publié sur GitHub
     # ------------------------------------------------------------------
 
-    def page_evenements(self, _requete: Request):
-        """Affiche la liste des dossiers, groupée par date (R7).
+    #: URL de base du dépôt GitHub pour consulter les fichiers publiés.
+    _URL_GITHUB = "https://github.com/jeremyplessis/kpi"
 
-        Les dossiers sont regroupés par date de dernier événement en
-        ordre décroissant ; chaque groupe affiche la date, une ligne
-        horizontale puis ses cartes (4 à 5 par ligne selon la largeur de
-        la fenêtre). La
-        pagination limite l'affichage à 5 dates distinctes par page.
-        Le bandeau d'alertes compte les dossiers sans mouvement (hors
-        candidats au ghosting, R8) et les candidats au ghosting,
-        indépendamment des filtres.
-        """
-        _enregistre = _requete.query_params.get("enregistre", "") == "1"
-        _message_info = _requete.query_params.get("message_info", "")
-        _base = self._ouvrir_base()
+    def _branche_courante(self) -> str:
+        """Retourne le nom de la branche git courante, « main » en repli."""
         try:
-            _parametres = ParametreRepository(_base)
-            _seuil_alerte = self._lire_seuil(
-                _parametres.obtenir("seuil_alerte_jours"), 7
+            _resultat = _run_subprocess(
+                ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                capture_output=True, text=True, timeout=5, check=True,
             )
-            _seuil_ghost = self._lire_seuil(
-                _parametres.obtenir("seuil_inactivite_jours"), 30
-            )
-            _dossiers = DossierRepository(_base)
-            _cartes = _dossiers.lister_cartes()
-            self._marquer_signaux(_cartes, _seuil_alerte, _seuil_ghost)
-            _filtres = self._lire_filtres_dossiers(_requete)
-            # Zone dépliée si l'URL le demande ou si un filtre avancé
-            # est actif : l'utilisateurice ne perd jamais de vue les
-            # filtres qui produisent le résultat affiché (US 102).
-            _filtres_avances = (
-                _requete.query_params.get("filtres_avances", "") == "1"
-                or any(
-                    _filtres.get(_champ, "")
-                    for _champ, _ in FILTRES_AVANCES
-                )
-            )
-            _evenements = SuiviRepository(_base).lister()
-            _cartes = self._filtrer_cartes(
-                _cartes, _filtres, _evenements, _seuil_alerte, _seuil_ghost
-            )
-            # Groupement par date de dernier événement, ordre décroissant.
-            _dates = sorted(
-                {
-                    _carte["date_dernier"] or _carte["date_ouverture"]
-                    for _carte in _cartes
-                },
-                reverse=True,
-            )
-            _total_pages = max(
-                1, -(-len(_dates) // DATES_PAR_PAGE)
-            )
-            _page = self._lire_page(_requete, _total_pages)
-            _debut = (_page - 1) * DATES_PAR_PAGE
-            _groupes = []
-            for _date in _dates[_debut:_debut + DATES_PAR_PAGE]:
-                _cartes_date = [
-                    _carte
-                    for _carte in _cartes
-                    if (_carte["date_dernier"]
-                        or _carte["date_ouverture"]) == _date
-                ]
-                _cartes_date.sort(key=lambda _c: _c["id"], reverse=True)
-                _groupes.append({"date": _date, "cartes": _cartes_date})
-            _sans_mouvement, _candidats = _dossiers.compter_alertes(
-                _seuil_alerte, _seuil_ghost
-            )
-            _contexte = {
-                "requete": _requete,
-                "groupes": _groupes,
-                "page": _page,
-                "total_pages": _total_pages,
-                "url_page_precedente": self._url_page(_requete, _page - 1),
-                "url_page_suivante": self._url_page(_requete, _page + 1),
-                "url_page_premiere": self._url_page(_requete, 1),
-                "url_page_derniere": self._url_page(_requete, _total_pages),
-                "filtres": _filtres,
-                "filtres_avances": _filtres_avances,
-                "alerte_active": _filtres.get("alerte", ""),
-                "alertes": {
-                    "sans_mouvement": _sans_mouvement,
-                    "candidat_ghost": _candidats,
-                },
-                "seuil_alerte": _seuil_alerte,
-                "seuil_ghost": _seuil_ghost,
-                "message_enregistrement": _enregistre,
-                "message_info": _message_info,
-            }
-        finally:
-            _base.fermer()
-        return self.modeles.TemplateResponse(
-            _requete, "evenements.html", _contexte
-        )
-
-    @staticmethod
-    def _lire_seuil(_valeur: str, _defaut: int) -> int:
-        """Lit un seuil numérique, avec repli sur le défaut si invalide."""
-        try:
-            _seuil = int(str(_valeur).strip())
-        except (TypeError, ValueError):
-            return _defaut
-        return _seuil if _seuil > 0 else _defaut
-
-    @staticmethod
-    def _marquer_signaux(
-        _cartes: list[dict], _seuil_alerte: int, _seuil_ghost: int
-    ) -> None:
-        """Marque chaque carte avec ses signaux d'inactivité (R1-R8).
-
-        Les deux signaux sont disjoints (R8) : un dossier inactif
-        depuis au moins le seuil de ghosting porte uniquement le
-        signal « candidat au ghosting ».
-        """
-        for _carte in _cartes:
-            _jours = _carte["jours_sans_mouvement"]
-            _ouvert = not _carte["ferme"]
-            _carte["sans_mouvement"] = (
-                _ouvert
-                and _jours is not None
-                and _seuil_alerte <= _jours < _seuil_ghost
-            )
-            _carte["candidat_ghost"] = (
-                _ouvert and _jours is not None and _jours >= _seuil_ghost
-            )
-
-    def _lire_filtres_dossiers(self, _requete: Request) -> dict[str, str]:
-        """Lit les filtres de la liste des dossiers (R2-R6) et l'alerte."""
-        _parametres = _requete.query_params
-        _filtres = {
-            _champ: _parametres.get(_champ, "").strip()
-            for _champ in FILTRES_BASE
-        }
-        for _champ, _ in FILTRES_AVANCES:
-            _filtres[_champ] = _parametres.get(_champ, "").strip()
-        _alerte = _parametres.get("alerte", "").strip()
-        if _alerte in ALERTES:
-            _filtres["alerte"] = _alerte
-        else:
-            _filtres["alerte"] = ""
-        return _filtres
-
-    def _filtrer_cartes(
-        self,
-        _cartes: list[dict],
-        _filtres: dict[str, str],
-        _evenements: list[EvenementSuivi],
-        _seuil_alerte: int,
-        _seuil_ghost: int,
-    ) -> list[dict]:
-        """Ne garde que les dossiers qui remplissent tous les filtres.
-
-        La recherche est insensible à la casse ; les filtres d'événement
-        (action, canal, provenance, photographe, commentaire) trouvent
-        le dossier dès qu'un de ses événements correspond.
-        """
-        _evenements_dossier: dict[int, list[EvenementSuivi]] = {}
-        for _evenement in _evenements:
-            if _evenement.dossier_id is not None:
-                _evenements_dossier.setdefault(
-                    _evenement.dossier_id, []
-                ).append(_evenement)
-        _resultats = _cartes
-        _recherche = _filtres.get("filtre_personne", "").lower()
-        if _recherche:
-            _resultats = [
-                _carte for _carte in _resultats
-                if _recherche in str(_carte["personne"]).lower()
-            ]
-        for _champ, _cle in FILTRES_AVANCES:
-            _recherche = _filtres.get(_champ, "").lower()
-            if not _recherche:
-                continue
-            if _cle == "evenement.action_public":
-                _resultats = [
-                    _carte for _carte in _resultats
-                    if any(
-                        _recherche in str(_ev.action_public or "").lower()
-                        for _ev in _evenements_dossier.get(_carte["id"], [])
-                    )
-                ]
-            elif _cle == "evenement.canal":
-                _resultats = [
-                    _carte for _carte in _resultats
-                    if any(
-                        _recherche in str(_ev.canal or "").lower()
-                        or _recherche in str(_ev.canal2 or "").lower()
-                        for _ev in _evenements_dossier.get(_carte["id"], [])
-                    )
-                ]
-            elif _cle == "evenement.provenance":
-                _resultats = [
-                    _carte for _carte in _resultats
-                    if any(
-                        _recherche in str(_ev.provenance or "").lower()
-                        for _ev in _evenements_dossier.get(_carte["id"], [])
-                    )
-                ]
-            elif _cle == "evenement.action_photographe":
-                _resultats = [
-                    _carte for _carte in _resultats
-                    if any(
-                        _recherche in str(
-                            _ev.action_photographe or ""
-                        ).lower()
-                        for _ev in _evenements_dossier.get(_carte["id"], [])
-                    )
-                ]
-            elif _cle == "evenement.commentaire":
-                _resultats = [
-                    _carte for _carte in _resultats
-                    if any(
-                        _recherche in str(_ev.commentaire or "").lower()
-                        for _ev in _evenements_dossier.get(_carte["id"], [])
-                    )
-                ]
-            elif _cle == "etat":
-                _resultats = [
-                    _carte for _carte in _resultats
-                    if self._etat_correspond(_carte, _recherche)
-                ]
-            else:
-                _resultats = [
-                    _carte for _carte in _resultats
-                    if _recherche in str(_carte.get(_cle) or "").lower()
-                ]
-        _alerte = _filtres.get("alerte", "")
-        if _alerte == "sans_mouvement":
-            _resultats = [_c for _c in _resultats if _c["sans_mouvement"]]
-        elif _alerte == "candidat_ghost":
-            _resultats = [_c for _c in _resultats if _c["candidat_ghost"]]
-        del _seuil_alerte, _seuil_ghost
-        return _resultats
-
-    @staticmethod
-    def _etat_correspond(_carte: dict, _recherche: str) -> bool:
-        """Filtre d'état : valeur exacte, ou ouvert/fermé en pseudo-valeurs."""
-        if _recherche in ("ouvert", "ouverts", "ouverte"):
-            return not _carte["ferme"]
-        if _recherche in ("ferme", "fermes", "fermé", "fermés"):
-            return _carte["ferme"]
-        return _recherche in str(_carte["etat"]).lower()
-
-    # ------------------------------------------------------------------
-    # Bouton « + Dossier » (R1)
-    # ------------------------------------------------------------------
-
-    def page_nouveau_dossier(self, _requete: Request):
-        """Affiche le formulaire composite « + Dossier » (R1).
-
-        Trois blocs : personne (coordonnées et statut), prestation
-        (nom et détail), premier événement obligatoire.
-        """
-        _base = self._ouvrir_base()
-        try:
-            _contexte = self._contexte_formulaire(_requete, _base)
-            _contexte["personnes_connues"] = self._personnes_connues(_base)
-            _defauts = self._defauts_obligatoires(_base)
-            _contexte["valeurs"] = self._valeurs_nouveau_dossier(_defauts)
-            _contexte["defauts"] = _defauts
-            _contexte["erreurs"] = {}
-        finally:
-            _base.fermer()
-        return self.modeles.TemplateResponse(
-            _requete, "nouveau_dossier.html", _contexte
-        )
-
-    @staticmethod
-    def _valeurs_nouveau_dossier(_defauts: dict[str, str]) -> dict[str, str]:
-        """Valeurs par défaut du formulaire « + Dossier » (R1, 133).
-
-        Les listes à valeur obligatoire unique présentent leur valeur
-        obligatoire ; le statut (deux valeurs obligatoires) reste vide.
-        """
-        return {
-            "personne": "",
-            "telephone": "",
-            "email": "",
-            "statut_contact": _defauts["statut_contact"],
-            "prestation": _defauts["prestation"],
-            "date": date.today().isoformat(),
-            "action_public": _defauts["action_public"],
-            "canal": _defauts["canal"],
-            "provenance": _defauts["provenance"],
-            "action_photographe": _defauts["action_photographe"],
-            "canal2": _defauts["canal2"],
-            "commentaire": "",
-        }
-
-    async def creer_dossier(self, _requete: Request):
-        """Crée un dossier : personne, prestation et premier événement.
-
-        Les validations du formulaire d'événement s'appliquent
-        (listes saisissables, origine vérifiée) ; la prestation et le
-        premier événement sont obligatoires. L'utilisateurice est
-        redirigée vers l'écran du dossier créé.
-        """
-        self._verifier_origine(_requete)
-        _formulaire = await _requete.form()
-        _valeurs = {
-            _champ: str(_formulaire.get(_champ) or "")
-            for _champ in CHAMPS_FORMULAIRE_DOSSIER
-        }
-        _base = self._ouvrir_base()
-        try:
-            # Les listes concernées n'offrent plus de choix vide : un
-            # champ vide (POST forgé) retombe sur la valeur
-            # obligatoire par défaut (133).
-            self._normaliser_defauts(_base, _valeurs)
-            _erreurs = self._verifier_saisie_dossier(_valeurs)
-            _erreurs.update(
-                self._verifier_coordonnees(
-                    _base, _valeurs, _personne_existante=True
-                )
-            )
-        finally:
-            _base.fermer()
-        if _erreurs:
-            return self._reafficher_nouveau_dossier(
-                _requete, _valeurs, _erreurs
-            )
-
-        _base = self._ouvrir_base()
-        try:
-            _referentiels = ReferentielRepository(_base)
-            _personnes = PersonneRepository(_base)
-            # Personne : réutilisation par nom normalisé, sinon création
-            # avec ses coordonnées (le statut alimente le premier
-            # événement, le statut de la personne reste dérivé).
-            _nom = _valeurs["personne"].strip()
-            _pid = _personnes.trouver_par_nom_normalise(_nom)
-            if _pid is not None:
-                _ligne = _base.connexion.execute(
-                    "SELECT nom FROM personne WHERE id = ?", (_pid,)
-                ).fetchone()
-                if _ligne and _ligne["nom"] != _nom:
-                    _nom = str(_ligne["nom"])
-                # Coordonnées : seuls les champs non vides mettent à
-                # jour la fiche, un champ vide laisse la coordonnée
-                # enregistrée inchangée (94).
-                _telephone = _optionnel(_valeurs["telephone"])
-                _email = _optionnel(_valeurs["email"])
-                if _telephone or _email:
-                    _existante = _personnes.obtenir(_pid)
-                    _personnes.definir_coordonnees(
-                        _pid,
-                        _telephone
-                        or (_existante.telephone if _existante else None),
-                        _email
-                        or (_existante.email if _existante else None),
-                    )
-            else:
-                _personnes.obtenir_ou_creer(
-                    _nom,
-                    _optionnel(_valeurs["telephone"]),
-                    _optionnel(_valeurs["email"]),
-                )
-            # Statut : alimente la personne, plus le premier événement
-            # (98) ; « client » est définitif (date de passage client).
-            _pid = _personnes.trouver_par_nom_normalise(_nom)
-            _statut = _optionnel(_valeurs["statut_contact"])
-            if _pid is not None and _statut:
-                _personnes.definir_statut(_pid, _statut)
-            # Prestation du dossier : la liste saisissable porte le
-            # libellé calculé du couple, décomposé ici (125) puis
-            # résolu sans casse ni accents (138).
-            _nom_prestation, _detail_prestation = analyser_libelle_couple(
-                _valeurs["prestation"].strip()
-            )
-            _prestation_id = (
-                _referentiels.obtenir_ou_creer_couple_saisie(
-                    _nom_prestation, _detail_prestation
-                )
-            )
-            _evenement = EvenementSuivi(
-                date=date.fromisoformat(_valeurs["date"]),
-                personne=_nom,
-                action_public=_optionnel(_valeurs["action_public"]),
-                canal=_optionnel(_valeurs["canal"]),
-                provenance=_optionnel(_valeurs["provenance"]),
-                prestation=_nom_prestation,
-                detail_prestation=_detail_prestation,
-                action_photographe=_optionnel(
-                    _valeurs["action_photographe"]
-                ),
-                canal2=_optionnel(_valeurs["canal2"]),
-                commentaire=_optionnel(_valeurs["commentaire"]),
-            )
-            _dossier_id = DossierRepository(_base).creer(
-                _personnes.trouver_par_nom(_nom)
-                or _personnes.obtenir_ou_creer(_nom),
-                _evenement.date.isoformat(),
-                _prestation_id,
-            )
-            _evenement.dossier_id = _dossier_id
-            SuiviRepository(_base).ajouter(_evenement)
-            _base.valider()
-        except TelephoneUtiliseError as _erreur:
-            _base.annuler()
-            return self._reafficher_nouveau_dossier(
-                _requete, _valeurs, {"telephone": str(_erreur)}
-            )
+            return _resultat.stdout.strip() or "main"
         except Exception:
-            _base.annuler()
-            raise
-        finally:
-            _base.fermer()
-        return RedirectResponse(
-            f"/dossier/{_dossier_id}", status_code=303
-        )
+            return "main"
 
-    def _verifier_saisie_dossier(self, _valeurs: dict) -> dict[str, str]:
-        """Vérifie le formulaire « + Dossier » : champs obligatoires (R1).
-
-        :returns: dictionnaire champ -> message d'erreur (vide si tout
-            va bien).
-        """
-        _erreurs: dict[str, str] = {}
-        if not _valeurs["personne"].strip():
-            _erreurs["personne"] = "Le nom de la personne est obligatoire."
-        if not _valeurs["prestation"].strip():
-            _erreurs["prestation"] = "La prestation est obligatoire."
-        try:
-            date.fromisoformat(_valeurs["date"])
-        except ValueError:
-            _erreurs["date"] = "La date saisie n'est pas valide (jj/mm/aaaa)."
-        return _erreurs
-
-    def _reafficher_nouveau_dossier(
-        self, _requete: Request, _valeurs: dict, _erreurs: dict[str, str]
-    ):
-        """Réaffiche « + Dossier » avec les valeurs saisies et les erreurs."""
-        _base = self._ouvrir_base()
-        try:
-            _contexte = self._contexte_formulaire(_requete, _base)
-            _contexte["personnes_connues"] = self._personnes_connues(_base)
-            _contexte["defauts"] = self._defauts_obligatoires(_base)
-            _contexte["valeurs"] = _valeurs
-            _contexte["erreurs"] = _erreurs
-        finally:
-            _base.fermer()
-        return self.modeles.TemplateResponse(
-            _requete, "nouveau_dossier.html", _contexte, status_code=400
-        )
+    def _url_changelog(self) -> str:
+        """URL du CHANGELOG.md de la branche courante, sur github.com."""
+        return f"{self._URL_GITHUB}/blob/{self._branche_courante()}/CHANGELOG.md"
 
     # ------------------------------------------------------------------
-    # Écran d'un dossier (R7)
-    # ------------------------------------------------------------------
-
-    def page_dossier(self, _requete: Request, _identifiant: int):
-        """Affiche le détail d'un dossier et ses événements (R7).
-
-        L'en-tête rappelle la personne, sa prestation et l'état du
-        dossier ; les événements se modifient ou se suppriment comme
-        dans la saisie. Le bouton « Ghost » ferme manuellement le
-        dossier ouvert.
-        """
-        _enregistre = _requete.query_params.get("enregistre", "") == "1"
-        _message_info = _requete.query_params.get("message_info", "")
-        _message_erreur = _requete.query_params.get("erreur", "")
-        _base = self._ouvrir_base()
-        try:
-            _dossiers = DossierRepository(_base)
-            _dossier = _dossiers.obtenir(_identifiant)
-            if _dossier is None:
-                raise HTTPException(
-                    status_code=404, detail="Dossier inconnu"
-                )
-            _personne = PersonneRepository(_base).obtenir(
-                _dossier.personne_id
-            )
-            _parametres = ParametreRepository(_base)
-            _seuil_alerte = self._lire_seuil(
-                _parametres.obtenir("seuil_alerte_jours"), 7
-            )
-            _seuil_ghost = self._lire_seuil(
-                _parametres.obtenir("seuil_inactivite_jours"), 30
-            )
-            _cartes = _dossiers.lister_cartes()
-            _carte = next(
-                (_c for _c in _cartes if _c["id"] == _identifiant), None
-            )
-            if _carte is not None:
-                # L'en-tête du dossier suit le même code couleur que la
-                # liste : les signaux d'inactivité y sont donc marqués
-                # (92).
-                self._marquer_signaux(
-                    [_carte], _seuil_alerte, _seuil_ghost
-                )
-            _contexte = {
-                "requete": _requete,
-                "dossier": _dossier,
-                "personne": _personne,
-                "carte": _carte,
-                "etat": _dossiers.etat_affichage(_identifiant),
-                "evenements": SuiviRepository(_base).lister_par_dossier(
-                    _identifiant
-                ),
-                "url_ajouter_evenement":
-                    f"/evenements/nouveau?dossier={_identifiant}",
-                "message_enregistrement": _enregistre,
-                "message_info": _message_info,
-                "message_erreur": _message_erreur,
-            }
-        finally:
-            _base.fermer()
-        return self.modeles.TemplateResponse(
-            _requete, "dossier_detail.html", _contexte
-        )
-
-    async def fermer_dossier_ghost(
-        self, _requete: Request, _identifiant: int
-    ) -> RedirectResponse:
-        """Ferme manuellement un dossier ouvert avec le motif Ghost."""
-        self._verifier_origine(_requete)
-        _base = self._ouvrir_base()
-        try:
-            _dossiers = DossierRepository(_base)
-            if _dossiers.obtenir(_identifiant) is None:
-                raise HTTPException(
-                    status_code=404, detail="Dossier inconnu"
-                )
-            _dossiers.fermer_ghost(
-                _identifiant, date.today().isoformat()
-            )
-            _base.valider()
-        except HTTPException:
-            raise
-        except Exception:
-            _base.annuler()
-            raise
-        finally:
-            _base.fermer()
-        return RedirectResponse(
-            f"/dossier/{_identifiant}", status_code=303
-        )
-
-    def page_supprimer_dossier(self, _requete: Request, _identifiant: int):
-        """Affiche la confirmation avant suppression d'un dossier (93).
-
-        La page rappelle la personne, la prestation, la date
-        d'ouverture et le nombre d'événements qui seront supprimés :
-        la suppression ne se fait jamais en un clic depuis la liste.
-        """
-        _base = self._ouvrir_base()
-        try:
-            _dossiers = DossierRepository(_base)
-            _dossier = _dossiers.obtenir(_identifiant)
-            if _dossier is None:
-                raise HTTPException(
-                    status_code=404, detail="Dossier inconnu"
-                )
-            _personne = PersonneRepository(_base).obtenir(
-                _dossier.personne_id
-            )
-            _evenements = SuiviRepository(_base).lister_par_dossier(
-                _identifiant
-            )
-            _etat = _dossiers.etat_affichage(_identifiant)
-            _nb_evenements = len(_evenements)
-            # Retour contextuel (93) : depuis l'écran du dossier, le
-            # lien « Non » ramène au dossier ; depuis la liste, à « / ».
-            _retour_dossier = (
-                _requete.query_params.get("retour", "") == "dossier"
-            )
-        finally:
-            _base.fermer()
-        return self.modeles.TemplateResponse(
-            _requete,
-            "confirmation_suppression_dossier.html",
-            {
-                "requete": _requete,
-                "dossier": _dossier,
-                "personne": _personne,
-                "etat": _etat,
-                "nb_evenements": _nb_evenements,
-                "identifiant": _identifiant,
-                "retour_dossier": _retour_dossier,
-            },
-        )
-
-    async def supprimer_dossier(
-        self, _requete: Request, _identifiant: int
-    ) -> RedirectResponse:
-        """Supprime définitivement un dossier et ses événements (93).
-
-        Après confirmation : cascade complète (dossier + événements),
-        la personne est conservée. Retour à la liste avec un bandeau.
-        """
-        self._verifier_origine(_requete)
-        _base = self._ouvrir_base()
-        try:
-            DossierRepository(_base).supprimer(_identifiant)
-            _base.valider()
-        except HTTPException:
-            raise
-        except ValueError as _erreur:
-            raise HTTPException(
-                status_code=404, detail=str(_erreur)
-            ) from _erreur
-        except Exception:
-            _base.annuler()
-            raise
-        finally:
-            _base.fermer()
-        return RedirectResponse(
-            "/?message_info=Dossier%20supprim%C3%A9.", status_code=303
-        )
-
-    # ------------------------------------------------------------------
-    # Modification des informations d'un dossier (98)
-    # ------------------------------------------------------------------
-
-    def page_modifier_dossier(self, _requete: Request, _identifiant: int):
-        """Affiche le formulaire de modification d'un dossier (98).
-
-        Deux blocs, sans événement : personne (nom figé, téléphone,
-        email, statut) et prestation (nom, détail), pré-remplis avec
-        les valeurs actuelles. L'abandon (« Annuler », « Fermer »)
-        ramène à l'écran du dossier, sauf quand l'icône ✏️ de la
-        liste portait ``retour=liste`` : il ramène alors à la liste.
-        """
-        _base = self._ouvrir_base()
-        try:
-            _dossier = self._dossier_ou_404(_base, _identifiant)
-            _personne = PersonneRepository(_base).obtenir(
-                _dossier.personne_id
-            )
-            _contexte = self._contexte_formulaire(_requete, _base)
-            _defauts = self._defauts_obligatoires(_base)
-            _contexte.update(
-                {
-                    "dossier": _dossier,
-                    "personne": _personne,
-                    "identifiant": _identifiant,
-                    "defauts": _defauts,
-                    "valeurs": self._valeurs_modification(
-                        _dossier, _personne, _defauts
-                    ),
-                    "erreurs": {},
-                    "retour_liste": self._est_retour_liste(
-                        _requete.query_params.get("retour", "")
-                    ),
-                }
-            )
-        finally:
-            _base.fermer()
-        return self.modeles.TemplateResponse(
-            _requete, "modifier_dossier.html", _contexte
-        )
-
-    @staticmethod
-    def _valeurs_modification(
-        _dossier, _personne, _defauts: dict[str, str]
-    ) -> dict[str, str]:
-        """Valeurs actuelles du formulaire de modification d'un dossier.
-
-        Un dossier sans prestation stockée présente la valeur
-        obligatoire « non définie » par défaut (133).
-        """
-        return {
-            "telephone": (_personne.telephone or "") if _personne else "",
-            "email": (_personne.email or "") if _personne else "",
-            "statut_contact": (_personne.statut or "") if _personne else "",
-            "prestation": libelle_couple(
-                _dossier.prestation, _dossier.prestation_detail
-            )
-            if _dossier.prestation
-            else _defauts["prestation"],
-        }
-
-    @staticmethod
-    def _est_retour_liste(_valeur: str) -> bool:
-        """L'abandon du formulaire ramène-t-il à la liste des dossiers ?
-
-        Seule la valeur « liste » (portée par l'icône ✏️ d'une carte)
-        vaut retour à la liste ; toute autre valeur, et notamment
-        l'absence de paramètre (accès par le bouton « Modifier » du
-        dossier), ramène à l'écran du dossier.
-        """
-        return _valeur.strip() == "liste"
-
-    async def modifier_dossier(
-        self, _requete: Request, _identifiant: int
-    ) -> RedirectResponse:
-        """Enregistre la modification des informations d'un dossier (98).
-
-        Les événements ne sont jamais touchés. Le nom de la personne
-        est figé (pas de réaffectation) ; le téléphone doit rester
-        unique hors personne courante ; le statut d'une cliente ne peut
-        pas être ramené à « prospect » (passage client définitif) ; la
-        prestation est obligatoire et devient le couple (nom, détail).
-
-        La redirection de succès est contextuelle : vers la liste des
-        dossiers quand le formulaire portait ``retour=liste`` (icône
-        ✏️ d'une carte), sinon vers l'écran du dossier ; le bandeau
-        « Dossier modifié. » accompagne les deux retours.
-        """
-        self._verifier_origine(_requete)
-        _formulaire = await _requete.form()
-        _retour_liste = self._est_retour_liste(
-            str(_formulaire.get("retour") or "")
-        )
-        _valeurs = {
-            _champ: str(_formulaire.get(_champ) or "")
-            for _champ in CHAMPS_FORMULAIRE_MODIFICATION
-        }
-        _base = self._ouvrir_base()
-        try:
-            _dossier = self._dossier_ou_404(_base, _identifiant)
-            _personnes = PersonneRepository(_base)
-            _personne = _personnes.obtenir(_dossier.personne_id)
-            # Une prestation vide (POST forgé, 133) retombe sur la
-            # valeur obligatoire par défaut ; le statut vide, lui,
-            # signifie « ne pas toucher au statut » et n'est pas
-            # normalisé.
-            self._normaliser_defauts(_base, _valeurs, ("prestation",))
-            _erreurs = self._verifier_modification(
-                _base, _dossier, _personne, _valeurs
-            )
-            if not _erreurs:
-                try:
-                    _personnes.definir_coordonnees(
-                        _dossier.personne_id,
-                        _optionnel(_valeurs["telephone"]),
-                        _optionnel(_valeurs["email"]),
-                    )
-                    _personnes.definir_statut(
-                        _dossier.personne_id,
-                        _optionnel(_valeurs["statut_contact"]),
-                    )
-                    DossierRepository(_base).definir_prestation(
-                        _identifiant,
-                        ReferentielRepository(_base)
-                        .obtenir_ou_creer_couple_saisie(
-                            *analyser_libelle_couple(
-                                _valeurs["prestation"].strip()
-                            )
-                        ),
-                    )
-                    _base.valider()
-                except TelephoneUtiliseError as _erreur:
-                    _base.annuler()
-                    _erreurs["telephone"] = str(_erreur)
-                except Exception:
-                    _base.annuler()
-                    raise
-            if _erreurs:
-                _contexte = self._contexte_formulaire(_requete, _base)
-                _contexte.update(
-                    {
-                        "dossier": _dossier,
-                        "personne": _personne,
-                        "identifiant": _identifiant,
-                        "defauts": self._defauts_obligatoires(_base),
-                        "valeurs": _valeurs,
-                        "erreurs": _erreurs,
-                        "retour_liste": _retour_liste,
-                    }
-                )
-                return self.modeles.TemplateResponse(
-                    _requete,
-                    "modifier_dossier.html",
-                    _contexte,
-                    status_code=400,
-                )
-        except HTTPException:
-            raise
-        finally:
-            _base.fermer()
-        return RedirectResponse(
-            (
-                "/?message_info=Dossier%20modifi%C3%A9."
-                if _retour_liste
-                else f"/dossier/{_identifiant}"
-                "?message_info=Dossier%20modifi%C3%A9."
-            ),
-            status_code=303,
-        )
-
-    def _verifier_modification(
-        self,
-        _base: BaseDonnees,
-        _dossier,
-        _personne,
-        _valeurs: dict[str, str],
-    ) -> dict[str, str]:
-        """Vérifie le formulaire de modification d'un dossier (98).
-
-        :returns: dictionnaire champ -> message d'erreur (vide si tout
-            va bien).
-        """
-        _erreurs: dict[str, str] = {}
-        _telephone = _valeurs["telephone"].strip()
-        if _telephone:
-            _proprietaire = PersonneRepository(
-                _base
-            ).telephone_utilise_par_autre(
-                _telephone, _dossier.personne_id
-            )
-            if _proprietaire:
-                _erreurs["telephone"] = (
-                    f"Le téléphone « {_telephone} » est déjà "
-                    f"celui de « {_proprietaire} »."
-                )
-        _statut = (_valeurs["statut_contact"] or "").strip().lower()
-        # Le statut obligatoire « client » est reconnu par son nom
-        # actuel (117) : un renommage ne casse pas la règle définitive.
-        _nom_client = (
-            PersonneRepository(_base)
-            .nom_statut_obligatoire("statut_client")
-            .strip()
-            .lower()
-        )
-        if (
-            _personne is not None
-            and _personne.date_passage_client
-            and _statut != _nom_client
-        ):
-            _erreurs["statut_contact"] = (
-                "Cette personne est cliente : le statut « client » "
-                "est définitif."
-            )
-        if not _valeurs["prestation"].strip():
-            _erreurs["prestation"] = "La prestation est obligatoire."
-        return _erreurs
-
-    # ------------------------------------------------------------------
-    # Formulaire d'événement (ajout, modification)
+    # Page de saisie
     # ------------------------------------------------------------------
 
     def page_saisie(self, _requete: Request):
-        """Affiche le formulaire d'ajout d'un événement (111).
+        """Affiche le formulaire de saisie et les derniers événements.
 
-        L'écran n'existe que dans le contexte d'un dossier
-        (``?dossier=N``) : sans paramètre, retour à la liste des
-        dossiers ; dossier inconnu : 404. La personne, les coordonnées
-        et la prestation ne se saisissent pas : elles sont portées par
-        le dossier. Le préremplissage contextuel (canal, provenance,
-        canal de réponse) depuis le dernier événement de la personne
-        est conservé (hygiène de saisie).
+        Après un enregistrement, la personne reste préremplie pour enchaîner
+        la saisie du même dossier, et un message le rappelle clairement.
+        Quand ``?personne=`` est présent, les champs contextuels (statut,
+        prestation, détail, canal, provenance) sont pré-remplis depuis le
+        dernier événement de cette personne.
         """
-        _dossier_param = _requete.query_params.get("dossier", "")
-        if not _dossier_param.strip():
-            return RedirectResponse("/", status_code=303)
+        # Les paramètres d'URL sont lus depuis la requête : la convention du
+        # projet (variables locales préfixées par « _ ») ne se marie pas avec
+        # les noms de paramètres FastAPI.
+        _personne = _requete.query_params.get("personne", "")
         _enregistre = _requete.query_params.get("enregistre", "") == "1"
         _message_info = _requete.query_params.get("message_info", "")
         _base = self._ouvrir_base()
         try:
-            _dossier = self._dossier_ou_404(
-                _base, self._entier(_dossier_param)
-            )
             _contexte = self._contexte_page(_requete)
-            _contexte["dossier_actif"] = _dossier
-            _defauts = self._defauts_obligatoires(_base)
-            _valeurs = self._valeurs_formulaire_vierges(_defauts)
-            _valeurs["dossier"] = str(_dossier.id)
-            # Personne et prestation portées par le dossier (111) :
-            # elles voyagent dans les valeurs internes, jamais saisies.
-            _personne = PersonneRepository(_base).obtenir(
-                _dossier.personne_id
-            )
-            if _personne is not None:
-                _valeurs["personne"] = _personne.nom
-            _valeurs["prestation"] = _dossier.prestation or ""
-            _valeurs["detail_prestation"] = _dossier.prestation_detail or ""
-            # Pré-remplissage contextuel depuis le dernier événement
-            # de la personne (hygiène de saisie) : parcours seul, plus
-            # de prestation (111). Une valeur absente du dernier
-            # événement retombe sur la valeur obligatoire par défaut
-            # (133).
-            _dernier = SuiviRepository(
-                _base
-            ).dernier_evenement_personne(_dossier.personne_id)
-            if _dernier is not None:
-                _valeurs.update({
-                    "canal": _dernier.canal or _defauts["canal"],
-                    "provenance": _dernier.provenance
-                    or _defauts["provenance"],
-                    "canal2": _dernier.canal2 or _defauts["canal2"],
-                })
-            _contexte["valeurs"] = _valeurs
-            _contexte["defauts"] = _defauts
-            _contexte["erreurs"] = {}
-            _contexte["message_enregistrement"] = _enregistre
             _contexte["message_info"] = _message_info
+            _valeurs = {
+                "date": date.today().isoformat(),
+                "personne": _personne,
+                "statut_contact": "",
+                "action_public": "",
+                "canal": "",
+                "provenance": "",
+                "prestation": "",
+                "detail_prestation": "",
+                "action_photographe": "",
+                "canal2": "",
+                "commentaire": "",
+            }
+            # Pré-remplissage depuis le dernier événement de la personne.
+            if _personne:
+                _personnes = PersonneRepository(_base)
+                _suivi = SuiviRepository(_base)
+                _pid = _personnes.trouver_par_nom(_personne)
+                if _pid is not None:
+                    _dernier = _suivi.dernier_evenement_personne(_pid)
+                    if _dernier is not None:
+                        _valeurs.update({
+                            "statut_contact": _dernier.statut_contact or "",
+                            "canal": _dernier.canal or "",
+                            "provenance": _dernier.provenance or "",
+                            "prestation": _dernier.prestation or "",
+                            "detail_prestation": _dernier.detail_prestation or "",
+                            "canal2": _dernier.canal2 or "",
+                        })
+            _contexte["valeurs"] = _valeurs
+            _contexte["message_enregistrement"] = _enregistre
         finally:
             _base.fermer()
-        return self.modeles.TemplateResponse(
-            _requete, "saisie.html", _contexte
-        )
-
-    @staticmethod
-    def _entier(_valeur: str) -> int:
-        """Convertit un paramètre d'URL en entier, 0 si illisible."""
-        try:
-            return int(str(_valeur).strip())
-        except ValueError:
-            return 0
-
-    @staticmethod
-    def _dossier_ou_404(
-        _base: BaseDonnees, _identifiant: int
-    ) -> "object":
-        """Retourne le dossier demandé ou lève une erreur 404."""
-        _dossier = DossierRepository(_base).obtenir(_identifiant)
-        if _dossier is None:
-            raise HTTPException(status_code=404, detail="Dossier inconnu")
-        return _dossier
-
-    @staticmethod
-    def _valeurs_formulaire_vierges(
-        _defauts: dict[str, str]
-    ) -> dict[str, str]:
-        """Valeurs par défaut du formulaire d'événement (111, 133).
-
-        Les clés ``personne``, ``prestation`` et ``detail_prestation``
-        ne viennent jamais du POST : alimentées côté serveur depuis le
-        dossier (à l'ajout) ou l'événement stocké (à la modification),
-        elles traversent :meth:`_construire_evenement`. Les listes à
-        valeur obligatoire unique présentent leur valeur obligatoire.
-        """
-        return {
-            "date": date.today().isoformat(),
-            "personne": "",
-            "dossier": "",
-            "action_public": _defauts["action_public"],
-            "canal": _defauts["canal"],
-            "provenance": _defauts["provenance"],
-            "prestation": "",
-            "detail_prestation": "",
-            "action_photographe": _defauts["action_photographe"],
-            "canal2": _defauts["canal2"],
-            "commentaire": "",
-        }
-
-    def _contexte_formulaire(
-        self, _requete: Request, _base: BaseDonnees
-    ) -> dict:
-        """Contexte commun aux formulaires : référentiels et personnes.
-
-        La déroulante de prestation propose les libellés calculés des
-        couples actifs — « Nom — Détails » ou « Nom » seul — le couple
-        est décomposé à l'enregistrement (125).
-        """
-        _referentiels = ReferentielRepository(_base)
-        return {
-            "requete": _requete,
-            "referentiels": {
-                "statut_contact": _referentiels.lister("statut_contact"),
-                "prestation": _referentiels.lister("prestation"),
-                "action_contact": _referentiels.lister(
-                    "action_contact"
-                ),
-                "action_photographe": _referentiels.lister(
-                    "action_photographe"
-                ),
-                "canal": _referentiels.lister("canal"),
-                "provenance": _referentiels.lister("provenance"),
-            },
-            "personnes": PersonneRepository(_base).lister(),
-        }
-
-    @staticmethod
-    def _defauts_obligatoires(_base: BaseDonnees) -> dict[str, str]:
-        """Valeurs par défaut des listes à valeur obligatoire unique (133).
-
-        Chaque liste dont le référentiel porte une valeur obligatoire
-        unique la présente par défaut : « Demande » pour l'action du
-        contact, « Réponse » pour l'action de la photographe (142).
-        La résolution passe par l'identité suivie (117) : un renommage
-        ultérieur est suivi.
-        """
-        _referentiels = ReferentielRepository(_base)
-
-        def _nom(_table: str, _role: str) -> str:
-            return _referentiels.nom_obligatoire(_table, _role) or ""
-
-        return {
-            "prestation": _nom("prestation", "prestation_non_definie"),
-            "canal": _nom("canal", "canal_non_defini"),
-            "canal2": _nom("canal", "canal_non_defini"),
-            "provenance": _nom("provenance", "provenance_non_definie"),
-            "action_public": _nom("action_contact", "action_demande"),
-            "action_photographe": _nom(
-                "action_photographe", "action_reponse"
-            ),
-            "statut_contact": _nom("statut_contact", "statut_prospect"),
-        }
-
-    def _normaliser_defauts(
-        self,
-        _base: BaseDonnees,
-        _valeurs: dict[str, str],
-        _champs: tuple[str, ...] | None = None,
-    ) -> None:
-        """Repli d'un champ vide sur la valeur obligatoire par défaut (133).
-
-        Les listes concernées n'offrent plus de choix vide : un champ
-        vide ne peut plus venir du formulaire. Ce repli défensif couvre
-        un POST forgé, avant toute validation ; un champ renseigné
-        n'est jamais modifié. ``_champs`` restreint la passe : le
-        formulaire de modification d'un dossier l'exclut pour le
-        statut, où le vide signifie « ne pas toucher au statut ».
-        """
-        _defauts = self._defauts_obligatoires(_base)
-        for _champ, _defaut in _defauts.items():
-            if _champs is not None and _champ not in _champs:
-                continue
-            if _champ in _valeurs and not _valeurs[_champ].strip():
-                _valeurs[_champ] = _defaut
-
-    @staticmethod
-    def _personnes_connues(_base: BaseDonnees) -> list[dict[str, str]]:
-        """Données des personnes actives pour la remontée (94, 98).
-
-        Chaque entrée porte le nom, sa clé normalisée (même règle que
-        l'anti-doublon), les coordonnées enregistrées et le statut
-        stocké. Réservé aux écrans « + Dossier » : le formulaire
-        d'événement n'embarque pas ces données.
-        """
-        return [
-            {
-                "nom": _personne.nom,
-                "cle": PersonneRepository.normaliser_nom(_personne.nom),
-                "telephone": _personne.telephone or "",
-                "email": _personne.email or "",
-                "statut": _personne.statut or "",
-            }
-            for _personne in PersonneRepository(_base).lister_actives()
-        ]
+        return self.modeles.TemplateResponse(_requete, "saisie.html", _contexte)
 
     async def enregistrer_evenement(self, _requete: Request):
-        """Enregistre un nouvel événement saisi depuis l'écran d'un dossier.
+        """Enregistre un nouvel événement saisi dans le formulaire.
 
-        Le dossier est obligatoire (111) : sans champ « dossier »
-        valide, rien n'est enregistré et l'utilisateurice revient à la
-        liste des dossiers. La personne et la prestation de
-        l'événement viennent du dossier, jamais du formulaire. En cas
-        d'erreur (date invalide), le formulaire est
-        réaffiché avec toutes les valeurs saisies et un message à côté
-        du champ concerné : rien n'est perdu.
+        En cas d'erreur (date invalide, personne vide, action inconnue), le
+        formulaire est réaffiché avec toutes les valeurs saisies et un
+        message à côté du champ concerné : rien n'est perdu.
         """
         self._verifier_origine(_requete)
         _valeurs = self._lire_formulaire(await _requete.form())
         _erreurs = self._verifier_saisie(_valeurs)
-        _dossier_id = self._optionnel_entier(_valeurs["dossier"])
-        if _dossier_id is None:
-            return RedirectResponse("/", status_code=303)
         _base = self._ouvrir_base()
         try:
-            _dossier = DossierRepository(_base).obtenir(_dossier_id)
-            if _dossier is None:
-                return RedirectResponse("/", status_code=303)
-            # Personne et prestation portées par le dossier (111) :
-            # elles voyagent dans les valeurs internes, jamais saisies.
-            _personne = PersonneRepository(_base).obtenir(
-                _dossier.personne_id
-            )
-            if _personne is not None:
-                _valeurs["personne"] = _personne.nom
-            _valeurs["prestation"] = _dossier.prestation or ""
-            _valeurs["detail_prestation"] = _dossier.prestation_detail or ""
-            # Un parcours vide (POST forgé, 133) retombe sur la
-            # valeur obligatoire par défaut.
-            self._normaliser_defauts(_base, _valeurs)
+            _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
         finally:
             _base.fermer()
         if _erreurs:
@@ -1427,8 +271,23 @@ class ApplicationWeb:
 
         _evenement = self._construire_evenement(_valeurs)
         _base = self._ouvrir_base()
+        _message_doublon = ""
         try:
-            _identifiant = SuiviRepository(_base).ajouter(_evenement)
+            # Détection de doublon : si le nom normalisé correspond à une
+            # personne existante, c'est elle qui est réutilisée.
+            _personnes = PersonneRepository(_base)
+            _pid = _personnes.trouver_par_nom_normalise(_evenement.personne)
+            if _pid is not None:
+                _curseur = _base.connexion.execute(
+                    "SELECT nom FROM personne WHERE id = ?", (_pid,)
+                )
+                _ligne = _curseur.fetchone()
+                if _ligne and _ligne["nom"] != _evenement.personne:
+                    _message_doublon = (
+                        f"Personne existante réutilisée : « {_ligne['nom']} »."
+                    )
+                    _evenement.personne = _ligne["nom"]
+            SuiviRepository(_base).ajouter(_evenement)
             # L'événement est durablement enregistré avant la redirection :
             # un simple rafraîchissement de la page ne peut pas le dupliquer.
             _base.valider()
@@ -1437,7 +296,7 @@ class ApplicationWeb:
             raise
         finally:
             _base.fermer()
-        return self._rediriger_evenement(_dossier_id)
+        return self._rediriger_vers_saisie(_evenement.personne, _message_doublon)
 
     # ------------------------------------------------------------------
     # Modification
@@ -1451,28 +310,8 @@ class ApplicationWeb:
             if _evenement is None:
                 raise HTTPException(status_code=404, detail="Événement inconnu")
             _contexte = self._contexte_page(_requete)
-            _defauts = self._defauts_obligatoires(_base)
-            _valeurs = self._valeurs_depuis_evenement(_evenement, _defauts)
-            # Le dossier de l'événement n'apparaît pas dans le
-            # formulaire et n'est pas modifiable (105) : la correction
-            # conserve le rattachement stocké. Personne et prestation
-            # non plus ne se saisissent plus (111) : les clés internes
-            # de ``_valeurs`` portent les valeurs stockées, pour
-            # l'enregistrement uniquement.
-            _contexte["valeurs"] = _valeurs
-            _contexte["defauts"] = _defauts
+            _contexte["valeurs"] = self._valeurs_depuis_evenement(_evenement)
             _contexte["identifiant"] = _identifiant
-            # Retour contextuel de l'abandon (« Fermer », « Tout
-            # effacer ») : le seul point d'entrée de la modification
-            # est la liste des événements de l'écran d'un dossier,
-            # l'abandon y ramène (106). Sans dossier rattaché, la clé
-            # reste absente et le gabarit retombe sur la liste.
-            if _evenement.dossier_id:
-                _dossier = DossierRepository(_base).obtenir(
-                    _evenement.dossier_id
-                )
-                if _dossier is not None:
-                    _contexte["dossier_actif"] = _dossier
             # La modification exige toujours le formulaire visible.
             _contexte["afficher_formulaire"] = True
         finally:
@@ -1485,35 +324,16 @@ class ApplicationWeb:
         """Enregistre la correction d'un événement existant.
 
         L'identifiant ne change pas : la correction ne crée pas de nouvel
-        événement. Le rattachement au dossier ne change pas non plus : le
-        `dossier_id` stocké est conservé tel quel (105). La personne et
-        la prestation stockées prévalent sur tout POST (111) : la
-        correction ne touche que la date et le parcours. Un identifiant
-        inconnu est refusé (404).
+        événement. Un identifiant inconnu est refusé (404).
         """
         self._verifier_origine(_requete)
         _valeurs = self._lire_formulaire(await _requete.form())
-        # Les valeurs stockées priment sur toute valeur postée (105,
-        # 111), y compris lors du ré-affichage après erreur.
+        _erreurs = self._verifier_saisie(_valeurs)
         _base = self._ouvrir_base()
         try:
-            _evenement = SuiviRepository(_base).obtenir(_identifiant)
-            if _evenement is None:
-                raise HTTPException(status_code=404, detail="Événement inconnu")
-            _valeurs["dossier"] = (
-                str(_evenement.dossier_id) if _evenement.dossier_id else ""
-            )
-            _valeurs["personne"] = _evenement.personne
-            _valeurs["prestation"] = _evenement.prestation or ""
-            _valeurs["detail_prestation"] = (
-                _evenement.detail_prestation or ""
-            )
-            # Un parcours vide (POST forgé, 133) retombe sur la
-            # valeur obligatoire par défaut.
-            self._normaliser_defauts(_base, _valeurs)
+            _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
         finally:
             _base.fermer()
-        _erreurs = self._verifier_saisie(_valeurs)
         if _erreurs:
             return self._reafficher_formulaire(
                 _requete, _valeurs, _erreurs, _identifiant=_identifiant
@@ -1534,8 +354,7 @@ class ApplicationWeb:
             raise
         finally:
             _base.fermer()
-        _dossier = self._optionnel_entier(_valeurs["dossier"])
-        return self._rediriger_evenement(_dossier)
+        return self._rediriger_vers_saisie(_valeurs["personne"].strip())
 
     # ------------------------------------------------------------------
     # Suppression (avec confirmation explicite)
@@ -1545,68 +364,36 @@ class ApplicationWeb:
         """Affiche une page de confirmation avant toute suppression.
 
         La page rappelle la date et la personne concernées : la suppression
-        ne se fait jamais en un clic depuis la liste. Si l'événement est
-        le dernier de son dossier, aucun bouton de suppression n'est
-        proposé : un dossier doit toujours contenir au moins un
-        événement (122).
+        ne se fait jamais en un clic depuis la liste.
         """
         _base = self._ouvrir_base()
         try:
-            _suivi = SuiviRepository(_base)
-            _evenement = _suivi.obtenir(_identifiant)
+            _evenement = SuiviRepository(_base).obtenir(_identifiant)
             if _evenement is None:
                 raise HTTPException(status_code=404, detail="Événement inconnu")
-            _dernier_du_dossier = (
-                _evenement.dossier_id is not None
-                and _suivi.compter_par_dossier(_evenement.dossier_id) == 1
-            )
         finally:
             _base.fermer()
         return self.modeles.TemplateResponse(
             _requete,
             "confirmation_suppression.html",
-            {
-                "requete": _requete,
-                "evenement": _evenement,
-                "identifiant": _identifiant,
-                "dernier_du_dossier": _dernier_du_dossier,
-            },
+            {"requete": _requete, "evenement": _evenement, "identifiant": _identifiant},
         )
 
     async def supprimer_evenement(self, _requete: Request, _identifiant: int):
-        """Supprime définitivement un événement, après confirmation.
-
-        Le dernier événement d'un dossier n'est jamais supprimé (122) :
-        même via un POST forgé, la demande est refusée et ramenée à
-        l'écran du dossier avec un bandeau d'erreur explicite.
-        """
+        """Supprime définitivement un événement, après confirmation."""
         self._verifier_origine(_requete)
         _base = self._ouvrir_base()
         try:
-            _suivi = SuiviRepository(_base)
-            _evenement = _suivi.obtenir(_identifiant)
-            if _evenement is None:
-                raise HTTPException(
-                    status_code=404, detail="Événement inconnu"
-                )
-            _dossier = _evenement.dossier_id
-            _suivi.supprimer(_identifiant)
+            SuiviRepository(_base).supprimer(_identifiant)
             _base.valider()
-        except HTTPException:
-            raise
         except ValueError as _erreur:
-            _base.annuler()
-            _suffixe = urlencode({"erreur": str(_erreur)})
-            _cible = f"/dossier/{_dossier}" if _dossier else "/"
-            return RedirectResponse(
-                f"{_cible}?{_suffixe}", status_code=303
-            )
+            raise HTTPException(status_code=404, detail=str(_erreur)) from _erreur
         except Exception:
             _base.annuler()
             raise
         finally:
             _base.fermer()
-        return self._rediriger_evenement(_dossier)
+        return RedirectResponse("/", status_code=303)
 
     # ------------------------------------------------------------------
     # Paramétrage des listes déroulantes
@@ -1617,36 +404,19 @@ class ApplicationWeb:
 
         Chaque valeur indique combien d'événements l'utilisent. Une valeur
         utilisée par au moins un événement ne peut pas être retirée
-        (demande D75) : son bouton « Retirer » est désactivé. Une valeur
-        obligatoire ne peut jamais être retirée, même non utilisée
-        (117) : son bouton est désactivé et porte la mention
-        « obligatoire ». Les prestations forment une section en
-        colonnes (nom, détails — « non défini » si absent —,
-        utilisation), gérées ligne par ligne (125).
+        (demande D75) : son bouton « Retirer » est désactivé.
         """
         _message = _requete.query_params.get("message", "")
         _message_erreur = _requete.query_params.get("erreur", "")
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
-            _parametres = ParametreRepository(_base)
-            _contexte_parametres = {
-                "seuil_alerte_jours": _parametres.obtenir(
-                    "seuil_alerte_jours"
-                ),
-                "seuil_inactivite_jours": _parametres.obtenir(
-                    "seuil_inactivite_jours"
-                ),
-            }
             _listes = []
             for _table in TABLES_FORMULAIRE:
                 _valeurs = [
                     {
                         "nom": _valeur,
                         "utilisation": _referentiels.compter_utilisation(
-                            _table, _valeur
-                        ),
-                        "obligatoire": _referentiels.est_obligatoire(
                             _table, _valeur
                         ),
                     }
@@ -1659,42 +429,6 @@ class ApplicationWeb:
                         "valeurs": _valeurs,
                     }
                 )
-                if _table == "statut_contact":
-                    # Section « Prestations » (125) : une ligne par
-                    # prestation, colonnes Nom / Détails (« non
-                    # défini » si absent) / Utilisée par.
-                    _lignes_prestations = []
-                    for _nom, _detail in (
-                        _referentiels.lister_prestations()
-                    ):
-                        _libelle = libelle_couple(_nom, _detail)
-                        _lignes_prestations.append(
-                            {
-                                "nom": _nom,
-                                "detail": _detail,
-                                "detail_affiche": (
-                                    _detail or DETAIL_NON_DEFINI
-                                ),
-                                "libelle": _libelle,
-                                "utilisation": (
-                                    _referentiels.compter_utilisation(
-                                        "prestation", _libelle
-                                    )
-                                ),
-                                "obligatoire": (
-                                    _referentiels.est_obligatoire(
-                                        "prestation", _libelle
-                                    )
-                                ),
-                            }
-                        )
-                    _listes.append(
-                        {
-                            "cle": "prestation",
-                            "libelle": LIBELLES_LISTES["prestation"],
-                            "valeurs": _lignes_prestations,
-                        }
-                    )
         finally:
             _base.fermer()
         return self.modeles.TemplateResponse(
@@ -1703,94 +437,13 @@ class ApplicationWeb:
             {
                 "requete": _requete,
                 "listes": _listes,
-                "parametres": _contexte_parametres,
                 "message": _message,
                 "message_erreur": _message_erreur,
             },
         )
 
-    def page_modifier_prestation(self, _requete: Request):
-        """Écran de correction d'une prestation (125).
-
-        L'icône ✏️ de la section « Prestations » ouvre cet écran : le
-        nom et le détail de la prestation sélectionnée y sont corrigés.
-        Le formulaire poste vers la route de renommage existante, qui
-        redirige vers « Listes » avec son bandeau habituel.
-        """
-        _nom = _requete.query_params.get("nom", "").strip()
-        _detail = normaliser_detail(_requete.query_params.get("detail", ""))
-        _base = self._ouvrir_base()
-        try:
-            if (
-                ReferentielRepository(_base).identifier_couple(
-                    _nom, _detail
-                )
-                is None
-            ):
-                raise HTTPException(
-                    status_code=404, detail="Prestation inconnue"
-                )
-        finally:
-            _base.fermer()
-        return self.modeles.TemplateResponse(
-            _requete,
-            "modifier_prestation.html",
-            {
-                "requete": _requete,
-                "nom": _nom,
-                "detail": _detail,
-                "detail_affiche": _detail or DETAIL_NON_DEFINI,
-                "libelle": libelle_couple(_nom, _detail),
-            },
-        )
-
-    async def enregistrer_parametres(self, _requete: Request):
-        """Enregistre les seuils d'inactivité (R1-R7).
-
-        Les deux valeurs doivent être des entiers strictement positifs ;
-        sinon la demande est refusée avec un message, sans écriture.
-        """
-        self._verifier_origine(_requete)
-        _formulaire = await _requete.form()
-        _parametres: dict[str, str] = {}
-        for _nom in ("seuil_alerte_jours", "seuil_inactivite_jours"):
-            _parametres[_nom] = str(_formulaire.get(_nom) or "").strip()
-            if not self._seuil_valide(_parametres[_nom]):
-                return self._rediriger_vers_listes(
-                    "Les seuils doivent être des nombres entiers "
-                    "d'au moins 1 jour.",
-                    erreur=True,
-                )
-        _base = self._ouvrir_base()
-        try:
-            _depot = ParametreRepository(_base)
-            for _nom, _valeur in _parametres.items():
-                _depot.definir(_nom, _valeur)
-            _base.valider()
-        except Exception:
-            _base.annuler()
-            raise
-        finally:
-            _base.fermer()
-        return self._rediriger_vers_listes(
-            "Seuils d'inactivité enregistrés."
-        )
-
-    @staticmethod
-    def _seuil_valide(_valeur: str) -> bool:
-        """Un seuil est valide s'il est entier et strictement positif."""
-        try:
-            return int(_valeur) > 0
-        except ValueError:
-            return False
-
     async def ajouter_valeur_liste(self, _requete: Request):
-        """Ajoute une valeur à une liste déroulante.
-
-        Pour les prestations (125), l'ajout est décomposé en deux
-        champs — nom (requis) et détail (optionnel) : le couple est
-        créé, ou réactivé s'il existait retiré.
-        """
+        """Ajoute une valeur à une liste déroulante."""
         self._verifier_origine(_requete)
         _formulaire = await _requete.form()
         _table, _valeur, _message = self._lire_demande_liste(_formulaire)
@@ -1803,22 +456,7 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
-            if _table == "prestation":
-                _detail = str(_formulaire.get("detail") or "").strip()
-                _message = self._verifier_separateur_prestation(
-                    _valeur, _detail
-                )
-                if _message:
-                    return self._rediriger_vers_listes(
-                        _message, erreur=True
-                    )
-                _cree = _referentiels.ajouter_prestation(
-                    _valeur.strip(), _detail
-                )
-                _libelle = libelle_couple(_valeur.strip(), _detail)
-            else:
-                _cree = _referentiels.ajouter(_table, _valeur.strip())
-                _libelle = _valeur.strip()
+            _cree = _referentiels.ajouter(_table, _valeur.strip())
             _base.valider()
         except Exception:
             _base.annuler()
@@ -1826,18 +464,13 @@ class ApplicationWeb:
         finally:
             _base.fermer()
         return self._rediriger_vers_listes(
-            f"« {_libelle} » ajouté à la liste {_table}."
+            f"« {_valeur.strip()} » ajouté à la liste {_table}."
             if _cree
-            else f"« {_libelle} » était déjà dans la liste {_table}."
+            else f"« {_valeur.strip()} » était déjà dans la liste {_table}."
         )
 
     async def renommer_valeur_liste(self, _requete: Request):
-        """Renomme une valeur : les événements existants suivent le changement.
-
-        Pour une prestation (125), la correction porte sur le nom et le
-        détail de la ligne sélectionnée, cette ligne seulement : « non
-        défini » comme nouveau détail supprime le détail.
-        """
+        """Renomme une valeur : les événements existants suivent le changement."""
         self._verifier_origine(_requete)
         _formulaire = await _requete.form()
         _table, _ancienne, _message = self._lire_demande_liste(
@@ -1850,54 +483,24 @@ class ApplicationWeb:
             return self._rediriger_vers_listes(
                 "Le renommage exige l'ancien et le nouveau nom."
             )
-        _ancien_detail = ""
-        _nouveau_detail = ""
-        if _table == "prestation":
-            _ancien_detail = str(_formulaire.get("ancien_detail") or "")
-            _nouveau_detail = str(
-                _formulaire.get("nouveau_detail") or ""
-            ).strip()
-            _message = self._verifier_separateur_prestation(
-                _nouvelle, _nouveau_detail
-            )
-            if _message:
-                return self._rediriger_vers_listes(_message, erreur=True)
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
-            if _table == "prestation":
-                _renomme = _referentiels.renommer_prestation(
-                    _ancienne.strip(),
-                    _ancien_detail,
-                    _nouvelle,
-                    _nouveau_detail,
-                )
-            else:
-                _renomme = _referentiels.renommer(
-                    _table, _ancienne.strip(), _nouvelle
-                )
+            _renomme = _referentiels.renommer(
+                _table, _ancienne.strip(), _nouvelle
+            )
             _base.valider()
         except Exception:
             _base.annuler()
             raise
         finally:
             _base.fermer()
-        if _table == "prestation":
-            _ancien_libelle = libelle_couple(
-                _ancienne.strip(), _ancien_detail
-            )
-            _nouveau_libelle = libelle_couple(
-                _nouvelle, normaliser_detail(_nouveau_detail)
-            )
-        else:
-            _ancien_libelle = _ancienne.strip()
-            _nouveau_libelle = _nouvelle
         if _renomme:
             return self._rediriger_vers_listes(
-                f"« {_ancien_libelle} » renommé en « {_nouveau_libelle} »."
+                f"« {_ancienne.strip()} » renommé en « {_nouvelle} »."
             )
         return self._rediriger_vers_listes(
-            f"Impossible de renommer « {_ancien_libelle} » : "
+            f"Impossible de renommer « {_ancienne.strip()} » : "
             "valeur introuvable ou nouveau nom déjà pris."
         )
 
@@ -1906,8 +509,7 @@ class ApplicationWeb:
 
         Une valeur utilisée par au moins un événement ne peut pas être
         retirée (demande D75) : la demande est refusée avec un message
-        d'erreur et la base n'est pas modifiée. Une valeur obligatoire ne
-        peut jamais être retirée, même non utilisée (117).
+        d'erreur et la base n'est pas modifiée.
         """
         self._verifier_origine(_requete)
         _formulaire = await _requete.form()
@@ -1920,41 +522,19 @@ class ApplicationWeb:
             return self._rediriger_vers_listes(
                 "La valeur à retirer ne peut pas être vide.", erreur=True
             )
-        _detail = str(_formulaire.get("detail") or "").strip()
         _base = self._ouvrir_base()
         try:
             _referentiels = ReferentielRepository(_base)
-            if _table == "prestation":
-                # Le retrait porte sur la prestation (le couple)
-                # sélectionnée, avec son détail (125).
-                _libelle = libelle_couple(_valeur.strip(), _detail)
-            else:
-                _libelle = _valeur.strip()
-            _obligatoire = _referentiels.est_obligatoire(
-                _table, _libelle
-            )
-            if _obligatoire:
-                return self._rediriger_vers_listes(
-                    f"Impossible de retirer « {_libelle} » : "
-                    "valeur obligatoire pour le fonctionnement "
-                    "de l'application.",
-                    erreur=True,
-                )
             _utilisations = _referentiels.compter_utilisation(
-                _table, _libelle
+                _table, _valeur.strip()
             )
             if _utilisations:
                 return self._rediriger_vers_listes(
-                    f"Impossible de retirer « {_libelle} » : "
+                    f"Impossible de retirer « {_valeur.strip()} » : "
                     f"{_utilisations} événement(s) l'utilisent encore.",
                     erreur=True,
                 )
-            if _table == "prestation":
-                _retire = _referentiels.retirer_prestation(
-                    _valeur.strip(), _detail
-                )
-            else:
-                _retire = _referentiels.retirer(_table, _libelle)
+            _retire = _referentiels.retirer(_table, _valeur.strip())
             _base.valider()
         except Exception:
             _base.annuler()
@@ -1963,11 +543,11 @@ class ApplicationWeb:
             _base.fermer()
         if not _retire:
             return self._rediriger_vers_listes(
-                f"« {_libelle} » n'est pas dans la liste {_table}.",
+                f"« {_valeur.strip()} » n'est pas dans la liste {_table}.",
                 erreur=True,
             )
         return self._rediriger_vers_listes(
-            f"« {_libelle} » retiré de la liste {_table}."
+            f"« {_valeur.strip()} » retiré de la liste {_table}."
         )
 
     # ------------------------------------------------------------------
@@ -1978,11 +558,9 @@ class ApplicationWeb:
         """Affiche la page de consultation des KPI avec filtres."""
         _base = self._ouvrir_base()
         try:
-            _evenements = self._normaliser_evenements_kpi(
-                _base, SuiviRepository(_base).lister()
-            )
+            _evenements = SuiviRepository(_base).lister()
             _annees = self._obtenir_annees(_evenements)
-
+            
             # Lire les paramètres de filtrage
             _indicateur_nom = _requete.query_params.get("indicateur", "")
             _annee_debut = _requete.query_params.get("annee_debut", "")
@@ -2095,9 +673,7 @@ class ApplicationWeb:
         """Affiche le détail du taux de ghosting avec demandes/réponses."""
         _base = self._ouvrir_base()
         try:
-            _evenements = self._normaliser_evenements_kpi(
-                _base, SuiviRepository(_base).lister()
-            )
+            _evenements = SuiviRepository(_base).lister()
             _annees = self._obtenir_annees(_evenements)
             
             # Lire les paramètres de filtrage
@@ -2135,35 +711,6 @@ class ApplicationWeb:
         return self.modeles.TemplateResponse(
             _requete, "kpi_ghosting.html", _contexte
         )
-
-    @staticmethod
-    def _normaliser_evenements_kpi(
-        _base: BaseDonnees, _evenements: list[EvenementSuivi]
-    ) -> list[EvenementSuivi]:
-        """Normalise les valeurs obligatoires pour les KPI (133).
-
-        Un canal (ou canal de réponse) absent (NULL) désigne le même
-        état que la valeur obligatoire du canal — regroupés sous son
-        nom courant, résolu par identité. Les valeurs obligatoires
-        d'action (« Demande », « Réponse », 142) sont des actions
-        pleines : elles ne sont jamais neutralisées (une demande reste
-        une demande, une réponse une réponse). Les événements sont
-        remplacés, jamais modifiés en place, et la liste retourne
-        intacte si le rôle du canal n'est pas suivi.
-        """
-        _defauts = ApplicationWeb._defauts_obligatoires(_base)
-        _canal_defaut = _defauts["canal"]
-        if not _canal_defaut:
-            return _evenements
-
-        def _normaliser(_evenement: EvenementSuivi) -> EvenementSuivi:
-            return replace(
-                _evenement,
-                canal=_evenement.canal or _canal_defaut,
-                canal2=_evenement.canal2 or _canal_defaut,
-            )
-
-        return [_normaliser(_evenement) for _evenement in _evenements]
 
     def _obtenir_annees(self, _evenements: list[EvenementSuivi]) -> set[int]:
         """Retourne l'ensemble des années présentes dans les événements."""
@@ -2394,26 +941,9 @@ class ApplicationWeb:
             est refusée avec un message clair.
         """
         _table = str(_formulaire.get("table") or "")
-        if _table not in TABLES_GESTION:
+        if _table not in TABLES_FORMULAIRE:
             return "", "", f"Liste inconnue : {_table or '(vide)'}."
         return _table, str(_formulaire.get(champ_valeur) or ""), ""
-
-    @staticmethod
-    def _verifier_separateur_prestation(*_champs: str) -> str:
-        """Message d'erreur si un champ de prestation contient « — ».
-
-        Le séparateur est réservé au libellé d'affichage d'un couple
-        « Nom — Détail » : l'interdire dans les valeurs décomposées
-        évite de recréer des prestations fusionnées (125).
-        """
-        for _champ in _champs:
-            if SEPARATEUR_COUPLE.strip() in _champ:
-                return (
-                    "Le nom et le détail d'une prestation ne peuvent "
-                    "pas contenir le séparateur "
-                    f"« {SEPARATEUR_COUPLE.strip()} »."
-                )
-        return ""
 
     def _rediriger_vers_listes(
         self, _message: str, erreur: bool = False
@@ -2433,31 +963,49 @@ class ApplicationWeb:
     # ------------------------------------------------------------------
 
     def _contexte_page(self, _requete: Request) -> dict:
-        """Contexte du formulaire d'événement : référentiels du parcours.
+        """Construit le contexte commun (référentiels, personnes, événements).
 
-        Le formulaire travaille dans le contexte d'un dossier et ne
-        saisit ni personne ni prestation (111) : seules les listes
-        saisissables du parcours (actions, canaux, provenances)
-        embarquent (138).
+        La liste des événements est filtrée puis triée selon les
+        paramètres d'URL (``filtre_*``, ``tri``, ``sens``), avec par
+        défaut la date d'interaction la plus récente en premier.
+        La liste est paginée (30 par page, paramètre ``page``).
         """
-        _base = self._ouvrir_base()
+        _referentiels = ReferentielRepository(_base := self._ouvrir_base())
         try:
-            _referentiels = ReferentielRepository(_base)
-            return {
+            _tri, _sens, _filtres = self._lire_tri_filtres(_requete)
+            _evenements = SuiviRepository(_base).lister()
+            _evenements = self._filtrer_evenements(_evenements, _filtres)
+            _evenements = self._trier_evenements(_evenements, _tri, _sens)
+            _total = len(_evenements)
+            _total_pages = max(1, (_total + EVENEMENTS_PAR_PAGE - 1) // EVENEMENTS_PAR_PAGE)
+            _page = self._lire_page(_requete, _total_pages)
+            _debut = (_page - 1) * EVENEMENTS_PAR_PAGE
+            _evenements = _evenements[_debut : _debut + EVENEMENTS_PAR_PAGE]
+            _contexte = {
                 "requete": _requete,
                 "referentiels": {
-                    "action_contact": _referentiels.lister(
-                        "action_contact"
-                    ),
-                    "action_photographe": _referentiels.lister(
-                        "action_photographe"
-                    ),
-                    "canal": _referentiels.lister("canal"),
-                    "provenance": _referentiels.lister("provenance"),
+                    _table: _referentiels.lister(_table)
+                    for _table in TABLES_FORMULAIRE
                 },
+                "personnes": PersonneRepository(_base).lister(),
+                # Les événements de la page courante, filtrés et triés.
+                "evenements": _evenements,
+                "tris": self._urls_tri(_requete, _filtres, _tri, _sens),
+                "tri_actif": _tri,
+                "sens_actif": _sens,
+                "filtres": _filtres,
+                "page": _page,
+                "total_pages": _total_pages,
+                "total_evenements": _total,
+                "url_page_precedente": self._url_page(_requete, _page - 1),
+                "url_page_suivante": self._url_page(_requete, _page + 1),
+                "afficher_formulaire": self._afficher_formulaire(_requete),
+                "url_afficher_formulaire": self._url_afficher_formulaire(_requete),
+                "url_masquer_formulaire": self._url_masquer_formulaire(_requete),
             }
         finally:
             _base.fermer()
+        return _contexte
 
     def _lire_page(self, _requete: Request, _total_pages: int) -> int:
         """Lit le numéro de page demandé, borné entre 1 et le total."""
@@ -2467,11 +1015,128 @@ class ApplicationWeb:
             _page = 1
         return max(1, min(_page, _total_pages))
 
+    def _afficher_formulaire(self, _requete: Request) -> bool:
+        """Le formulaire est visible si le paramètre d'URL est présent."""
+        return _requete.query_params.get("afficher_formulaire", "") == "1"
+
+    def _url_afficher_formulaire(self, _requete: Request) -> str:
+        """URL du lien « Ajouter » : conserve filtres, tri et page actifs."""
+        _params = dict(_requete.query_params)
+        _params["afficher_formulaire"] = "1"
+        return "/?" + urlencode(_params)
+
+    def _url_masquer_formulaire(self, _requete: Request) -> str:
+        """URL du bouton « Fermer » : conserve filtres, tri et page actifs."""
+        _params = {
+            _k: _v
+            for _k, _v in _requete.query_params.items()
+            if _k != "afficher_formulaire"
+        }
+        if not _params:
+            return "/"
+        return "/?" + urlencode(_params)
+
     def _url_page(self, _requete: Request, _page: int) -> str:
-        """Construit l'URL d'une page de la liste, filtres conservés."""
+        """Construit l'URL d'une page de la liste, filtres et tri conservés."""
         _params = dict(_requete.query_params)
         _params["page"] = str(_page)
         return "/?" + urlencode(_params)
+
+    def _lire_tri_filtres(self, _requete: Request) -> tuple[str, str, dict]:
+        """Lit le tri et les filtres demandés dans l'URL.
+
+        Sans paramètre, le tri par défaut s'applique : date de
+        l'interaction, de la plus récente à la plus ancienne. Une colonne
+        inconnue ou un sens inconnu est ignoré au profit de ce défaut.
+        """
+        _parametres = _requete.query_params
+        _tri = _parametres.get("tri", "")
+        if _tri not in COLONNES_TRI:
+            _tri = "date"
+        _sens = _parametres.get("sens", "")
+        if _tri == "date" and not _sens:
+            _sens = "desc"
+        elif _sens not in ("asc", "desc"):
+            _sens = "asc"
+        _filtres = {
+            _champ: _parametres.get(_champ, "").strip()
+            for _champ, _ in FILTRES_LISTE
+        }
+        return _tri, _sens, _filtres
+
+    def _filtrer_evenements(
+        self, _evenements: list, _filtres: dict
+    ) -> list:
+        """Ne garde que les événements qui remplissent tous les filtres.
+
+        La recherche est insensible à la casse et porte sur un extrait du
+        texte de la colonne.
+        """
+        _resultats = _evenements
+        for _parametre, _attribut in FILTRES_LISTE:
+            _recherche = _filtres.get(_parametre, "").lower()
+            if _recherche:
+                _resultats = [
+                    _evenement
+                    for _evenement in _resultats
+                    if _recherche in str(
+                        getattr(_evenement, _attribut) or ""
+                    ).lower()
+                ]
+        return _resultats
+
+    def _trier_evenements(
+        self, _evenements: list, _tri: str, _sens: str
+    ) -> list:
+        """Trie les événements selon une colonne et un sens.
+
+        Les événements sans valeur pour cette colonne restent en fin de
+        liste quel que soit le sens. En cas d'égalité sur la colonne de
+        tri, l'ordre de saisie décroissant est appliqué comme dernier
+        critère de départage (la saisie la plus récente d'abord).
+        """
+        def _valeur(_evenement):
+            return getattr(_evenement, _tri) or ""
+
+        _remplis = [
+            _evenement
+            for _evenement in _evenements
+            if getattr(_evenement, _tri)
+        ]
+        _vides = [
+            _evenement
+            for _evenement in _evenements
+            if not getattr(_evenement, _tri)
+        ]
+        # Tri stable : on trie d'abord par le départage (ordre de saisie
+        # décroissant), puis par la colonne demandée.
+        _remplis.sort(key=lambda _e: _e.ordre_saisie or 0, reverse=True)
+        return sorted(_remplis, key=_valeur, reverse=_sens == "desc") + _vides
+
+    def _urls_tri(
+        self, _requete: Request, _filtres: dict, _tri: str, _sens: str
+    ) -> dict:
+        """Construit, pour chaque colonne, le lien de tri à afficher.
+
+        Cliquer sur la colonne déjà active inverse le sens ; les filtres
+        et la personne préremplie sont conservés dans le lien.
+        """
+        _parametres = {
+            _champ: _valeur
+            for _champ, _valeur in _requete.query_params.items()
+            if _champ.startswith("filtre_") or _champ == "personne"
+        }
+        _liens: dict[str, str] = {}
+        for _colonne in COLONNES_TRI:
+            _cible = dict(_parametres)
+            _cible["tri"] = _colonne
+            if _colonne == _tri:
+                # La colonne déjà active propose l'ordre inverse.
+                _cible["sens"] = "asc" if _sens == "desc" else "desc"
+            else:
+                _cible["sens"] = "asc"
+            _liens[_colonne] = "/?" + urlencode(_cible)
+        return _liens
 
     def _lire_formulaire(self, _formulaire) -> dict[str, str]:
         """Extrait les champs du formulaire (chaîne vide si absents)."""
@@ -2481,75 +1146,51 @@ class ApplicationWeb:
         }
 
     def _verifier_saisie(self, _valeurs: dict) -> dict[str, str]:
-        """Vérifie la validité de la date (seule saisie obligatoire, 111).
+        """Vérifie les champs obligatoires et la validité de la date.
 
         :returns: dictionnaire champ -> message d'erreur (vide si tout va bien).
         """
         _erreurs: dict[str, str] = {}
+        if not _valeurs["personne"].strip():
+            _erreurs["personne"] = "Le nom de la personne est obligatoire."
         try:
             date.fromisoformat(_valeurs["date"])
         except ValueError:
             _erreurs["date"] = "La date saisie n'est pas valide (jj/mm/aaaa)."
         return _erreurs
 
-    def _verifier_coordonnees(
-        self,
-        _base: BaseDonnees,
-        _valeurs: dict,
-        _personne_existante: bool = False,
+    def _verifier_actions_actives(
+        self, _base: BaseDonnees, _valeurs: dict
     ) -> dict[str, str]:
-        """Vérifie que le téléphone saisi ne crée pas de doublon (D2).
+        """Vérifie que les actions saisies sont des valeurs actives du référentiel.
 
-        Pour une personne qui serait créée par cette saisie, le
-        téléphone doit être inutilisé. Pour une personne existante
-        (« + Dossier », 94), seul le téléphone d'une **autre**
-        personne est refusé : celui de la personne visée reste
-        valide. Les autres formulaires (événement) ignorent les
-        coordonnées d'une personne existante et gardent le
-        comportement historique.
+        Liste fermée côté saisie web : une action inconnue ou retirée
+        (``actif = 0``) est refusée, le formulaire est réaffiché avec un
+        message. L'import Excel conserve la création automatique.
 
         :returns: dictionnaire champ -> message d'erreur (vide si OK).
         """
         _erreurs: dict[str, str] = {}
-        _telephone = _valeurs["telephone"].strip()
-        if not _telephone:
-            return _erreurs
-        _personnes = PersonneRepository(_base)
-        _pid = _personnes.trouver_par_nom_normalise(
-            _valeurs["personne"].strip()
-        )
-        if _pid is not None:
-            if not _personne_existante:
-                return _erreurs
-            _proprietaire = _personnes.telephone_utilise_par_autre(
-                _telephone, _pid
-            )
-            if _proprietaire:
-                _erreurs["telephone"] = (
-                    f"Le téléphone « {_telephone} » est déjà "
-                    f"celui de « {_proprietaire} »."
+        _referentiels = ReferentielRepository(_base)
+        for _champ in ("action_public", "action_photographe"):
+            _valeur = _valeurs[_champ].strip()
+            if _valeur and not _referentiels.est_active("action", _valeur):
+                _erreurs[_champ] = (
+                    f"« {_valeur} » ne figure pas dans la liste des actions. "
+                    "Choisissez une valeur dans la liste déroulante."
                 )
-            return _erreurs
-        if _personnes.telephone_utilise(_telephone):
-            _erreurs["telephone"] = (
-                f"Le téléphone « {_telephone} » est déjà "
-                "celui d'une autre personne."
-            )
         return _erreurs
 
     def _construire_evenement(self, _valeurs: dict) -> EvenementSuivi:
         """Construit l'événement à enregistrer depuis le formulaire.
 
-        Les champs vides deviennent None : la date est la seule saisie
-        obligatoire (111). La personne et la prestation ne viennent
-        jamais du POST : les valeurs internes ont été alimentées depuis
-        le dossier (à l'ajout) ou l'événement stocké (à la modification).
-        Le dossier vide laisse les règles automatiques d'ouverture et
-        de rattachement s'appliquer (D2).
+        Les champs vides deviennent None : la date et la personne sont les
+        seuls champs obligatoires.
         """
         return EvenementSuivi(
             date=date.fromisoformat(_valeurs["date"]),
             personne=_valeurs["personne"].strip(),
+            statut_contact=_optionnel(_valeurs["statut_contact"]),
             action_public=_optionnel(_valeurs["action_public"]),
             canal=_optionnel(_valeurs["canal"]),
             provenance=_optionnel(_valeurs["provenance"]),
@@ -2557,39 +1198,26 @@ class ApplicationWeb:
             detail_prestation=_optionnel(_valeurs["detail_prestation"]),
             action_photographe=_optionnel(_valeurs["action_photographe"]),
             canal2=_optionnel(_valeurs["canal2"]),
-            dossier_id=(
-                int(_valeurs["dossier"])
-                if _valeurs["dossier"].isdigit()
-                else None
-            ),
             commentaire=_optionnel(_valeurs["commentaire"]),
         )
 
-    def _rediriger_evenement(
-        self, _dossier_id: int | None, _message: str = ""
+    def _rediriger_vers_saisie(
+        self, _personne: str, _message: str = ""
     ) -> RedirectResponse:
-        """Redirige vers l'écran du dossier touché, sinon la liste (R7).
+        """Redirige vers la saisie, la personne restant préremplie.
 
-        Un message informatif optionnel (ex. personne existante
-        réutilisée) est transmis à la page de destination.
+        Le formulaire reste visible après un enregistrement pour
+        enchaîner la saisie du même dossier. Un message informatif
+        optionnel (ex. personne existante réutilisée) est transmis.
         """
-        _params: dict[str, str] = {"enregistre": "1"}
+        _params = {
+            "personne": _personne,
+            "enregistre": "1",
+            "afficher_formulaire": "1",
+        }
         if _message:
             _params["message_info"] = _message
-        _suffixe = urlencode(_params)
-        if _dossier_id:
-            return RedirectResponse(
-                f"/dossier/{_dossier_id}?{_suffixe}", status_code=303
-            )
-        return RedirectResponse(f"/?{_suffixe}", status_code=303)
-
-    @staticmethod
-    def _optionnel_entier(_valeur: str) -> int | None:
-        """Convertit une valeur de formulaire en entier, None si vide."""
-        try:
-            return int(str(_valeur).strip())
-        except (TypeError, ValueError):
-            return None
+        return RedirectResponse("/?" + urlencode(_params), status_code=303)
 
     def _reafficher_formulaire(
         self,
@@ -2602,24 +1230,10 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _contexte = self._contexte_page(_requete)
-            _contexte["defauts"] = self._defauts_obligatoires(_base)
             _contexte["valeurs"] = _valeurs
             _contexte["erreurs"] = _erreurs
             if _identifiant is not None:
                 _contexte["identifiant"] = _identifiant
-                # Le retour contextuel de l'abandon survit au
-                # ré-affichage après erreur (106) : le dossier stocké
-                # de l'événement a été replacé dans les valeurs par
-                # ``modifier_evenement`` avant la validation.
-                _dossier_id = self._optionnel_entier(
-                    _valeurs.get("dossier", "")
-                )
-                if _dossier_id:
-                    _dossier = DossierRepository(_base).obtenir(
-                        _dossier_id
-                    )
-                    if _dossier is not None:
-                        _contexte["dossier_actif"] = _dossier
             # En cas d'erreur, le formulaire reste visible.
             _contexte["afficher_formulaire"] = True
         finally:
@@ -2628,33 +1242,19 @@ class ApplicationWeb:
             _requete, "saisie.html", _contexte, status_code=400
         )
 
-    def _valeurs_depuis_evenement(
-        self, _evenement: EvenementSuivi, _defauts: dict[str, str]
-    ) -> dict[str, str]:
-        """Prépare les valeurs du formulaire à partir d'un événement.
-
-        Les clés ``personne``, ``prestation`` et ``detail_prestation``
-        ne s'affichent pas (111) : elles portent les valeurs stockées
-        jusqu'à :meth:`_construire_evenement`, qui les réenregistre
-        telles quelles. Une valeur de parcours absente de
-        l'événement stocké présente la valeur obligatoire par défaut
-        (133) : la valeur stockée prime.
-        """
+    def _valeurs_depuis_evenement(self, _evenement: EvenementSuivi) -> dict[str, str]:
+        """Prépare les valeurs du formulaire à partir d'un événement."""
         return {
             "date": _evenement.date.isoformat(),
             "personne": _evenement.personne,
-            "dossier": (
-                str(_evenement.dossier_id) if _evenement.dossier_id else ""
-            ),
-            "action_public": _evenement.action_public
-            or _defauts["action_public"],
-            "canal": _evenement.canal or _defauts["canal"],
-            "provenance": _evenement.provenance or _defauts["provenance"],
+            "statut_contact": _evenement.statut_contact or "",
+            "action_public": _evenement.action_public or "",
+            "canal": _evenement.canal or "",
+            "provenance": _evenement.provenance or "",
             "prestation": _evenement.prestation or "",
             "detail_prestation": _evenement.detail_prestation or "",
-            "action_photographe": _evenement.action_photographe
-            or _defauts["action_photographe"],
-            "canal2": _evenement.canal2 or _defauts["canal2"],
+            "action_photographe": _evenement.action_photographe or "",
+            "canal2": _evenement.canal2 or "",
             "commentaire": _evenement.commentaire or "",
         }
 

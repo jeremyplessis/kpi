@@ -8,23 +8,10 @@ Sur l'écran `/kpi` (et `/kpi/TauxGhosting`), quand aucun paramètre de période
 
 ### Requirement: Période par défaut = toute la plage des données
 
-Quand l'URL ne fournit **aucun** des paramètres `annee_debut`,
-`mois_debut`, `annee_fin`, `mois_fin`, la page KPI MUST appliquer
-comme période toute la plage des événements de la base et MUST
-afficher « Toutes les années » / « Tous les mois » dans les
-sélecteurs.
-
-#### Scenario: Bornes par défaut sans paramètre
-
-- **WHEN** l'utilisatrice ouvre `/kpi` (ou `/kpi/TauxGhosting`)
-  sans aucun paramètre de période dans l'URL
-- **THEN** les 4 filtres de période sont vides (« Toutes les
-  années » / « Tous les mois »)
-- **AND** la période appliquée va du couple (année, mois)
-  **minimum** au couple (année, mois) **maximum** des événements de
-  la base
-- **AND** les sélecteurs HTML affichent « Toutes les années » /
-  « Tous les mois » comme sélectionnés
+- **WHEN** l'utilisatrice ouvre `/kpi` (ou `/kpi/TauxGhosting`) sans **aucun** des paramètres `annee_debut`, `mois_debut`, `annee_fin`, `mois_fin` présent dans l'URL
+- **THEN** les 4 filtres de période sont vides (« Toutes les années » / « Tous les mois »)
+- **AND** la période appliquée va du couple (année, mois) **minimum** au couple (année, mois) **maximum** des événements de la base
+- **AND** les sélecteurs HTML affichent « Toutes les années » / « Tous les mois » comme sélectionnés
 - **AND** les indicateurs sont calculés sur cette plage complète
 
 #### Scenario: Ouverture de /kpi sans paramètre
@@ -46,39 +33,17 @@ sélecteurs.
 
 ### Requirement: Paramètre de période fourni = pas de défaut
 
-Quand l'URL fournit au moins un des quatre paramètres de période, la
-page KPI MUST s'en tenir aux paramètres fournis : aucun filtre par
-défaut n'est appliqué.
-
-#### Scenario: Période explicite dans l'URL
-
-- **WHEN** l'utilisatrice fournit au moins un des 4 paramètres de
-  période dans l'URL
+- **WHEN** l'utilisatrice fournit au moins un des 4 paramètres de période dans l'URL
 - **THEN** aucun filtre par défaut n'est appliqué
 - **AND** seuls les paramètres fournis sont pris en compte
 
 ### Requirement: « Toutes les années » / « Tous les mois » explicites = bornes min/max des données
 
-Quand l'URL contient au moins un des 4 paramètres de période et que
-les 4 valeurs sont vides, la page KPI MUST appliquer les bornes
-min/max des événements (et non la période par défaut des 12 mois
-glissants), sélecteurs affichés sur « Toutes les années » /
-« Tous les mois ».
-
-#### Scenario: Paramètres présents mais vides
-
-- **WHEN** l'URL contient au moins un des 4 paramètres de période,
-  et les 4 valeurs sont vides
-  (`annee_debut=&mois_debut=&annee_fin=&mois_fin=`)
-- **THEN** la période appliquée va du couple (année, mois)
-  **minimum** au couple (année, mois) **maximum** présents dans les
-  événements du suivi
-- **AND** les indicateurs sont recalculés sur cette plage complète
-  (tableau de bord et indicateur sélectionné)
-- **AND** les sélecteurs affichent « Toutes les années » /
-  « Tous les mois » comme sélectionnés (valeurs vides conservées)
-- **AND** la période par défaut des 12 mois glissants n'est PAS
-  appliquée
+- **WHEN** l'URL contient au moins un des 4 paramètres de période, et les 4 valeurs sont vides (`annee_debut=&mois_debut=&annee_fin=&mois_fin=`)
+- **THEN** la période appliquée va du couple (année, mois) **minimum** au couple (année, mois) **maximum** présents dans les événements du suivi
+- **AND** les indicateurs sont recalculés sur cette plage complète (tableau de bord et indicateur sélectionné)
+- **AND** les sélecteurs affichent « Toutes les années » / « Tous les mois » comme sélectionnés (valeurs vides conservées)
+- **AND** la période par défaut des 12 mois glissants n'est PAS appliquée
 
 #### Scenario: Application des filtres avec tous les sélecteurs vides
 
@@ -101,56 +66,26 @@ glissants), sélecteurs affichés sur « Toutes les années » /
 
 ### Requirement: Cohérence page de détail du ghosting
 
-La page de détail du taux de ghosting MUST suivre les mêmes règles de
-bornes que la page `/kpi` : des paramètres de période présents mais
-vides valent bornes min/max des données.
-
-#### Scenario: Détail du ghosting sans période
-
-- **WHEN** l'utilisatrice ouvre `/kpi/TauxGhosting` avec les 4
-  paramètres de période présents mais vides
-- **THEN** le même comportement s'applique : bornes min/max des
-  données, pas de retour aux 12 mois glissants
+- **WHEN** l'utilisatrice ouvre `/kpi/TauxGhosting` avec les 4 paramètres de période présents mais vides
+- **THEN** le même comportement s'applique : bornes min/max des données, pas de retour aux 12 mois glissants
 
 ### Requirement: Années disponibles dans les sélecteurs
 
-Les sélecteurs d'année de la page KPI MUST ne proposer que les années
-présentes dans les données, plus l'option « Toutes les années ».
-
-#### Scenario: Base sans événement
-
 - **WHEN** la base ne contient aucun événement
-- **THEN** les sélecteurs d'année affichent uniquement l'option
-  « Toutes les années »
+- **THEN** les sélecteurs d'année affichent uniquement l'option « Toutes les années »
 
 ### Requirement: « Tous les mois » avec une année sélectionnée
 
-Une année sélectionnée avec « Tous les mois » MUST se résoudre en
-toute l'année : janvier (mois 1) côté début, décembre (mois 12) côté
-fin.
-
-#### Scenario: Année de début sans mois
-
-- **WHEN** l'année de début est renseignée et le mois de début est
-  vide (« Tous les mois »)
-- **THEN** le mois de début effectif est 1 (janvier de l'année
-  sélectionnée)
+- **WHEN** l'année de début est renseignée et le mois de début est vide (« Tous les mois »)
+- **THEN** le mois de début effectif est 1 (janvier de l'année sélectionnée)
 - **AND** tous les événements de janvier de cette année sont inclus
 
-#### Scenario: Année de fin sans mois
-
-- **WHEN** l'année de fin est renseignée et le mois de fin est vide
-  (« Tous les mois »)
-- **THEN** le mois de fin effectif est 12 (décembre de l'année
-  sélectionnée)
+- **WHEN** l'année de fin est renseignée et le mois de fin est vide (« Tous les mois »)
+- **THEN** le mois de fin effectif est 12 (décembre de l'année sélectionnée)
 - **AND** tous les événements de décembre de cette année sont inclus
 
-#### Scenario: Années renseignées des deux côtés
-
-- **WHEN** les années de début et de fin sont renseignées avec
-  « Tous les mois » des deux côtés (ex: 2026 → 2026)
-- **THEN** la période résolue couvre toute l'année : (année, 1) →
-  (année, 12)
+- **WHEN** les années de début et de fin sont renseignées avec « Tous les mois » des deux côtés (ex: 2026 → 2026)
+- **THEN** la période résolue couvre toute l'année : (année, 1) → (année, 12)
 - **AND** aucun mois de l'année n'est exclu
 
 #### Scenario: Non-régression — les 4 paramètres vides

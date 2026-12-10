@@ -8,7 +8,7 @@ Chaque ligne du suivi d'activité mémorise son rang chronologique de saisie (`o
 
 ### Requirement: Colonne `ordre_saisie` persistée sur chaque événement
 
-La table `suivi_activite` MUST comporter une colonne `ordre_saisie` (entier, non nul) donnant le rang chronologique de saisie de la ligne, les bases existantes étant migrées à l'ouverture : les lignes reçoivent un `ordre_saisie` croissant selon leur `id` (ordre d'insertion constaté).
+La table `suivi_activite` comporte une colonne `ordre_saisie` (entier, non nul) donnant le rang chronologique de saisie de la ligne. Les bases existantes sont migrées à l'ouverture : les lignes reçoivent un `ordre_saisie` croissant selon leur `id` (ordre d'insertion constaté).
 
 #### Scenario: Nouvelle saisie
 
@@ -38,7 +38,7 @@ La table `suivi_activite` MUST comporter une colonne `ordre_saisie` (entier, non
 
 ### Requirement: Import initial depuis le classeur
 
-Lors de l'import initial, l'`ordre_saisie` de chaque événement importé MUST correspondre à la position de sa ligne dans l'onglet « Suivi » du classeur (1 pour la première ligne de données, etc.).
+Lors de l'import initial, l'`ordre_saisie` de chaque événement importé correspond à la position de sa ligne dans l'onglet « Suivi » du classeur (1 pour la première ligne de données, etc.).
 
 #### Scenario: Import d'un classeur
 
@@ -52,7 +52,7 @@ Lors de l'import initial, l'`ordre_saisie` de chaque événement importé MUST c
 
 ### Requirement: Non-affichage de l'ordre de saisie dans le tableau des résultats
 
-Le tableau des résultats de l'écran de saisie MUST être dépourvu d'affichage de l'`ordre_saisie` : aucune colonne « N° » n'apparaît et aucun en-tête ne permet de trier sur ce critère, l'ordre de saisie restant une donnée interne, utilisée uniquement comme critère de départage (voir requirement suivant).
+Le tableau des résultats de l'écran de saisie n'affiche pas l'`ordre_saisie` : aucune colonne « N° » n'apparaît et aucun en-tête ne permet de trier sur ce critère. L'ordre de saisie reste une donnée interne, utilisée uniquement comme critère de départage (voir requirement suivant).
 
 #### Scenario: Absence de la colonne
 
@@ -61,7 +61,7 @@ Le tableau des résultats de l'écran de saisie MUST être dépourvu d'affichage
 
 ### Requirement: Ordre de saisie comme dernier critère de tri (descendant)
 
-Quel que soit le tri principal demandé sur le tableau des résultats, les égalités MUST être départagées par `ordre_saisie` décroissant : à colonne principale égale, la saisie la plus récente apparaît en premier.
+Quel que soit le tri principal demandé sur le tableau des résultats, les égalités sont départagées par `ordre_saisie` décroissant : à colonne principale égale, la saisie la plus récente apparaît en premier.
 
 #### Scenario: Tri par date avec départage
 
