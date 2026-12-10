@@ -32,7 +32,8 @@ EVENEMENTS = [
     EvenementSuivi(
         date=date(2025, 1, 10),
         personne="Alice",
-        statut_contact="prospect",
+        statut_personne="prospect",
+        statut_obligatoire="prospect",
         action_public="Demande",
         canal="formulaire de contact",
     ),
@@ -45,21 +46,24 @@ EVENEMENTS = [
     EvenementSuivi(
         date=date(2025, 1, 10),
         personne="Bob",
-        statut_contact="prospect",
+        statut_personne="prospect",
+        statut_obligatoire="prospect",
         action_public="Demande",
         canal="instagram",
     ),
     EvenementSuivi(
         date=date(2025, 1, 12),
         personne="Chloé",
-        statut_contact="client",
+        statut_personne="client",
+        statut_obligatoire="client",
         action_public="Demande",
         canal="téléphone",
     ),
     EvenementSuivi(
         date=date(2025, 2, 3),
         personne="Dave",
-        statut_contact="prospect",
+        statut_personne="prospect",
+        statut_obligatoire="prospect",
         action_public="Réservation",
         canal="réservation site",
     ),
@@ -71,14 +75,16 @@ EVENEMENTS = [
     EvenementSuivi(
         date=date(2025, 3, 5),
         personne="Émilie",
-        statut_contact="prospect",
+        statut_personne="prospect",
+        statut_obligatoire="prospect",
         action_public="Demande",
         canal="mariages.net",
     ),
     EvenementSuivi(
         date=date(2025, 3, 6),
         personne="Franck",
-        statut_contact="prospect",
+        statut_personne="prospect",
+        statut_obligatoire="prospect",
         action_public="Demande",
         canal="mail",
     ),
@@ -125,6 +131,29 @@ class TestNbProspects(unittest.TestCase):
         _total = sum(int(_ligne.valeur) for _ligne in _lignes)
         self.assertEqual(_total, 5)  # Alice, Bob, Dave, Émilie, Franck
 
+    def test_statut_obligatoire_renomme_toujours_compte(self) -> None:
+        """Un statut obligatoire renommé reste compté comme prospect (117).
+
+        Valeur témoin : après renommage du statut « prospect » en
+        « lead », le nom réel change mais le rôle canonique porte le
+        comptage.
+        """
+        _evenements = [
+            EvenementSuivi(
+                date=date(2025, 1, 10),
+                personne="Alice",
+                statut_personne="lead",
+                statut_obligatoire="prospect",
+                action_public="Demande",
+                canal="mail",
+            ),
+        ]
+        _lignes = NbProspects().calculer(_evenements)
+        _obtenu = [
+            (_ligne.dimensions, int(_ligne.valeur)) for _ligne in _lignes
+        ]
+        self.assertEqual(_obtenu, [((2025, 1, "mail"), 1)])
+
 
 class TestNbDemandes(unittest.TestCase):
     """Tests de l'indicateur « Nombre de demandes »."""
@@ -157,6 +186,62 @@ class TestNbDemandes(unittest.TestCase):
             if _ligne.dimensions[:2] == (2025, 1)
         )
         self.assertEqual(_janvier, 3)  # Alice, Bob, Chloé : une seule fois Alice
+
+    def test_evenements_renommes_comptes_comme_demandes(self) -> None:
+        """Les événements historiques re-pointés comptent (142).
+
+        Valeur témoin : un événement dont l'action du contact portait
+        l'ancienne valeur obligatoire (« action non définie », ex-tiret
+        fusionné) porte « Demande » après la migration — il compte
+        comme une demande, au même titre qu'une saisie directe.
+        """
+        _evenements = [
+            EvenementSuivi(
+                date=date(2025, 8, 1),
+                personne="Karine",
+                action_public="Demande",
+                canal="mail",
+            ),
+        ]
+        _lignes = NbDemandes().calculer(_evenements)
+        _aout = sum(
+            int(_ligne.valeur)
+            for _ligne in _lignes
+            if _ligne.dimensions[:2] == (2025, 8)
+        )
+        self.assertEqual(_aout, 1)
+
+    def test_reponse_photographe_neutre_pour_les_demandes(self) -> None:
+        """« Réponse » en action de la photographe n'est pas une demande (142).
+
+        Valeur témoin : un événement portant « Réponse » en action de
+        la photographe (défaut de la liste photographe) n'entre dans
+        aucun comptage d'indicateur par le fait de cette action — ni
+        demandes (colonne contact), ni RDV ni conversions (colonnes
+        réservées à ces actions).
+        """
+        _evenements = [
+            EvenementSuivi(
+                date=date(2025, 9, 1),
+                personne="Léa",
+                action_public="Demande",
+                canal="mail",
+                action_photographe="Réponse",
+            ),
+        ]
+        _lignes = NbDemandes().calculer(_evenements)
+        _septembre = sum(
+            int(_ligne.valeur)
+            for _ligne in _lignes
+            if _ligne.dimensions[:2] == (2025, 9)
+        )
+        # Seule l'action du contact « Demande » compte : 1.
+        self.assertEqual(_septembre, 1)
+        _rdv = [
+            _ligne
+            for _ligne in RdvParCanal().calculer(_evenements)
+        ]
+        self.assertEqual(_rdv, [])
 
 
 class TestTauxGhosting(unittest.TestCase):
@@ -271,11 +356,15 @@ class TestNbConversions(unittest.TestCase):
     _TOUS = [
         EvenementSuivi(
             date=date(2025, 1, 10), personne="Alice",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect",
+            statut_obligatoire="prospect",
+            action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 1, 10), personne="Bob",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect",
+            statut_obligatoire="prospect",
+            action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 2, 1), personne="Bob",
@@ -283,15 +372,21 @@ class TestNbConversions(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 2, 5), personne="Dave",
-            statut_contact="prospect", action_public="Demande", canal="tel",
+            statut_personne="prospect",
+            statut_obligatoire="prospect",
+            action_public="Demande", canal="tel",
         ),
         EvenementSuivi(
             date=date(2025, 3, 1), personne="Chloé",
-            statut_contact="client", action_public="Demande", canal="mail",
+            statut_personne="client",
+            statut_obligatoire="client",
+            action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 3, 2), personne="Émilie",
-            statut_contact="prospect", action_public="Demande", canal="site",
+            statut_personne="prospect",
+            statut_obligatoire="prospect",
+            action_public="Demande", canal="site",
         ),
         # Confirmations dans P (mars)
         EvenementSuivi(
@@ -444,7 +539,9 @@ class TestTauxConversion(unittest.TestCase):
     _TOUS = [
         EvenementSuivi(
             date=date(2025, 1, 10), personne="Alice",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect",
+            statut_obligatoire="prospect",
+            action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 1, 11), personne="Alice",
@@ -452,7 +549,9 @@ class TestTauxConversion(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 3, 1), personne="Chloé",
-            statut_contact="client", action_public="Demande", canal="mail",
+            statut_personne="client",
+            statut_obligatoire="client",
+            action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 3, 2), personne="Chloé",
@@ -460,7 +559,9 @@ class TestTauxConversion(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 3, 10), personne="Bob",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect",
+            statut_obligatoire="prospect",
+            action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 3, 11), personne="Bob",
@@ -468,11 +569,15 @@ class TestTauxConversion(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 3, 5), personne="Dave",
-            statut_contact="prospect", action_public="Demande", canal="tel",
+            statut_personne="prospect",
+            statut_obligatoire="prospect",
+            action_public="Demande", canal="tel",
         ),
         EvenementSuivi(
             date=date(2025, 2, 1), personne="Erin",
-            statut_contact="prospect", action_public="Demande", canal="site",
+            statut_personne="prospect",
+            statut_obligatoire="prospect",
+            action_public="Demande", canal="site",
         ),
         EvenementSuivi(
             date=date(2025, 2, 2), personne="Erin",
@@ -484,7 +589,9 @@ class TestTauxConversion(unittest.TestCase):
         ),
         EvenementSuivi(
             date=date(2025, 3, 8), personne="Franck",
-            statut_contact="prospect", action_public="Demande", canal="mail",
+            statut_personne="prospect",
+            statut_obligatoire="prospect",
+            action_public="Demande", canal="mail",
         ),
         EvenementSuivi(
             date=date(2025, 3, 9), personne="Franck",
@@ -560,7 +667,9 @@ class TestTauxConversion(unittest.TestCase):
         _ev = self._TOUS + [
             EvenementSuivi(
                 date=date(2026, 2, 1), personne="Zoé",
-                statut_contact="client", action_public="Demande", canal="tel",
+                statut_personne="client",
+                statut_obligatoire="client",
+                action_public="Demande", canal="tel",
             ),
             EvenementSuivi(
                 date=date(2026, 2, 2), personne="Zoé",
@@ -604,7 +713,7 @@ class TestTauxConversion(unittest.TestCase):
         _ev = self._TOUS + [
             EvenementSuivi(
                 date=date(2025, 3, 5), personne="TestVide",
-                statut_contact=None, action_public="Demande",
+                statut_personne=None, action_public="Demande",
             ),
             EvenementSuivi(
                 date=date(2025, 3, 10), personne="TestVide",
@@ -621,11 +730,15 @@ class TestTauxConversion(unittest.TestCase):
         _ev = [
             EvenementSuivi(
                 date=date(2025, 1, 1), personne="Test",
-                statut_contact="prospect", action_public="Demande",
+                statut_personne="prospect",
+                statut_obligatoire="prospect",
+                action_public="Demande",
             ),
             EvenementSuivi(
                 date=date(2025, 3, 15), personne="Test",
-                statut_contact="client", action_public="Demande",
+                statut_personne="client",
+                statut_obligatoire="client",
+                action_public="Demande",
             ),
             EvenementSuivi(
                 date=date(2025, 3, 20), personne="Test",

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kpi</title>
+<style>
+@font-face {
+    font-family: "Fraunces";
+    font-style: normal;
+    font-weight: 600;
+    src: url("polices/fraunces-600.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 400;
+    src: url("polices/red-hat-display-400.woff2")
+        format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 700;
+    src: url("polices/red-hat-display-700.woff2")
+        format("woff2");
+}
+
+:root {
+    --jaune: #ECD981;
+    --bleu: #C1D3CE;
+    --vert-clair: #D1CF95;
+    --vert: #879675;
+    --beige: #F4F2ED;
+    --sapin: #353F38;
+    --sapin-doux: #757B74;
+    --vert-fonce: #475836;
+    --bord-clair: #D0D3C5;
+    --encre: var(--sapin);
+    --encre-doux: var(--sapin-doux);
+    --fond: var(--beige);
+    --carte: #FBFBF9;
+    --bord: var(--bord-clair);
+    --accent: var(--vert-fonce);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Red Hat Display", "Segoe UI", system-ui,
+        -apple-system, sans-serif;
+    color: var(--encre);
+    background-color: var(--fond);
+    background-image:
+        linear-gradient(rgba(135, 150, 117, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(135, 150, 117, .07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    line-height: 1.5;
+}
+main.contenu {
+    max-width: 50em;
+    margin: 1.5rem auto 3rem;
+    padding: 1.5rem 2rem;
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(53, 63, 56, .08);
+}
+h1, h2 {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+}
+h1 {
+    border-bottom: 2px solid var(--bord);
+    padding-bottom: 0.3em;
+    letter-spacing: .01em;
+}
+h2 {
+    border-bottom: 1px solid var(--bord);
+    padding-bottom: 0.2em;
+    margin-top: 1.8em;
+}
+a {
+    color: var(--accent);
+}
+table {
+    border-collapse: collapse;
+    margin: 1em 0;
+}
+th, td {
+    border: 1px solid var(--bord);
+    padding: 0.4em 0.7em;
+}
+th {
+    background: #E3E8E3;
+}
+code {
+    background: #EAE6DC;
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+    font-size: 0.9em;
+}
+pre {
+    background: #EAE6DC;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+}
+pre code {
+    background: none;
+    padding: 0;
+}
+pre.mermaid {
+    background: none;
+    border: none;
+    padding: 0;
+    overflow: visible;
+    text-align: center;
+}
+blockquote {
+    border-left: 4px solid var(--vert);
+    margin: 1em 0;
+    padding: 0.2em 1em;
+    color: var(--encre-doux);
+}
+img {
+    max-width: 100%;
+}
+</style>
+</head>
+<body>
+<main class="contenu">
+<h1>kpi</h1>
+<p>Outil de saisie d'activité et de restitution des KPI, destiné aux
+entrepreneurs individuels (en cours de développement : voir
+<code>documentation/technique/architecture.md</code>).</p>
+<h2>État du projet</h2>
+<table>
+<thead>
+<tr>
+<th>Étape</th>
+<th>Contenu</th>
+<th>État</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Base SQLite, référentiels, import du classeur</td>
+<td>Terminé</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Moteur de calcul des indicateurs existants</td>
+<td>Terminé</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Écran de saisie du suivi</td>
+<td>Terminé</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Écrans de consultation KPI + export PDF</td>
+<td>🟡 Tableau de bord fait, PDF à venir</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Connecteur Google Analytics 4</td>
+<td>À venir</td>
+</tr>
+</tbody>
+</table>
+<h2>Mise en route</h2>
+<p>Le lancement se fait par le script <code>KPI.command</code> (double-clic), qui utilise
+<a href="https://docs.astral.sh/uv/">uv</a> : uv est installé automatiquement s'il est
+absent de la machine, et l'environnement virtuel <code>.venv</code> est créé, mis à jour
+ou réparé à chaque lancement (le dossier du projet peut être déplacé sans
+casser le lancement).</p>
+<pre><code class="language-bash"># 1. lancer l'application (uv et .venv sont préparés automatiquement)
+./KPI.command
+
+# 2. importer les données du classeur d'origine
+.venv/bin/python -m outils.import_initial chemin/vers/KPI.xlsx [chemin/base.sqlite3]
+
+# 3. lancer les tests automatisés (dépendances de dev : une seule fois)
+uv sync --extra dev
+.venv/bin/python -m unittest discover -s tests
+</code></pre>
+<p>Sous Linux, <code>source .venv/bin/activate</code> permet ensuite d'utiliser <code>python</code>
+directement au lieu de <code>.venv/bin/python</code>.</p>
+<p>Le code est mis à jour automatiquement au lancement (<code>git pull</code>) ; passer la
+variable <code>KPI_SANS_MISE_A_JOUR=1</code> pour lancer sans mise à jour du code.</p>
+<h2>Documentation</h2>
+<p>La documentation est rédigée au fil du développement, dans le dossier
+<code>documentation/</code>, répartie en deux volets :</p>
+<ul>
+<li><code>documentation/technique/</code> : pour les personnes qui développent ou
+  maintiennent l'application (voir sa <a href="technique/README.html">table des matières</a>) —</li>
+<li><code>analyse-classeur-excel.md</code> : analyse du classeur d'origine et valeurs témoins ;</li>
+<li><code>architecture.md</code> : architecture de l'application et décisions actées ;</li>
+<li><code>import-initial.md</code> : guide de l'import du classeur et des tests ;</li>
+<li><code>documentation/utilisateur/</code> : pour l'utilisatrice au quotidien (voir sa
+  <a href="utilisateur/README.html">table des matières</a>) —</li>
+<li><code>saisie-suivi.md</code> : guide de l'écran de saisie du suivi ;</li>
+<li><code>consultation-kpi.md</code> : guide de l'écran de consultation des KPI (tableau de bord) ;</li>
+<li><code>sauvegardes-automatiques.md</code> : guide des sauvegardes horodatées de la base.</li>
+</ul>
+<h2>Conventions de code</h2>
+<ul>
+<li>Python 3.13, programmation orientée objet, PEP 8 ;</li>
+<li>les variables locales sont préfixées par <code>_</code> ;</li>
+<li>chaque classe et méthode est documentée (docstrings) ;</li>
+<li>tests automatisés (unittest) ajoutés au fil du développement.</li>
+</ul>
+</main>
+</body>
+</html>
