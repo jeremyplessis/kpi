@@ -128,9 +128,17 @@ Lorsque l'indicateur `NbProspects` ou `NbDemandes` est sélectionné, le graphiq
 
 ### Requirement: Le sélecteur d'indicateur n'est pas obligatoire
 
+Le sélecteur `indicateur` du formulaire de filtres de `/kpi` DOIT
+rester optionnel : il n'impose aucun choix et conserve son option par
+défaut tant qu'aucun indicateur n'est sélectionné.
+
+#### Scenario: Sélecteur optionnel
+
 - **WHEN** le formulaire de filtres de `/kpi` est rendu
-- **THEN** le sélecteur `indicateur` ne porte pas l'attribut HTML `required`
-- **AND** son option par défaut « — Choisir un indicateur — » (valeur vide) reste sélectionnée quand aucun indicateur n'est choisi
+- **THEN** le sélecteur `indicateur` ne porte pas l'attribut HTML
+  `required`
+- **AND** son option par défaut « — Choisir un indicateur — »
+  (valeur vide) reste sélectionnée quand aucun indicateur n'est choisi
 
 ### Requirement: Le graphique du taux de ghosting est un histogramme
 

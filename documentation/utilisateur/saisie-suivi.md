@@ -74,13 +74,17 @@ Le bouton « **+ Dossier** » ouvre un formulaire en trois blocs :
 
 | Bloc | Champs |
 |---|---|
-| Personne | nom, téléphone, email, statut (prospect ou client) |
+| Personne | nom, téléphone, email, statut (« prospect » par défaut, prospect ou client) |
 | Prestation | nom (ex. Mariage, Séance), détail (ex. Famille, Nouveau-né) |
-| Premier événement (obligatoire) | date (le jour même par défaut), action du contact (« Demande » par défaut), canal, provenance, action de la photographe, canal de réponse, commentaire |
+| Premier événement (obligatoire) | date (le jour même par défaut), action du contact (« Demande » par défaut), canal (« canal non défini » par défaut), provenance (« provenance non définie » par défaut), action de la photographe (« action non définie » par défaut), canal de réponse (« canal non défini » par défaut), commentaire |
 
 Points importants :
 
-- **Personne** : le champ propose les noms déjà connus pendant la frappe ;
+- **Personne** : le champ **Statut** est présélectionné sur
+  **« prospect »** et ne propose plus de choix vide « — » : enregistrez
+  sans y toucher pour une nouvelle personne à suivre comme prospect,
+  choisissez « client » si elle l'est déjà. Le champ propose les noms
+  déjà connus pendant la frappe ;
   dès que le nom correspond à une personne connue (même sans les accents
   ni les majuscules), son **téléphone**, son **email** et son **statut**
   (prospect ou client, selon son parcours) remontent automatiquement
@@ -93,9 +97,17 @@ Points importants :
 - **Prestation** : une seule liste propose les prestations existantes,
   chacune affichée « **Nom — Détails** » (ex. « Séance — Grossesse »)
   ou par son nom seul quand elle n'a pas de détail (ex. « Mariage »).
-  Une prestation absente se crée depuis la page « Listes » ;
+  Elle est présélectionnée sur **« prestation non définie »** (la
+  valeur obligatoire, voir plus bas) : c'est le choix à conserver
+  quand la prestation n'est pas encore connue. Une prestation absente
+  se crée depuis la page « Listes » ;
 - **Premier événement obligatoire** : la date est pré-remplie avec le jour
-  même et l'action du contact avec « Demande » ;
+  même et l'action du contact avec « Demande » ; les listes du parcours
+  (canaux, provenance, action de la photographe) sont présélectionnées
+  sur leur valeur obligatoire — « canal non défini »,
+  « provenance non définie », « action non définie » — au lieu du
+  tiret « — » : enregistrez sans y toucher et l'absence de
+  renseignement est déjà la bonne valeur ;
 - **Validation** : si un champ obligatoire manque ou si la date est incorrecte,
   la création est refusée avec un message explicatif et **la saisie est
   intégralement conservée** : rien n'est perdu.
@@ -179,11 +191,14 @@ Pour **ajouter un événement**, il ramène à l'écran du dossier depuis
 lequel le formulaire a été ouvert.
 
 Le bouton « **Tout effacer** », sous le bouton d'enregistrement, ne
-quitte pas le formulaire : il vide d'un clic les champs de la demande
-et de la réponse — **Action du contact**, **Canal du contact**,
-**Provenance**, **Action de la photographe**, **Canal de réponse** et
-**Commentaire** — sans toucher au reste. La date reste en place, et
-l'événement continue d'être rattaché à son dossier.
+quitte pas le formulaire : il réinitialise d'un clic les champs de la
+demande et de la réponse — **Action du contact** (retour à
+« Demande »), **Canal du contact** et **Canal de réponse** (retour à
+« canal non défini »), **Provenance** (retour à
+« provenance non définie »), **Action de la photographe** (retour à
+« action non définie »), et **Commentaire** (vidé) — sans toucher
+au reste. La date reste en place, et l'événement continue d'être
+rattaché à son dossier.
 
 Un dossier se ferme de quatre façons : un **Refus** du contact, une
 **Confirmation** ou un **Paiement** de la photographe (toutes trois
@@ -458,9 +473,12 @@ n'a pas de détail) et **Utilisée par** (événements et dossiers) :
   comme le crayon des dossiers, ouvre **un écran de correction** pour
   le **nom et le détail** de la prestation sélectionnée, cette ligne
   seulement — les autres prestations ne changent pas. « Fermer » et
-  « Annuler » ramènent à la page « Listes ». Corriger le détail en
-  « non défini » supprime le détail ; la correction est refusée si la
-  prestation cible existe déjà ;
+  « Annuler » ramènent à la page « Listes ». **Laisser la zone
+  « Détail » vide** (ou y saisir « non défini ») supprime le détail.
+  Si la prestation cible existe déjà — par exemple le même nom sans
+  détail, même retiré —, la correction **fusionne** : ses dossiers et
+  événements migrent vers la cible, la cible est réactivée si besoin
+  et l'ancienne ligne disparaît ;
 - **Retirer** : la prestation disparaît des listes — **sauf si des
   événements ou des dossiers l'utilisent encore** : dans ce cas le
   retrait est refusé et un message indique le nombre d'utilisations.
@@ -481,10 +499,10 @@ Certaines valeurs portent l'étiquette **« obligatoire »** et leur bouton
 | Liste | Valeurs obligatoires |
 |---|---|
 | Statuts | client, prospect |
-| Prestations | non définie |
-| Actions | non définie |
-| Canaux | non défini |
-| Provenances | non définie |
+| Prestations | prestation non définie |
+| Actions | action non définie |
+| Canaux | canal non défini |
+| Provenances | provenance non définie |
 
 Le détail « **non défini** » des prestations est obligatoire lui
 aussi, à sa façon : il représente l'absence de détail, affiché dans
@@ -497,6 +515,24 @@ des formulaires) :
 - elles sont **toujours présentes** dans leurs listes, même sur une base
   toute neuve, et ne peuvent pas être retirées — même si aucun événement
   ne les utilise ;
+- quand une liste ne porte qu'une seule valeur obligatoire, elle est
+  **présélectionnée par défaut** dans les formulaires (création et
+  modification de dossier, création et modification d'événement) à la
+  place du tiret « — », qui disparaît de ces listes. Enregistrer sans
+  y toucher stocke cette valeur : elle vaut « absence de
+  renseignement ». L'**Action du contact** fait exception avec
+  « Demande » par défaut, et le **Statut** présente
+  **« prospect »** par défaut à la création d'un dossier ; seul le
+  formulaire de modification d'un dossier garde son tiret « — » sur le
+  statut (le vide y signifie « ne pas toucher au statut ») ;
+- à la première ouverture de la base après cette mise à jour, les
+  anciens noms (« non définie », « non défini ») sont **renommés
+  automatiquement** sur les nouveaux (« prestation non définie »,
+  « action non définie », « canal non défini »,
+  « provenance non définie ») et l'ancien tiret « - » des actions est
+  **fusionné** dans « action non définie » : vos événements passés le
+  portent désormais. Un renommage que vous avez fait vous-même reste
+  en place ;
 - vous pouvez **les renommer** librement : les indicateurs, le passage
   client et les étiquettes colorées continuent de fonctionner avec le
   nouveau nom. Seule exception : le détail « **non défini** », qui

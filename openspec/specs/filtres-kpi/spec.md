@@ -33,7 +33,14 @@ Sur l'écran `/kpi` (et `/kpi/TauxGhosting`), quand aucun paramètre de période
 
 ### Requirement: Paramètre de période fourni = pas de défaut
 
-- **WHEN** l'utilisatrice fournit au moins un des 4 paramètres de période dans l'URL
+Quand l'URL fournit au moins un des quatre paramètres de période, la
+page KPI MUST s'en tenir aux paramètres fournis : aucun filtre par
+défaut n'est appliqué.
+
+#### Scenario: Période explicite dans l'URL
+
+- **WHEN** l'utilisatrice fournit au moins un des 4 paramètres de
+  période dans l'URL
 - **THEN** aucun filtre par défaut n'est appliqué
 - **AND** seuls les paramètres fournis sont pris en compte
 
@@ -66,13 +73,27 @@ Sur l'écran `/kpi` (et `/kpi/TauxGhosting`), quand aucun paramètre de période
 
 ### Requirement: Cohérence page de détail du ghosting
 
-- **WHEN** l'utilisatrice ouvre `/kpi/TauxGhosting` avec les 4 paramètres de période présents mais vides
-- **THEN** le même comportement s'applique : bornes min/max des données, pas de retour aux 12 mois glissants
+La page de détail du taux de ghosting MUST suivre les mêmes règles de
+bornes que la page `/kpi` : des paramètres de période présents mais
+vides valent bornes min/max des données.
+
+#### Scenario: Détail du ghosting sans période
+
+- **WHEN** l'utilisatrice ouvre `/kpi/TauxGhosting` avec les 4
+  paramètres de période présents mais vides
+- **THEN** le même comportement s'applique : bornes min/max des
+  données, pas de retour aux 12 mois glissants
 
 ### Requirement: Années disponibles dans les sélecteurs
 
+Les sélecteurs d'année de la page KPI MUST ne proposer que les années
+présentes dans les données, plus l'option « Toutes les années ».
+
+#### Scenario: Base sans événement
+
 - **WHEN** la base ne contient aucun événement
-- **THEN** les sélecteurs d'année affichent uniquement l'option « Toutes les années »
+- **THEN** les sélecteurs d'année affichent uniquement l'option
+  « Toutes les années »
 
 ### Requirement: « Tous les mois » avec une année sélectionnée
 
