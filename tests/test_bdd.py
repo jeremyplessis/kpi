@@ -28,6 +28,7 @@ from kpi.bdd.modeles import (  # noqa: E402 - chemin ajusté pour les tests
     ValeurUtiliseeError,
 )
 from kpi.bdd.obligatoires import (  # noqa: E402 - chemin ajusté pour les tests
+    ANCIENS_NOMS,
     VALEURS_OBLIGATOIRES,
 )
 from kpi.suivi import EvenementSuivi  # noqa: E402 - chemin ajusté pour les tests
@@ -75,11 +76,11 @@ class TestBaseDonnees(unittest.TestCase):
             _base = BaseDonnees(_chemin)
             try:
                 _referentiels = ReferentielRepository(_base)
-                # L'amorçage (117) garantit « non défini » à côté de
+                # L'amorçage (117) garantit « canal non défini » à côté de
                 # « mail », sans dupliquer aucune des deux valeurs.
                 self.assertEqual(
                     _referentiels.lister("canal"),
-                    ["mail", "non défini"],
+                    ["canal non défini", "mail"],
                 )
             finally:
                 _base.fermer()
@@ -173,7 +174,7 @@ class TestCatalogueValeursObligatoires(unittest.TestCase):
         """Le catalogue couvre exactement les valeurs attendues (117).
 
         Valeurs témoins (calculées à la main) : 2 statuts de contact
-        (« client », « prospect »), 1 couple de prestation (« non définie »
+        (« client », « prospect »), 1 couple de prestation (« prestation non définie »
         sans détail), 1 action, 1 canal et 1 provenance — soit 6 valeurs
         réparties sur les 5 tables de référence.
         """
@@ -189,10 +190,10 @@ class TestCatalogueValeursObligatoires(unittest.TestCase):
             sorted(_par_table["statut_contact"]),
             ["client", "prospect"],
         )
-        self.assertEqual(_par_table["prestation"], ["non définie"])
-        self.assertEqual(_par_table["action"], ["non définie"])
-        self.assertEqual(_par_table["canal"], ["non défini"])
-        self.assertEqual(_par_table["provenance"], ["non définie"])
+        self.assertEqual(_par_table["prestation"], ["prestation non définie"])
+        self.assertEqual(_par_table["action"], ["action non définie"])
+        self.assertEqual(_par_table["canal"], ["canal non défini"])
+        self.assertEqual(_par_table["provenance"], ["provenance non définie"])
         # Chaque valeur du catalogue porte un rôle unique : c'est lui qui
         # identifie la valeur dans la table parametre.
         _roles = [_role for _, _role, _, _ in VALEURS_OBLIGATOIRES]
@@ -217,16 +218,16 @@ class TestAmorcageValeursObligatoires(unittest.TestCase):
                     ["client", "prospect"],
                 )
                 self.assertEqual(
-                    _referentiels.lister("canal"), ["non défini"]
+                    _referentiels.lister("canal"), ["canal non défini"]
                 )
                 self.assertEqual(
-                    _referentiels.lister("provenance"), ["non définie"]
+                    _referentiels.lister("provenance"), ["provenance non définie"]
                 )
                 self.assertEqual(
-                    _referentiels.lister("action"), ["non définie"]
+                    _referentiels.lister("action"), ["action non définie"]
                 )
                 self.assertIn(
-                    "non définie", _referentiels.lister("prestation")
+                    "prestation non définie", _referentiels.lister("prestation")
                 )
                 _curseur = _base.connexion.execute(
                     "SELECT valeur FROM parametre WHERE nom = ?",
@@ -239,7 +240,7 @@ class TestAmorcageValeursObligatoires(unittest.TestCase):
     def test_base_existante_incomplete_completee(self) -> None:
         """Une base où une valeur obligatoire manque est complétée (117).
 
-        Valeur témoin : « non défini » absent du référentiel canal est
+        Valeur témoin : « canal non défini » absent du référentiel canal est
         recréé à la réouverture, l'identité est re-suivie, et la valeur
         ordinaire « mail » est inchangée.
         """
@@ -253,7 +254,7 @@ class TestAmorcageValeursObligatoires(unittest.TestCase):
                 # Simule une base antérieure à l'amorçage : valeur et
                 # identité suivie supprimées.
                 _base.connexion.execute(
-                    "DELETE FROM canal WHERE nom = 'non défini'"
+                    "DELETE FROM canal WHERE nom = 'canal non défini'"
                 )
                 _base.connexion.execute(
                     "DELETE FROM parametre "
@@ -266,7 +267,7 @@ class TestAmorcageValeursObligatoires(unittest.TestCase):
             try:
                 _referentiels = ReferentielRepository(_base)
                 self.assertIn(
-                    "non défini", _referentiels.lister("canal")
+                    "canal non défini", _referentiels.lister("canal")
                 )
                 self.assertIn("mail", _referentiels.lister("canal"))
                 _curseur = _base.connexion.execute(
@@ -280,7 +281,7 @@ class TestAmorcageValeursObligatoires(unittest.TestCase):
     def test_valeur_retiree_reeactivee_sans_doublon(self) -> None:
         """Une valeur obligatoire inactive est réactivée (117).
 
-        Valeur témoin : « non défini » passé à ``actif = 0`` (retrait
+        Valeur témoin : « canal non défini » passé à ``actif = 0`` (retrait
         d'une base antérieure) redevient actif à la réouverture, sans
         qu'une seconde ligne du même nom soit créée.
         """
@@ -289,7 +290,7 @@ class TestAmorcageValeursObligatoires(unittest.TestCase):
             _base = BaseDonnees(_chemin)
             try:
                 _base.connexion.execute(
-                    "UPDATE canal SET actif = 0 WHERE nom = 'non défini'"
+                    "UPDATE canal SET actif = 0 WHERE nom = 'canal non défini'"
                 )
                 _base.connexion.commit()
             finally:
@@ -298,10 +299,10 @@ class TestAmorcageValeursObligatoires(unittest.TestCase):
             try:
                 _referentiels = ReferentielRepository(_base)
                 self.assertIn(
-                    "non défini", _referentiels.lister("canal")
+                    "canal non défini", _referentiels.lister("canal")
                 )
                 _curseur = _base.connexion.execute(
-                    "SELECT COUNT(*) FROM canal WHERE nom = 'non défini'"
+                    "SELECT COUNT(*) FROM canal WHERE nom = 'canal non défini'"
                 )
                 self.assertEqual(int(_curseur.fetchone()[0]), 1)
             finally:
@@ -352,13 +353,13 @@ class TestRetraitValeurObligatoire(unittest.TestCase):
     def test_retrait_obligatoire_refuse_meme_non_utilisee(self) -> None:
         """Une valeur obligatoire non utilisée ne peut pas être retirée.
 
-        Valeur témoin : « non défini » n'est utilisé par aucun événement ;
+        Valeur témoin : « canal non défini » n'est utilisé par aucun événement ;
         le retrait lève néanmoins ValeurObligatoireError et la valeur
         reste active.
         """
         with self.assertRaises(ValeurObligatoireError):
-            self._referentiels.retirer("canal", "non défini")
-        self.assertIn("non défini", self._referentiels.lister("canal"))
+            self._referentiels.retirer("canal", "canal non défini")
+        self.assertIn("canal non défini", self._referentiels.lister("canal"))
 
     def test_retrait_valeur_ordinaire_autorise(self) -> None:
         """Une valeur ordinaire non utilisée reste retirable (117, D75)."""
@@ -369,12 +370,12 @@ class TestRetraitValeurObligatoire(unittest.TestCase):
     def test_retrait_refuse_apres_renommage(self) -> None:
         """Une valeur obligatoire renommée reste protégée (117).
 
-        Valeur témoin : « non défini » renommé « N/D » reste impossible à
+        Valeur témoin : « canal non défini » renommé « N/D » reste impossible à
         retirer sous son nouveau nom — l'identité suivie ne change pas
         avec le nom.
         """
         self.assertTrue(
-            self._referentiels.renommer("canal", "non défini", "N/D")
+            self._referentiels.renommer("canal", "canal non défini", "N/D")
         )
         self.assertTrue(self._referentiels.est_obligatoire("canal", "N/D"))
         with self.assertRaises(ValeurObligatoireError):
@@ -392,6 +393,60 @@ class TestRetraitValeurObligatoire(unittest.TestCase):
         for _statut in ("client", "prospect"):
             with self.assertRaises(ValeurObligatoireError):
                 self._referentiels.retirer("statut_contact", _statut)
+
+
+class TestNomObligatoire(unittest.TestCase):
+    """Tests de la résolution du nom courant d'une valeur obligatoire (133)."""
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire amorcée pour chaque test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._base = BaseDonnees(Path(self._dossier.name) / "test.sqlite3")
+        self._referentiels = ReferentielRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier.cleanup()
+
+    def test_nom_courant_apres_renommage(self) -> None:
+        """Le nom courant suit le renommage de la valeur obligatoire (133).
+
+        Valeur témoin : « canal non défini » renommé « N/D » dans le canal —
+        la résolution par identité retourne le nouveau nom, c'est lui
+        qui s'affiche par défaut dans les listes de saisie.
+        """
+        self.assertEqual(
+            self._referentiels.nom_obligatoire("canal", "canal_non_defini"),
+            "canal non défini",
+        )
+        self.assertTrue(
+            self._referentiels.renommer("canal", "canal non défini", "N/D")
+        )
+        self.assertEqual(
+            self._referentiels.nom_obligatoire("canal", "canal_non_defini"),
+            "N/D",
+        )
+
+    def test_nom_courant_prestation_couple(self) -> None:
+        """La prestation obligatoire porte son libellé de couple (133).
+
+        Valeur témoin : (« prestation non définie », sans détail) — le libellé
+        calculé est « prestation non définie » seul, jamais « non définie — non
+        défini ».
+        """
+        self.assertEqual(
+            self._referentiels.nom_obligatoire(
+                "prestation", "prestation_non_definie"
+            ),
+            "prestation non définie",
+        )
+
+    def test_role_inconnu_retourne_aucun_nom(self) -> None:
+        """Un rôle non suivi ne produit aucun nom (base non amorcée)."""
+        self.assertIsNone(
+            self._referentiels.nom_obligatoire("canal", "role_inconnu")
+        )
 
 
 class TestReferentiels(unittest.TestCase):
@@ -420,9 +475,10 @@ class TestReferentiels(unittest.TestCase):
         _id1 = self._referentiels.obtenir_ou_creer("canal", "mail")
         _id2 = self._referentiels.obtenir_ou_creer("canal", "mail")
         self.assertEqual(_id1, _id2)
-        # « non défini » est la valeur obligatoire amorcée (117).
+        # « canal non défini » est la valeur obligatoire amorcée (117).
         self.assertEqual(
-            self._referentiels.lister("canal"), ["mail", "non défini"]
+            self._referentiels.lister("canal"),
+            ["canal non défini", "mail"],
         )
 
     def test_ajouter_existant_retourne_faux(self) -> None:
@@ -2034,12 +2090,12 @@ class TestCouplesPrestation(unittest.TestCase):
                 (_ligne["nom"], _ligne["detail"] or "")
                 for _ligne in _lignes
             ),
-            # (« non définie », None) est la valeur obligatoire
+            # (« prestation non définie », None) est la valeur obligatoire
             # amorcée (117).
             [
                 ("Mariage", ""),
                 ("Mariage", "Famille"),
-                ("non définie", ""),
+                ("prestation non définie", ""),
             ],
         )
 
@@ -2084,7 +2140,7 @@ class TestCouplesPrestation(unittest.TestCase):
         )
         self.assertEqual(
             self._referentiels.lister("prestation"),
-            ["Mariage — Château", "Mariage — Famille B", "non définie"],
+            ["Mariage — Château", "Mariage — Famille B", "prestation non définie"],
         )
 
 
@@ -2132,7 +2188,7 @@ class TestGestionPrestations(unittest.TestCase):
             [
                 ("Mariage", None),
                 ("Séance", "Famille"),
-                ("non définie", None),
+                ("prestation non définie", None),
             ],
         )
 
@@ -2146,7 +2202,7 @@ class TestGestionPrestations(unittest.TestCase):
         )
         self.assertEqual(
             self._referentiels.lister_prestations(),
-            [("Shooting", "Familles"), ("non définie", None)],
+            [("Shooting", "Familles"), ("prestation non définie", None)],
         )
 
     def test_correction_ne_touche_pas_les_autres(self) -> None:
@@ -2163,15 +2219,41 @@ class TestGestionPrestations(unittest.TestCase):
             [
                 ("Shooting", "Famille"),
                 ("Séance", "Grossesse"),
-                ("non définie", None),
+                ("prestation non définie", None),
             ],
         )
 
-    def test_correction_refusee_si_cible_existante(self) -> None:
-        """Corriger vers une prestation existante est refusé (1.2)."""
+    def test_correction_vers_cible_existante_fusionne(self) -> None:
+        """Corriger vers une prestation existante fusionne (1.2, 133).
+
+        Valeurs témoins : (« Séance », « Famille ») et
+        (« Mariage », « Famille ») existent ; corriger la première en
+        la seconde fusionne les usages (dossiers et événements) dans
+        la cible et supprime la ligne source.
+        """
         self._referentiels.ajouter_prestation("Séance", "Famille")
         self._referentiels.ajouter_prestation("Mariage", "Famille")
-        self.assertFalse(
+        _id_source = self._referentiels.identifier_couple(
+            "Séance", "Famille"
+        )
+        _id_cible = self._referentiels.identifier_couple(
+            "Mariage", "Famille"
+        )
+        _id_personne = PersonneRepository(
+            self._base
+        ).obtenir_ou_creer("Alice Martin")
+        self._base.connexion.execute(
+            "INSERT INTO dossier (personne_id, prestation_id,"
+            " date_ouverture) VALUES (?, ?, '2025-01-14')",
+            (_id_personne, _id_source),
+        )
+        self._base.connexion.execute(
+            "INSERT INTO suivi_activite (date, ordre_saisie, personne_id,"
+            " prestation_id) VALUES ('2025-01-14', 0, ?, ?)",
+            (_id_personne, _id_source),
+        )
+        self._base.valider()
+        self.assertTrue(
             self._referentiels.renommer_prestation(
                 "Séance", "Famille", "Mariage", "Famille"
             )
@@ -2180,9 +2262,59 @@ class TestGestionPrestations(unittest.TestCase):
             self._referentiels.lister_prestations(),
             [
                 ("Mariage", "Famille"),
-                ("Séance", "Famille"),
-                ("non définie", None),
+                ("prestation non définie", None),
             ],
+        )
+        _compteur = self._base.connexion.execute(
+            "SELECT COUNT(*) FROM prestation WHERE id = ?",
+            (_id_source,),
+        ).fetchone()[0]
+        self.assertEqual(int(_compteur), 0)
+        for _table in ("dossier", "suivi_activite"):
+            _lignes = self._base.connexion.execute(
+                f"SELECT prestation_id FROM {_table}"  # noqa: S608 - table listée blanche
+            ).fetchall()
+            self.assertEqual(
+                [int(_ligne[0]) for _ligne in _lignes], [_id_cible]
+            )
+
+    def test_correction_detail_vide_vers_couple_retire_fusionne(self) -> None:
+        """Un détail vidé fusionne dans le couple sans détail (133).
+
+        Valeurs témoins : (« EVJF », « - ») active et (« EVJF », sans
+        détail) retirée — corriger la première en vidant le détail
+        fusionne la première dans la seconde : la cible est réactivée,
+        la ligne « - » disparaît.
+        """
+        self._referentiels.ajouter_prestation("EVJF", "-")
+        self._referentiels.ajouter_prestation("EVJF", None)
+        self._referentiels.retirer_prestation("EVJF", None)
+        self.assertTrue(
+            self._referentiels.renommer_prestation(
+                "EVJF", "-", "EVJF", ""
+            )
+        )
+        self.assertEqual(
+            self._referentiels.lister_prestations(),
+            [("EVJF", None), ("prestation non définie", None)],
+        )
+
+    def test_fusion_de_la_prestation_obligatoire_refusee(self) -> None:
+        """La prestation obligatoire ne fusionne pas (117, 133).
+
+        Fusionner « prestation non définie » dans un autre couple
+        supprimerait son identité suivie : la correction est refusée,
+        la base est inchangée.
+        """
+        self._referentiels.ajouter_prestation("Mariage", None)
+        self.assertFalse(
+            self._referentiels.renommer_prestation(
+                "prestation non définie", None, "Mariage", None
+            )
+        )
+        self.assertIn(
+            ("prestation non définie", None),
+            self._referentiels.lister_prestations(),
         )
 
     def test_correction_vers_non_defini(self) -> None:
@@ -2195,7 +2327,7 @@ class TestGestionPrestations(unittest.TestCase):
         )
         self.assertEqual(
             self._referentiels.lister_prestations(),
-            [("Mariage", None), ("non définie", None)],
+            [("Mariage", None), ("prestation non définie", None)],
         )
 
     def test_retrait_prestation_inutilisee(self) -> None:
@@ -2206,7 +2338,7 @@ class TestGestionPrestations(unittest.TestCase):
         )
         self.assertEqual(
             self._referentiels.lister_prestations(),
-            [("non définie", None)],
+            [("prestation non définie", None)],
         )
 
     def test_retrait_prestation_utilisee_refuse(self) -> None:
@@ -2219,9 +2351,9 @@ class TestGestionPrestations(unittest.TestCase):
         )
 
     def test_retrait_prestation_obligatoire_refuse(self) -> None:
-        """Retirer « non définie » lève ValeurObligatoireError (1.3)."""
+        """Retirer « prestation non définie » lève ValeurObligatoireError (1.3)."""
         with self.assertRaises(ValeurObligatoireError):
-            self._referentiels.retirer_prestation("non définie", None)
+            self._referentiels.retirer_prestation("prestation non définie", None)
 
     def test_ajout_avec_et_sans_detail(self) -> None:
         """L'ajout en deux champs crée le couple (1.4)."""
@@ -2236,7 +2368,7 @@ class TestGestionPrestations(unittest.TestCase):
             [
                 ("Mariage", None),
                 ("Séance", "Grossesse"),
-                ("non définie", None),
+                ("prestation non définie", None),
             ],
         )
 
@@ -2246,7 +2378,7 @@ class TestGestionPrestations(unittest.TestCase):
             self._referentiels.ajouter_prestation("  ", "Famille")
         self.assertEqual(
             self._referentiels.lister_prestations(),
-            [("non définie", None)],
+            [("prestation non définie", None)],
         )
 
     def test_ajout_avec_separateur_refuse(self) -> None:
@@ -2257,7 +2389,7 @@ class TestGestionPrestations(unittest.TestCase):
             self._referentiels.ajouter_prestation("Séance", "Famille — B")
         self.assertEqual(
             self._referentiels.lister_prestations(),
-            [("non définie", None)],
+            [("prestation non définie", None)],
         )
 
     def test_ajout_reactive_une_prestation_retiree(self) -> None:
@@ -2394,12 +2526,12 @@ CREATE TABLE suivi_activite (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT
             ).fetchall()
             self.assertEqual(
                 sorted((_l["nom"], _l["detail"] or "") for _l in _lignes),
-                # (« non définie », None) est la valeur obligatoire
+                # (« prestation non définie », None) est la valeur obligatoire
                 # amorcée (117).
                 [
                     ("Mariage", ""),
                     ("Mariage", "Famille"),
-                    ("non définie", ""),
+                    ("prestation non définie", ""),
                 ],
             )
             _id_couple = next(
@@ -2457,3 +2589,175 @@ CREATE TABLE suivi_activite (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT
             )
         finally:
             _base2.fermer()
+
+
+class TestMigrationNomsObligatoires133(unittest.TestCase):
+    """Tests de la migration des anciens noms du catalogue (133)."""
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire amorcée pour chaque test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin = Path(self._dossier.name) / "test.sqlite3"
+        self._base = BaseDonnees(self._chemin)
+        self._referentiels = ReferentielRepository(self._base)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier.cleanup()
+
+    def _preparer_anciens_noms(self) -> None:
+        """Refaits porter à chaque valeur obligatoire son ancien nom."""
+        for _table, _role, _nom, _detail in VALEURS_OBLIGATOIRES:
+            _ancien = ANCIENS_NOMS.get((_table, _role))
+            if _ancien is None:
+                continue
+            _identifiant = obligatoires.identifiant_role(
+                self._base.connexion, _table, _role
+            )
+            self._base.connexion.execute(
+                f"UPDATE {_table} SET nom = ? WHERE id = ?",  # noqa: S608 - table du catalogue obligatoire
+                (_ancien, _identifiant),
+            )
+        self._base.valider()
+        self._base.fermer()
+        self._base = BaseDonnees(self._chemin)
+        self._referentiels = ReferentielRepository(self._base)
+
+    def test_anciens_noms_migrés_à_l_ouverture(self) -> None:
+        """Un ancien nom (« non défini(e) ») est renommé au nom courant.
+
+        Valeurs témoins : canal « non défini » → « canal non défini »,
+        action « non définie » → « action non définie », provenance
+        « non définie » → « provenance non définie », prestation
+        « non définie » → « prestation non définie » ; l'identité
+        suivie est conservée (le même identifiant reste suivi).
+        """
+        self._preparer_anciens_noms()
+        self.assertIn(
+            "canal non défini", self._referentiels.lister("canal")
+        )
+        self.assertIn(
+            "action non définie", self._referentiels.lister("action")
+        )
+        self.assertIn(
+            "provenance non définie",
+            self._referentiels.lister("provenance"),
+        )
+        self.assertIn(
+            "prestation non définie",
+            self._referentiels.lister("prestation"),
+        )
+        self.assertNotIn("non défini", self._referentiels.lister("canal"))
+        for _table, _role, _nom, _detail in VALEURS_OBLIGATOIRES:
+            _identifiant = obligatoires.identifiant_role(
+                self._base.connexion, _table, _role
+            )
+            self.assertTrue(
+                self._referentiels.est_obligatoire(
+                    _table,
+                    self._referentiels.nom_obligatoire(_table, _role)
+                    or "",
+                )
+            )
+            self.assertIsNotNone(_identifiant)
+
+    def test_renommage_libre_respecté(self) -> None:
+        """Un renommage libre de l'utilisatrice n'est pas écrasé (117, 133).
+
+        Valeur témoin : canal obligatoire renommé « N/D » — à la
+        réouverture, le nom « N/D » est conservé, aucune valeur
+        « canal non défini » n'est recréée.
+        """
+        self.assertTrue(
+            self._referentiels.renommer(
+                "canal", "canal non défini", "N/D"
+            )
+        )
+        self._base.valider()
+        self._base.fermer()
+        self._base = BaseDonnees(self._chemin)
+        self._referentiels = ReferentielRepository(self._base)
+        self.assertEqual(
+            self._referentiels.lister("canal"),
+            ["N/D"],
+        )
+
+
+class TestFusionTiretAction133(unittest.TestCase):
+    """Tests de la fusion du tiret historique dans l'action (133)."""
+
+    def setUp(self) -> None:
+        """Ouvre une base temporaire amorcée pour chaque test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin = Path(self._dossier.name) / "test.sqlite3"
+        self._base = BaseDonnees(self._chemin)
+
+    def tearDown(self) -> None:
+        """Ferme la base et supprime le dossier temporaire."""
+        self._base.fermer()
+        self._dossier.cleanup()
+
+    def test_tiret_fusionné_dans_l_action_obligatoire(self) -> None:
+        """Les événements au tiret migrent vers l'action obligatoire (133).
+
+        Valeurs témoins : une action « - » référencée par deux
+        événements (action du contact et action photographe) ; à la
+        réouverture, les événements portent « action non définie » et
+        la ligne « - » disparaît. Idempotent : une seconde ouverture
+        ne réécrit rien.
+        """
+        _id_tiret = ReferentielRepository(
+            self._base
+        ).obtenir_ou_creer("action", "-")
+        _id_obligatoire = obligatoires.identifiant_role(
+            self._base.connexion, "action", "action_non_definie"
+        )
+        _id_personne = PersonneRepository(
+            self._base
+        ).obtenir_ou_creer("Alice Martin")
+        self._base.connexion.execute(
+            "INSERT INTO suivi_activite (date, ordre_saisie, personne_id,"
+            " action_public_id) VALUES (?, 0, ?, ?)",
+            ("2025-01-14", _id_personne, _id_tiret),
+        )
+        self._base.connexion.execute(
+            "INSERT INTO suivi_activite (date, ordre_saisie, personne_id,"
+            " action_photographe_id) VALUES (?, 1, ?, ?)",
+            ("2025-01-15", _id_personne, _id_tiret),
+        )
+        self._base.valider()
+        self._base.fermer()
+        self._base = BaseDonnees(self._chemin)
+        _compteur = self._base.connexion.execute(
+            "SELECT COUNT(*) FROM action WHERE nom IN ('—', '-')"
+        ).fetchone()[0]
+        self.assertEqual(int(_compteur), 0)
+        for _colonne in ("action_public_id", "action_photographe_id"):
+            _lignes = self._base.connexion.execute(
+                f"SELECT {_colonne} FROM suivi_activite"  # noqa: S608 - colonne listée blanche
+                " ORDER BY id"
+            ).fetchall()
+            _valeurs = [int(_ligne[0]) for _ligne in _lignes
+                        if _ligne[0] is not None]
+            # Chaque événement ne référence plus que l'action
+            # obligatoire, jamais le tiret disparu.
+            self.assertEqual(set(_valeurs), {_id_obligatoire})
+        self.assertEqual(
+            int(
+                self._base.connexion.execute(
+                    "SELECT action_public_id FROM suivi_activite"
+                    " WHERE date = '2025-01-14'"
+                ).fetchone()[0]
+            ),
+            _id_obligatoire,
+        )
+        self.assertEqual(
+            int(
+                self._base.connexion.execute(
+                    "SELECT action_photographe_id FROM suivi_activite"
+                    " WHERE date = '2025-01-15'"
+                ).fetchone()[0]
+            ),
+            _id_obligatoire,
+        )

@@ -1400,21 +1400,23 @@ class TestGestionListes(unittest.TestCase):
     def test_retrait_valeur_obligatoire_refuse(self) -> None:
         """Retirer une valeur obligatoire est refusé, base inchangée (117).
 
-        Valeur témoin : « non défini » n'est utilisé par aucun événement ;
-        le retrait est néanmoins refusé avec le message dédié et la
-        valeur reste dans la liste.
+        Valeur témoin : « canal non défini » n'est utilisé par aucun
+        événement ; le retrait est néanmoins refusé avec le message
+        dédié et la valeur reste dans la liste.
         """
         _reponse = self._client.post(
             "/listes/retirer",
-            data={"table": "canal", "ancienne": "non défini"},
+            data={"table": "canal", "ancienne": "canal non défini"},
         )
         self.assertIn(
             "valeur obligatoire pour le fonctionnement", _reponse.text
         )
         # La valeur est toujours dans la liste (champ du formulaire de
-        # retrait, distinguant « non défini » de « non définie »).
+        # retrait, distinguant « canal non défini » de « prestation non
+        # définie »).
         self.assertIn(
-            'value="non défini"', self._client.get("/listes").text
+            'value="canal non défini"',
+            self._client.get("/listes").text,
         )
 
     def test_bouton_retirer_desactive_si_obligatoire(self) -> None:
@@ -1620,8 +1622,8 @@ class TestGestionListes(unittest.TestCase):
             _reponse.text, r"Séance</td>\s*<td>non défini</td>"
         )
 
-    def test_correction_collision_refusee(self) -> None:
-        """Corriger vers une prestation existante est refusé (125)."""
+    def test_correction_vers_cible_existante_fusionne(self) -> None:
+        """Corriger vers une prestation existante fusionne (133)."""
         self._client.post(
             "/listes/ajouter",
             data={"table": "prestation", "valeur": "Séance",
@@ -1638,8 +1640,48 @@ class TestGestionListes(unittest.TestCase):
                   "ancien_detail": "Famille", "nouvelle": "Mariage",
                   "nouveau_detail": "Famille"},
         )
-        self.assertIn("Impossible de renommer", _reponse.text)
-        self.assertIn(">Séance<", self._client.get("/listes").text)
+        self.assertIn(
+            "« Séance — Famille » renommé en « Mariage — Famille »",
+            _reponse.text,
+        )
+        _reponse = self._client.get("/listes")
+        self.assertNotIn(">Séance<", _reponse.text)
+        self.assertIn("Mariage — Famille", _reponse.text)
+
+    def test_correction_detail_vide_fusionne_vers_couple_retire(self) -> None:
+        """Vider le détail fusionne dans le couple sans détail (133).
+
+        Valeur témoin : (« EVJF », « - ») active et (« EVJF », sans
+        détail) retirée — la correction avec zone « Détail » vide
+        fusionne : la cible est réactivée, le tiret disparaît.
+        """
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "EVJF",
+                  "detail": "-"},
+        )
+        self._client.post(
+            "/listes/ajouter",
+            data={"table": "prestation", "valeur": "EVJF", "detail": ""},
+        )
+        self._client.post(
+            "/listes/retirer",
+            data={"table": "prestation", "ancienne": "EVJF",
+                  "detail": ""},
+        )
+        _reponse = self._client.post(
+            "/listes/renommer",
+            data={"table": "prestation", "ancienne": "EVJF",
+                  "ancien_detail": "-", "nouvelle": "EVJF",
+                  "nouveau_detail": ""},
+        )
+        self.assertIn(
+            "« EVJF — - » renommé en « EVJF »", _reponse.text
+        )
+        _reponse = self._client.get("/listes")
+        self.assertRegex(
+            _reponse.text, r"EVJF</td>\s*<td>non défini</td>"
+        )
 
     def test_retrait_prestation_utilisee_refuse(self) -> None:
         """Retirer une prestation utilisée est refusé (125)."""
@@ -1683,17 +1725,18 @@ class TestGestionListes(unittest.TestCase):
         )
 
     def test_retrait_prestation_obligatoire_refuse(self) -> None:
-        """Retirer « non définie » est refusé, forgée comprise (125)."""
+        """Retirer « prestation non définie » est refusé (125, forgée comprise)."""
         _reponse = self._client.post(
             "/listes/retirer",
-            data={"table": "prestation", "ancienne": "non définie",
+            data={"table": "prestation",
+                  "ancienne": "prestation non définie",
                   "detail": ""},
         )
         self.assertIn(
             "valeur obligatoire pour le fonctionnement", _reponse.text
         )
         _reponse = self._client.get("/listes")
-        self.assertIn("non définie", _reponse.text)
+        self.assertIn("prestation non définie", _reponse.text)
 
     def test_ecriture_listes_interdite_depuis_un_autre_site(self) -> None:
         """Une requête POST avec une origine externe est refusée (403)."""
@@ -3269,15 +3312,29 @@ class TestBoutonDossier(unittest.TestCase):
         finally:
             _base.fermer()
 
-    def test_creation_sans_prestation_refusee(self) -> None:
-        """La prestation est obligatoire (R1)."""
+    def test_creation_sans_prestation_defaut_obligatoire(self) -> None:
+        """Une prestation vide retombe sur « prestation non définie » (133).
+
+        La liste Prestation du formulaire « + Dossier » propose la
+        valeur obligatoire par défaut et n'offre plus de choix vide :
+        un POST sans prestation (forgé) est normalisé sur cette valeur.
+        """
         _reponse = self._client.post(
             "/dossier",
             data={"personne": "Alice Martin", "prestation": "",
                   "date": "2025-01-14"},
+            follow_redirects=False,
         )
-        self.assertEqual(_reponse.status_code, 400)
-        self.assertIn("La prestation est obligatoire", _reponse.text)
+        self.assertEqual(_reponse.status_code, 303)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _cartes = DossierRepository(_base).lister_cartes()
+            self.assertEqual(len(_cartes), 1)
+            self.assertEqual(
+                _cartes[0]["prestation"], "prestation non définie"
+            )
+        finally:
+            _base.fermer()
 
     def test_creation_telephone_doublon_refuse(self) -> None:
         """Un téléphone déjà pris bloque la création du dossier."""
@@ -4494,8 +4551,13 @@ class TestModificationDossier(unittest.TestCase):
         assert _personne is not None
         self.assertEqual(_personne.statut, "client")
 
-    def test_prestation_vide_refusee(self) -> None:
-        """La prestation est obligatoire."""
+    def test_prestation_vide_defaut_obligatoire(self) -> None:
+        """Une prestation vide retombe sur « prestation non définie » (133).
+
+        La liste Prestation du formulaire de modification propose la
+        valeur obligatoire par défaut et n'offre plus de choix vide :
+        un POST sans prestation (forgé) est normalisé sur cette valeur.
+        """
         _id = self._id_dossier()
         _reponse = self._client.post(
             f"/dossier/{_id}/modifier",
@@ -4505,9 +4567,18 @@ class TestModificationDossier(unittest.TestCase):
                 "statut_contact": "",
                 "prestation": "",
             },
+            follow_redirects=False,
         )
-        self.assertEqual(_reponse.status_code, 400)
-        self.assertIn("La prestation est obligatoire.", _reponse.text)
+        self.assertEqual(_reponse.status_code, 303)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _dossier = DossierRepository(_base).obtenir(_id)
+            assert _dossier is not None
+            self.assertEqual(
+                _dossier.prestation, "prestation non définie"
+            )
+        finally:
+            _base.fermer()
 
     def test_bouton_modifier_sur_l_ecran_du_dossier(self) -> None:
         """L'en-tête du dossier porte l'icône ✏️ vers le formulaire.
@@ -4720,3 +4791,291 @@ class TestModificationDossier(unittest.TestCase):
         )
         self.assertEqual(_reponse.status_code, 200)
         self.assertNotIn('id="statut_contact"', _reponse.text)
+
+
+def bloc_select(_texte: str, _identifiant: str) -> str:
+    """Extrait le bloc HTML d'une liste déroulante par son identifiant."""
+    _motif = re.compile(
+        r'<select id="' + re.escape(_identifiant) + r'".*?</select>',
+        re.DOTALL,
+    )
+    _bloc = _motif.search(_texte)
+    assert _bloc is not None, f"Liste « {_identifiant} » introuvable"
+    return _bloc.group(0)
+
+
+class TestDefautsObligatoiresSaisie(unittest.TestCase):
+    """Tests des valeurs obligatoires par défaut dans les listes (133)."""
+
+    def setUp(self) -> None:
+        """Prépare une base temporaire amorcée et le client de test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire (le client est déjà refermé)."""
+        self._dossier.cleanup()
+
+    def _ajouter_evenement(self, **_champs) -> int:
+        """Ajoute un événement rattaché au dossier d'Alice, retourne son id."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _identifiant = SuiviRepository(_base).ajouter(
+                EvenementSuivi(
+                    date=date(2026, 6, 28),
+                    personne="Alice Martin",
+                    **_champs,
+                )
+            )
+            _base.valider()
+        finally:
+            _base.fermer()
+        return _identifiant
+
+    def test_nouveau_dossier_defauts_affiches(self) -> None:
+        """« + Dossier » présente les valeurs obligatoires (133).
+
+        Valeurs témoins : prestation « prestation non définie », canaux
+        « canal non défini », provenance « provenance non définie »,
+        action photographe « action non définie », action du contact
+        « Demande » ; le statut, lui, présente « prospect » par
+        défaut (133).
+        """
+        _reponse = self._client.get("/nouveau-dossier")
+        self.assertEqual(_reponse.status_code, 200)
+        _attendus = {
+            "prestation": "prestation non définie",
+            "canal": "canal non défini",
+            "canal2": "canal non défini",
+            "provenance": "provenance non définie",
+            "action_photographe": "action non définie",
+            "action_public": "Demande",
+            "statut_contact": "prospect",
+        }
+        for _champ, _valeur in _attendus.items():
+            _bloc = bloc_select(_reponse.text, _champ)
+            self.assertIn(
+                f'<option value="{_valeur}" selected>', _bloc, _champ
+            )
+            self.assertNotIn("<option value=\"\">—", _bloc, _champ)
+
+    def test_saisie_evenement_defauts_et_data_defaut(self) -> None:
+        """Le formulaire d'événement porte les défauts et data-defaut (133)."""
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
+        self.assertEqual(_reponse.status_code, 200)
+        _attendus = {
+            "action_public": "Demande",
+            "canal": "canal non défini",
+            "canal2": "canal non défini",
+            "provenance": "provenance non définie",
+            "action_photographe": "action non définie",
+        }
+        for _champ, _valeur in _attendus.items():
+            _bloc = bloc_select(_reponse.text, _champ)
+            self.assertIn(
+                f'<option value="{_valeur}" selected>', _bloc, _champ
+            )
+            self.assertIn(f'data-defaut="{_valeur}"', _bloc, _champ)
+            self.assertNotIn("<option value=\"\">—", _bloc, _champ)
+        # « Tout effacer » restaure les défauts, pas des champs vides.
+        self.assertIn("champ.value = champ.dataset.defaut", _reponse.text)
+
+    def test_modification_evenement_valeur_stockee_prime(self) -> None:
+        """La valeur stockée prime sur la valeur obligatoire (133).
+
+        Valeur témoin : événement avec canal « instagram » — la liste
+        Canal du contact sélectionne « instagram » ; les champs absents
+        de l'événement stocké présentent leur valeur obligatoire.
+        """
+        _dossier = creer_dossier(self._chemin_base)
+        _identifiant = self._ajouter_evenement(
+            action_public="Demande", canal="instagram",
+            dossier_id=_dossier,
+        )
+        _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(
+            '<option value="instagram" selected>',
+            bloc_select(_reponse.text, "canal"),
+        )
+        self.assertIn(
+            '<option value="provenance non définie" selected>',
+            bloc_select(_reponse.text, "provenance"),
+        )
+        self.assertIn(
+            '<option value="action non définie" selected>',
+            bloc_select(_reponse.text, "action_photographe"),
+        )
+
+    def test_modification_evenement_canal_vide_defaut(self) -> None:
+        """Un événement sans canal présente « non défini » (133)."""
+        _dossier = creer_dossier(self._chemin_base)
+        _identifiant = self._ajouter_evenement(dossier_id=_dossier)
+        _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertIn(
+            '<option value="canal non défini" selected>',
+            bloc_select(_reponse.text, "canal"),
+        )
+
+    def test_modification_dossier_sans_prestation_defaut(self) -> None:
+        """Un dossier sans prestation présente la valeur par défaut (133)."""
+        _dossier = creer_dossier(self._chemin_base, _prestation=None)
+        _reponse = self._client.get(f"/dossier/{_dossier}/modifier")
+        self.assertEqual(_reponse.status_code, 200)
+        _bloc = bloc_select(_reponse.text, "prestation")
+        self.assertIn(
+            '<option value="prestation non définie" selected>', _bloc
+        )
+        self.assertNotIn("<option value=\"\">—", _bloc)
+        # L'écran de modification garde « — » sur le statut : le vide y
+        # signifie « ne pas toucher au statut » (133).
+        self.assertIn(
+            "<option value=\"\">—",
+            bloc_select(_reponse.text, "statut_contact"),
+        )
+
+    def test_modification_dossier_statut_vide_non_touche(self) -> None:
+        """Un statut vide en modification ne change pas le statut (133).
+
+        Le défaut « prospect » ne s'applique qu'à la création : dans le
+        formulaire de modification, une personne sans statut reste
+        sans statut quand le champ est laissé vide.
+        """
+        _id = creer_dossier(self._chemin_base)
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "",
+                "email": "",
+                "statut_contact": "",
+                "prestation": "Mariage",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(_reponse.status_code, 303)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _dossier = DossierRepository(_base).obtenir(_id)
+            assert _dossier is not None
+            _personne = PersonneRepository(_base).obtenir(
+                _dossier.personne_id
+            )
+        finally:
+            _base.fermer()
+        assert _personne is not None
+        self.assertIsNone(_personne.statut)
+
+    def test_enregistrement_evenement_stockage_explicite(self) -> None:
+        """Enregistrer sans toucher aux listes stocke « non défini(e) » (133).
+
+        Valeur témoin : POST du formulaire d'ajout avec tous les champs
+        de parcours vides — l'événement stocké porte les valeurs
+        obligatoires, aucune colonne de parcours n'est NULL.
+        """
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.post(
+            "/evenements",
+            data={"date": "2026-06-28", "dossier": str(_dossier)},
+            follow_redirects=False,
+        )
+        self.assertEqual(_reponse.status_code, 303)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenements = SuiviRepository(_base).lister_par_dossier(_dossier)
+            self.assertEqual(len(_evenements), 1)
+            self.assertEqual(_evenements[0].action_public, "Demande")
+            self.assertEqual(_evenements[0].canal, "canal non défini")
+            self.assertEqual(
+                _evenements[0].provenance, "provenance non définie"
+            )
+            self.assertEqual(
+                _evenements[0].action_photographe, "action non définie"
+            )
+            self.assertEqual(_evenements[0].canal2, "canal non défini")
+        finally:
+            _base.fermer()
+
+    def test_reaffichage_erreur_conserve_les_defauts(self) -> None:
+        """Le ré-affichage après erreur garde listes et data-defaut (133)."""
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.post(
+            "/evenements",
+            data={"date": "pas-une-date", "dossier": str(_dossier)},
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        _bloc = bloc_select(_reponse.text, "canal")
+        self.assertIn('data-defaut="canal non défini"', _bloc)
+        self.assertNotIn("<option value=\"\">—", _bloc)
+        self.assertIn("pas valide (jj/mm/aaaa)", _reponse.text)
+
+    def test_action_demande_absente_sans_defaut(self) -> None:
+        """« Demande » inactive : plus de défaut sur l'action (133)."""
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            self.assertTrue(
+                ReferentielRepository(_base).retirer("action", "Demande")
+            )
+            _base.valider()
+        finally:
+            _base.fermer()
+        _reponse = self._client.get("/nouveau-dossier")
+        self.assertEqual(_reponse.status_code, 200)
+        _bloc = bloc_select(_reponse.text, "action_public")
+        self.assertIn("<option value=\"\">—", _bloc)
+        self.assertNotIn('<option value="Demande" selected>', _bloc)
+
+    def test_kpi_canaux_normalises_apres_renommage(self) -> None:
+        """KPI : NULL et valeur obligatoire regroupés après renommage (133).
+
+        Valeur témoin : canal obligatoire renommé « N/D », un événement
+        sans canal et un événement portant « N/D » — la normalisation
+        les aligne tous deux sur « N/D ». L'action obligatoire est
+        neutralisée en absence d'action (None).
+        """
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            self.assertTrue(
+                ReferentielRepository(_base).renommer(
+                    "canal", "canal non défini", "N/D"
+                )
+            )
+            _base.valider()
+            _evenements = [
+                EvenementSuivi(
+                    date=date(2026, 1, 5), personne="Alice"
+                ),
+                EvenementSuivi(
+                    date=date(2026, 1, 6), personne="Bob", canal="N/D"
+                ),
+                EvenementSuivi(
+                    date=date(2026, 1, 7), personne="Carole",
+                    action_public="action non définie",
+                ),
+            ]
+            _normalises = ApplicationWeb._normaliser_evenements_kpi(
+                _base, _evenements
+            )
+            self.assertEqual(
+                [_e.canal for _e in _normalises], ["N/D", "N/D", "N/D"]
+            )
+            self.assertEqual(
+                [_e.canal2 for _e in _normalises], ["N/D", "N/D", "N/D"]
+            )
+            self.assertEqual(
+                [_e.action_public for _e in _normalises][2], None
+            )
+        finally:
+            _base.fermer()

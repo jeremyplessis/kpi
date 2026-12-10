@@ -10,6 +10,7 @@ et chaque écriture est validée (ou annulée) dans la foulée, avant la
 redirection.
 """
 
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote, urlencode
@@ -607,7 +608,9 @@ class ApplicationWeb:
         try:
             _contexte = self._contexte_formulaire(_requete, _base)
             _contexte["personnes_connues"] = self._personnes_connues(_base)
-            _contexte["valeurs"] = self._valeurs_nouveau_dossier()
+            _defauts = self._defauts_obligatoires(_base)
+            _contexte["valeurs"] = self._valeurs_nouveau_dossier(_defauts)
+            _contexte["defauts"] = _defauts
             _contexte["erreurs"] = {}
         finally:
             _base.fermer()
@@ -616,20 +619,24 @@ class ApplicationWeb:
         )
 
     @staticmethod
-    def _valeurs_nouveau_dossier() -> dict[str, str]:
-        """Valeurs par défaut du formulaire « + Dossier » (R1)."""
+    def _valeurs_nouveau_dossier(_defauts: dict[str, str]) -> dict[str, str]:
+        """Valeurs par défaut du formulaire « + Dossier » (R1, 133).
+
+        Les listes à valeur obligatoire unique présentent leur valeur
+        obligatoire ; le statut (deux valeurs obligatoires) reste vide.
+        """
         return {
             "personne": "",
             "telephone": "",
             "email": "",
-            "statut_contact": "",
-            "prestation": "",
+            "statut_contact": _defauts["statut_contact"],
+            "prestation": _defauts["prestation"],
             "date": date.today().isoformat(),
-            "action_public": "Demande",
-            "canal": "",
-            "provenance": "",
-            "action_photographe": "",
-            "canal2": "",
+            "action_public": _defauts["action_public"],
+            "canal": _defauts["canal"],
+            "provenance": _defauts["provenance"],
+            "action_photographe": _defauts["action_photographe"],
+            "canal2": _defauts["canal2"],
             "commentaire": "",
         }
 
@@ -647,9 +654,13 @@ class ApplicationWeb:
             _champ: str(_formulaire.get(_champ) or "")
             for _champ in CHAMPS_FORMULAIRE_DOSSIER
         }
-        _erreurs = self._verifier_saisie_dossier(_valeurs)
         _base = self._ouvrir_base()
         try:
+            # Les listes concernées n'offrent plus de choix vide : un
+            # champ vide (POST forgé) retombe sur la valeur
+            # obligatoire par défaut (133).
+            self._normaliser_defauts(_base, _valeurs)
+            _erreurs = self._verifier_saisie_dossier(_valeurs)
             _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
             _erreurs.update(
                 self._verifier_coordonnees(
@@ -715,7 +726,7 @@ class ApplicationWeb:
             _evenement = EvenementSuivi(
                 date=date.fromisoformat(_valeurs["date"]),
                 personne=_nom,
-                action_public=_valeurs["action_public"].strip() or "Demande",
+                action_public=_optionnel(_valeurs["action_public"]),
                 canal=_optionnel(_valeurs["canal"]),
                 provenance=_optionnel(_valeurs["provenance"]),
                 prestation=_nom_prestation,
@@ -774,6 +785,7 @@ class ApplicationWeb:
         try:
             _contexte = self._contexte_formulaire(_requete, _base)
             _contexte["personnes_connues"] = self._personnes_connues(_base)
+            _contexte["defauts"] = self._defauts_obligatoires(_base)
             _contexte["valeurs"] = _valeurs
             _contexte["erreurs"] = _erreurs
         finally:
@@ -966,13 +978,15 @@ class ApplicationWeb:
                 _dossier.personne_id
             )
             _contexte = self._contexte_formulaire(_requete, _base)
+            _defauts = self._defauts_obligatoires(_base)
             _contexte.update(
                 {
                     "dossier": _dossier,
                     "personne": _personne,
                     "identifiant": _identifiant,
+                    "defauts": _defauts,
                     "valeurs": self._valeurs_modification(
-                        _dossier, _personne
+                        _dossier, _personne, _defauts
                     ),
                     "erreurs": {},
                     "retour_liste": self._est_retour_liste(
@@ -988,16 +1002,22 @@ class ApplicationWeb:
 
     @staticmethod
     def _valeurs_modification(
-        _dossier, _personne
+        _dossier, _personne, _defauts: dict[str, str]
     ) -> dict[str, str]:
-        """Valeurs actuelles du formulaire de modification d'un dossier."""
+        """Valeurs actuelles du formulaire de modification d'un dossier.
+
+        Un dossier sans prestation stockée présente la valeur
+        obligatoire « non définie » par défaut (133).
+        """
         return {
             "telephone": (_personne.telephone or "") if _personne else "",
             "email": (_personne.email or "") if _personne else "",
             "statut_contact": (_personne.statut or "") if _personne else "",
             "prestation": libelle_couple(
                 _dossier.prestation, _dossier.prestation_detail
-            ),
+            )
+            if _dossier.prestation
+            else _defauts["prestation"],
         }
 
     @staticmethod
@@ -1041,6 +1061,11 @@ class ApplicationWeb:
             _dossier = self._dossier_ou_404(_base, _identifiant)
             _personnes = PersonneRepository(_base)
             _personne = _personnes.obtenir(_dossier.personne_id)
+            # Une prestation vide (POST forgé, 133) retombe sur la
+            # valeur obligatoire par défaut ; le statut vide, lui,
+            # signifie « ne pas toucher au statut » et n'est pas
+            # normalisé.
+            self._normaliser_defauts(_base, _valeurs, ("prestation",))
             _erreurs = self._verifier_modification(
                 _base, _dossier, _personne, _valeurs
             )
@@ -1075,6 +1100,7 @@ class ApplicationWeb:
                         "dossier": _dossier,
                         "personne": _personne,
                         "identifiant": _identifiant,
+                        "defauts": self._defauts_obligatoires(_base),
                         "valeurs": _valeurs,
                         "erreurs": _erreurs,
                         "retour_liste": _retour_liste,
@@ -1174,7 +1200,8 @@ class ApplicationWeb:
             )
             _contexte = self._contexte_page(_requete)
             _contexte["dossier_actif"] = _dossier
-            _valeurs = self._valeurs_formulaire_vierges()
+            _defauts = self._defauts_obligatoires(_base)
+            _valeurs = self._valeurs_formulaire_vierges(_defauts)
             _valeurs["dossier"] = str(_dossier.id)
             # Personne et prestation portées par le dossier (111) :
             # elles voyagent dans les valeurs internes, jamais saisies.
@@ -1187,17 +1214,21 @@ class ApplicationWeb:
             _valeurs["detail_prestation"] = _dossier.prestation_detail or ""
             # Pré-remplissage contextuel depuis le dernier événement
             # de la personne (hygiène de saisie) : parcours seul, plus
-            # de prestation (111).
+            # de prestation (111). Une valeur absente du dernier
+            # événement retombe sur la valeur obligatoire par défaut
+            # (133).
             _dernier = SuiviRepository(
                 _base
             ).dernier_evenement_personne(_dossier.personne_id)
             if _dernier is not None:
                 _valeurs.update({
-                    "canal": _dernier.canal or "",
-                    "provenance": _dernier.provenance or "",
-                    "canal2": _dernier.canal2 or "",
+                    "canal": _dernier.canal or _defauts["canal"],
+                    "provenance": _dernier.provenance
+                    or _defauts["provenance"],
+                    "canal2": _dernier.canal2 or _defauts["canal2"],
                 })
             _contexte["valeurs"] = _valeurs
+            _contexte["defauts"] = _defauts
             _contexte["erreurs"] = {}
             _contexte["message_enregistrement"] = _enregistre
             _contexte["message_info"] = _message_info
@@ -1226,25 +1257,28 @@ class ApplicationWeb:
         return _dossier
 
     @staticmethod
-    def _valeurs_formulaire_vierges() -> dict[str, str]:
-        """Valeurs par défaut du formulaire d'événement (111).
+    def _valeurs_formulaire_vierges(
+        _defauts: dict[str, str]
+    ) -> dict[str, str]:
+        """Valeurs par défaut du formulaire d'événement (111, 133).
 
         Les clés ``personne``, ``prestation`` et ``detail_prestation``
         ne viennent jamais du POST : alimentées côté serveur depuis le
         dossier (à l'ajout) ou l'événement stocké (à la modification),
-        elles traversent :meth:`_construire_evenement`.
+        elles traversent :meth:`_construire_evenement`. Les listes à
+        valeur obligatoire unique présentent leur valeur obligatoire.
         """
         return {
             "date": date.today().isoformat(),
             "personne": "",
             "dossier": "",
-            "action_public": "",
-            "canal": "",
-            "provenance": "",
+            "action_public": _defauts["action_public"],
+            "canal": _defauts["canal"],
+            "provenance": _defauts["provenance"],
             "prestation": "",
             "detail_prestation": "",
-            "action_photographe": "",
-            "canal2": "",
+            "action_photographe": _defauts["action_photographe"],
+            "canal2": _defauts["canal2"],
             "commentaire": "",
         }
 
@@ -1269,6 +1303,56 @@ class ApplicationWeb:
             },
             "personnes": PersonneRepository(_base).lister(),
         }
+
+    @staticmethod
+    def _defauts_obligatoires(_base: BaseDonnees) -> dict[str, str]:
+        """Valeurs par défaut des listes à valeur obligatoire unique (133).
+
+        Chaque liste dont le référentiel porte une valeur obligatoire
+        unique la présente par défaut ; « Action du contact » fait
+        exception avec « Demande », retenu seulement si cette valeur
+        est active dans le référentiel ``action``. La résolution passe
+        par l'identité suivie (117) : un renommage ultérieur est suivi.
+        """
+        _referentiels = ReferentielRepository(_base)
+
+        def _nom(_table: str, _role: str) -> str:
+            return _referentiels.nom_obligatoire(_table, _role) or ""
+
+        _defauts = {
+            "prestation": _nom("prestation", "prestation_non_definie"),
+            "canal": _nom("canal", "canal_non_defini"),
+            "canal2": _nom("canal", "canal_non_defini"),
+            "provenance": _nom("provenance", "provenance_non_definie"),
+            "action_photographe": _nom("action", "action_non_definie"),
+            "statut_contact": _nom("statut_contact", "statut_prospect"),
+        }
+        _defauts["action_public"] = (
+            "Demande" if _referentiels.est_active("action", "Demande") else ""
+        )
+        return _defauts
+
+    def _normaliser_defauts(
+        self,
+        _base: BaseDonnees,
+        _valeurs: dict[str, str],
+        _champs: tuple[str, ...] | None = None,
+    ) -> None:
+        """Repli d'un champ vide sur la valeur obligatoire par défaut (133).
+
+        Les listes concernées n'offrent plus de choix vide : un champ
+        vide ne peut plus venir du formulaire. Ce repli défensif couvre
+        un POST forgé, avant toute validation ; un champ renseigné
+        n'est jamais modifié. ``_champs`` restreint la passe : le
+        formulaire de modification d'un dossier l'exclut pour le
+        statut, où le vide signifie « ne pas toucher au statut ».
+        """
+        _defauts = self._defauts_obligatoires(_base)
+        for _champ, _defaut in _defauts.items():
+            if _champs is not None and _champ not in _champs:
+                continue
+            if _champ in _valeurs and not _valeurs[_champ].strip():
+                _valeurs[_champ] = _defaut
 
     @staticmethod
     def _personnes_connues(_base: BaseDonnees) -> list[dict[str, str]]:
@@ -1321,6 +1405,9 @@ class ApplicationWeb:
                 _valeurs["personne"] = _personne.nom
             _valeurs["prestation"] = _dossier.prestation or ""
             _valeurs["detail_prestation"] = _dossier.prestation_detail or ""
+            # Un parcours vide (POST forgé, 133) retombe sur la
+            # valeur obligatoire par défaut.
+            self._normaliser_defauts(_base, _valeurs)
             _erreurs.update(self._verifier_actions_actives(_base, _valeurs))
         finally:
             _base.fermer()
@@ -1353,7 +1440,8 @@ class ApplicationWeb:
             if _evenement is None:
                 raise HTTPException(status_code=404, detail="Événement inconnu")
             _contexte = self._contexte_page(_requete)
-            _valeurs = self._valeurs_depuis_evenement(_evenement)
+            _defauts = self._defauts_obligatoires(_base)
+            _valeurs = self._valeurs_depuis_evenement(_evenement, _defauts)
             # Le dossier de l'événement n'apparaît pas dans le
             # formulaire et n'est pas modifiable (105) : la correction
             # conserve le rattachement stocké. Personne et prestation
@@ -1361,6 +1449,7 @@ class ApplicationWeb:
             # de ``_valeurs`` portent les valeurs stockées, pour
             # l'enregistrement uniquement.
             _contexte["valeurs"] = _valeurs
+            _contexte["defauts"] = _defauts
             _contexte["identifiant"] = _identifiant
             # Retour contextuel de l'abandon (« Fermer », « Tout
             # effacer ») : le seul point d'entrée de la modification
@@ -1408,6 +1497,9 @@ class ApplicationWeb:
             _valeurs["detail_prestation"] = (
                 _evenement.detail_prestation or ""
             )
+            # Un parcours vide (POST forgé, 133) retombe sur la
+            # valeur obligatoire par défaut.
+            self._normaliser_defauts(_base, _valeurs)
         finally:
             _base.fermer()
         _erreurs = self._verifier_saisie(_valeurs)
@@ -1880,9 +1972,11 @@ class ApplicationWeb:
         """Affiche la page de consultation des KPI avec filtres."""
         _base = self._ouvrir_base()
         try:
-            _evenements = SuiviRepository(_base).lister()
+            _evenements = self._normaliser_evenements_kpi(
+                _base, SuiviRepository(_base).lister()
+            )
             _annees = self._obtenir_annees(_evenements)
-            
+
             # Lire les paramètres de filtrage
             _indicateur_nom = _requete.query_params.get("indicateur", "")
             _annee_debut = _requete.query_params.get("annee_debut", "")
@@ -1995,7 +2089,9 @@ class ApplicationWeb:
         """Affiche le détail du taux de ghosting avec demandes/réponses."""
         _base = self._ouvrir_base()
         try:
-            _evenements = SuiviRepository(_base).lister()
+            _evenements = self._normaliser_evenements_kpi(
+                _base, SuiviRepository(_base).lister()
+            )
             _annees = self._obtenir_annees(_evenements)
             
             # Lire les paramètres de filtrage
@@ -2033,6 +2129,48 @@ class ApplicationWeb:
         return self.modeles.TemplateResponse(
             _requete, "kpi_ghosting.html", _contexte
         )
+
+    @staticmethod
+    def _normaliser_evenements_kpi(
+        _base: BaseDonnees, _evenements: list[EvenementSuivi]
+    ) -> list[EvenementSuivi]:
+        """Normalise les valeurs obligatoires pour les KPI (133).
+
+        Deux états historiquement distincts deviennent un seul : un
+        canal (ou canal de réponse) absent (NULL) désigne le même état
+        que la valeur obligatoire du canal — regroupés sous son nom
+        courant, résolu par identité ; une action (contact ou
+        photographe) portant la valeur obligatoire désigne l'absence
+        d'action, comme le tiret « - » du classeur d'origine — elle
+        est neutralisée en absence (``None``) pour que les règles
+        métier (demandes, réponses, ghosting) la traitent comme telle.
+        Les événements sont remplacés, jamais modifiés en place, et la
+        liste retourne intacte si aucun rôle n'est suivi.
+        """
+        _defauts = ApplicationWeb._defauts_obligatoires(_base)
+        _canal_defaut = _defauts["canal"]
+        _action_absence = _defauts["action_photographe"]
+        if not _canal_defaut and not _action_absence:
+            return _evenements
+
+        def _normaliser(_evenement: EvenementSuivi) -> EvenementSuivi:
+            _canal = _evenement.canal or _canal_defaut
+            _canal2 = _evenement.canal2 or _canal_defaut
+            _action_public = _evenement.action_public
+            if _action_public == _action_absence:
+                _action_public = None
+            _action_photographe = _evenement.action_photographe
+            if _action_photographe == _action_absence:
+                _action_photographe = None
+            return replace(
+                _evenement,
+                canal=_canal,
+                canal2=_canal2,
+                action_public=_action_public,
+                action_photographe=_action_photographe,
+            )
+
+        return [_normaliser(_evenement) for _evenement in _evenements]
 
     def _obtenir_annees(self, _evenements: list[EvenementSuivi]) -> set[int]:
         """Retourne l'ensemble des années présentes dans les événements."""
@@ -2487,6 +2625,7 @@ class ApplicationWeb:
         _base = self._ouvrir_base()
         try:
             _contexte = self._contexte_page(_requete)
+            _contexte["defauts"] = self._defauts_obligatoires(_base)
             _contexte["valeurs"] = _valeurs
             _contexte["erreurs"] = _erreurs
             if _identifiant is not None:
@@ -2512,13 +2651,17 @@ class ApplicationWeb:
             _requete, "saisie.html", _contexte, status_code=400
         )
 
-    def _valeurs_depuis_evenement(self, _evenement: EvenementSuivi) -> dict[str, str]:
+    def _valeurs_depuis_evenement(
+        self, _evenement: EvenementSuivi, _defauts: dict[str, str]
+    ) -> dict[str, str]:
         """Prépare les valeurs du formulaire à partir d'un événement.
 
         Les clés ``personne``, ``prestation`` et ``detail_prestation``
         ne s'affichent pas (111) : elles portent les valeurs stockées
         jusqu'à :meth:`_construire_evenement`, qui les réenregistre
-        telles quelles.
+        telles quelles. Une valeur de parcours absente de
+        l'événement stocké présente la valeur obligatoire par défaut
+        (133) : la valeur stockée prime.
         """
         return {
             "date": _evenement.date.isoformat(),
@@ -2526,13 +2669,15 @@ class ApplicationWeb:
             "dossier": (
                 str(_evenement.dossier_id) if _evenement.dossier_id else ""
             ),
-            "action_public": _evenement.action_public or "",
-            "canal": _evenement.canal or "",
-            "provenance": _evenement.provenance or "",
+            "action_public": _evenement.action_public
+            or _defauts["action_public"],
+            "canal": _evenement.canal or _defauts["canal"],
+            "provenance": _evenement.provenance or _defauts["provenance"],
             "prestation": _evenement.prestation or "",
             "detail_prestation": _evenement.detail_prestation or "",
-            "action_photographe": _evenement.action_photographe or "",
-            "canal2": _evenement.canal2 or "",
+            "action_photographe": _evenement.action_photographe
+            or _defauts["action_photographe"],
+            "canal2": _evenement.canal2 or _defauts["canal2"],
             "commentaire": _evenement.commentaire or "",
         }
 

@@ -204,7 +204,7 @@ personne + une prestation + les événements qui en découlent).</p>
 <tbody>
 <tr>
 <td>Personne</td>
-<td>nom, téléphone, email, statut (prospect ou client)</td>
+<td>nom, téléphone, email, statut (« prospect » par défaut, prospect ou client)</td>
 </tr>
 <tr>
 <td>Prestation</td>
@@ -212,13 +212,17 @@ personne + une prestation + les événements qui en découlent).</p>
 </tr>
 <tr>
 <td>Premier événement (obligatoire)</td>
-<td>date (le jour même par défaut), action du contact (« Demande » par défaut), canal, provenance, action de la photographe, canal de réponse, commentaire</td>
+<td>date (le jour même par défaut), action du contact (« Demande » par défaut), canal (« canal non défini » par défaut), provenance (« provenance non définie » par défaut), action de la photographe (« action non définie » par défaut), canal de réponse (« canal non défini » par défaut), commentaire</td>
 </tr>
 </tbody>
 </table>
 <p>Points importants :</p>
 <ul>
-<li><strong>Personne</strong> : le champ propose les noms déjà connus pendant la frappe ;
+<li><strong>Personne</strong> : le champ <strong>Statut</strong> est présélectionné sur
+  <strong>« prospect »</strong> et ne propose plus de choix vide « — » : enregistrez
+  sans y toucher pour une nouvelle personne à suivre comme prospect,
+  choisissez « client » si elle l'est déjà. Le champ propose les noms
+  déjà connus pendant la frappe ;
   dès que le nom correspond à une personne connue (même sans les accents
   ni les majuscules), son <strong>téléphone</strong>, son <strong>email</strong> et son <strong>statut</strong>
   (prospect ou client, selon son parcours) remontent automatiquement
@@ -231,9 +235,17 @@ personne + une prestation + les événements qui en découlent).</p>
 <li><strong>Prestation</strong> : une seule liste propose les prestations existantes,
   chacune affichée « <strong>Nom — Détails</strong> » (ex. « Séance — Grossesse »)
   ou par son nom seul quand elle n'a pas de détail (ex. « Mariage »).
-  Une prestation absente se crée depuis la page « Listes » ;</li>
+  Elle est présélectionnée sur <strong>« prestation non définie »</strong> (la
+  valeur obligatoire, voir plus bas) : c'est le choix à conserver
+  quand la prestation n'est pas encore connue. Une prestation absente
+  se crée depuis la page « Listes » ;</li>
 <li><strong>Premier événement obligatoire</strong> : la date est pré-remplie avec le jour
-  même et l'action du contact avec « Demande » ;</li>
+  même et l'action du contact avec « Demande » ; les listes du parcours
+  (canaux, provenance, action de la photographe) sont présélectionnées
+  sur leur valeur obligatoire — « canal non défini »,
+  « provenance non définie », « action non définie » — au lieu du
+  tiret « — » : enregistrez sans y toucher et l'absence de
+  renseignement est déjà la bonne valeur ;</li>
 <li><strong>Validation</strong> : si un champ obligatoire manque ou si la date est incorrecte,
   la création est refusée avec un message explicatif et <strong>la saisie est
   intégralement conservée</strong> : rien n'est perdu.</li>
@@ -310,11 +322,14 @@ n'est rattaché à aucun dossier, il ramène à la liste des dossiers.
 Pour <strong>ajouter un événement</strong>, il ramène à l'écran du dossier depuis
 lequel le formulaire a été ouvert.</p>
 <p>Le bouton « <strong>Tout effacer</strong> », sous le bouton d'enregistrement, ne
-quitte pas le formulaire : il vide d'un clic les champs de la demande
-et de la réponse — <strong>Action du contact</strong>, <strong>Canal du contact</strong>,
-<strong>Provenance</strong>, <strong>Action de la photographe</strong>, <strong>Canal de réponse</strong> et
-<strong>Commentaire</strong> — sans toucher au reste. La date reste en place, et
-l'événement continue d'être rattaché à son dossier.</p>
+quitte pas le formulaire : il réinitialise d'un clic les champs de la
+demande et de la réponse — <strong>Action du contact</strong> (retour à
+« Demande »), <strong>Canal du contact</strong> et <strong>Canal de réponse</strong> (retour à
+« canal non défini »), <strong>Provenance</strong> (retour à
+« provenance non définie »), <strong>Action de la photographe</strong> (retour à
+« action non définie »), et <strong>Commentaire</strong> (vidé) — sans toucher
+au reste. La date reste en place, et l'événement continue d'être
+rattaché à son dossier.</p>
 <p>Un dossier se ferme de quatre façons : un <strong>Refus</strong> du contact, une
 <strong>Confirmation</strong> ou un <strong>Paiement</strong> de la photographe (toutes trois
 automatiques à l'enregistrement de l'événement), ou un <strong>Ghost</strong> manuel.</p>
@@ -620,9 +635,12 @@ n'a pas de détail) et <strong>Utilisée par</strong> (événements et dossiers)
   comme le crayon des dossiers, ouvre <strong>un écran de correction</strong> pour
   le <strong>nom et le détail</strong> de la prestation sélectionnée, cette ligne
   seulement — les autres prestations ne changent pas. « Fermer » et
-  « Annuler » ramènent à la page « Listes ». Corriger le détail en
-  « non défini » supprime le détail ; la correction est refusée si la
-  prestation cible existe déjà ;</li>
+  « Annuler » ramènent à la page « Listes ». <strong>Laisser la zone
+  « Détail » vide</strong> (ou y saisir « non défini ») supprime le détail.
+  Si la prestation cible existe déjà — par exemple le même nom sans
+  détail, même retiré —, la correction <strong>fusionne</strong> : ses dossiers et
+  événements migrent vers la cible, la cible est réactivée si besoin
+  et l'ancienne ligne disparaît ;</li>
 <li><strong>Retirer</strong> : la prestation disparaît des listes — <strong>sauf si des
   événements ou des dossiers l'utilisent encore</strong> : dans ce cas le
   retrait est refusé et un message indique le nombre d'utilisations.
@@ -650,19 +668,19 @@ dossiers), pour décider en connaissance de cause.</p>
 </tr>
 <tr>
 <td>Prestations</td>
-<td>non définie</td>
+<td>prestation non définie</td>
 </tr>
 <tr>
 <td>Actions</td>
-<td>non définie</td>
+<td>action non définie</td>
 </tr>
 <tr>
 <td>Canaux</td>
-<td>non défini</td>
+<td>canal non défini</td>
 </tr>
 <tr>
 <td>Provenances</td>
-<td>non définie</td>
+<td>provenance non définie</td>
 </tr>
 </tbody>
 </table>
@@ -676,6 +694,24 @@ des formulaires) :</p>
 <li>elles sont <strong>toujours présentes</strong> dans leurs listes, même sur une base
   toute neuve, et ne peuvent pas être retirées — même si aucun événement
   ne les utilise ;</li>
+<li>quand une liste ne porte qu'une seule valeur obligatoire, elle est
+  <strong>présélectionnée par défaut</strong> dans les formulaires (création et
+  modification de dossier, création et modification d'événement) à la
+  place du tiret « — », qui disparaît de ces listes. Enregistrer sans
+  y toucher stocke cette valeur : elle vaut « absence de
+  renseignement ». L'<strong>Action du contact</strong> fait exception avec
+  « Demande » par défaut, et le <strong>Statut</strong> présente
+  <strong>« prospect »</strong> par défaut à la création d'un dossier ; seul le
+  formulaire de modification d'un dossier garde son tiret « — » sur le
+  statut (le vide y signifie « ne pas toucher au statut ») ;</li>
+<li>à la première ouverture de la base après cette mise à jour, les
+  anciens noms (« non définie », « non défini ») sont <strong>renommés
+  automatiquement</strong> sur les nouveaux (« prestation non définie »,
+  « action non définie », « canal non défini »,
+  « provenance non définie ») et l'ancien tiret « - » des actions est
+  <strong>fusionné</strong> dans « action non définie » : vos événements passés le
+  portent désormais. Un renommage que vous avez fait vous-même reste
+  en place ;</li>
 <li>vous pouvez <strong>les renommer</strong> librement : les indicateurs, le passage
   client et les étiquettes colorées continuent de fonctionner avec le
   nouveau nom. Seule exception : le détail « <strong>non défini</strong> », qui

@@ -318,15 +318,20 @@ class ReferentielRepository:
         _nouveau_nom: str,
         _nouveau_detail: str | None,
     ) -> bool:
-        """Corrige le nom et le détail d'une prestation (125).
+        """Corrige le nom et le détail d'une prestation (125, 133).
 
         Seule la ligne du couple visé est modifiée : les autres
         prestations portant le même nom ou le même détail ne changent
-        pas. La correction est refusée si la prestation cible existe
-        déjà (collision de l'index unique des couples).
+        pas. Quand le couple cible existe déjà — actif ou retiré —, la
+        correction est une **fusion** : les dossiers et événements du
+        couple source migrent vers le couple cible, la cible est
+        réactivée si besoin et la ligne source disparaît. Fusionner
+        la prestation obligatoire dans une autre est refusé : son
+        identité suivie ne doit pas disparaître.
 
-        :returns: True si la prestation a été corrigée, False si elle
-            est introuvable ou si la cible existe déjà.
+        :returns: True si la prestation a été corrigée (ou fusionnée),
+            False si elle est introuvable, si la source est la
+            prestation obligatoire ou si la correction est sans effet.
         """
         _nom = _nom.strip()
         _detail = normaliser_detail(_detail)
@@ -334,16 +339,66 @@ class ReferentielRepository:
         _nouveau_detail = normaliser_detail(_nouveau_detail)
         if not _nom or not _nouveau_nom:
             return False
-        if (_nouveau_nom, _nouveau_detail) != (_nom, _detail) and (
-            self.identifier_couple(_nouveau_nom, _nouveau_detail) is not None
-        ):
-            return False
+        if (_nouveau_nom, _nouveau_detail) == (_nom, _detail):
+            # Sans changement : la ligne existe, la correction n'a
+            # rien à faire.
+            return (
+                self.identifier_couple(_nom, _detail) is not None
+            )
+        _id_cible = self.identifier_couple(_nouveau_nom, _nouveau_detail)
+        if _id_cible is not None:
+            return self._fusionner_prestation(
+                self.identifier_couple(_nom, _detail), _id_cible
+            )
         _curseur = self._base.connexion.execute(
             "UPDATE prestation SET nom = ?, detail = ? "
             "WHERE nom = ? AND COALESCE(detail, '') = COALESCE(?, '')",
             (_nouveau_nom, _nouveau_detail, _nom, _detail or ""),
         )
         return bool(_curseur.rowcount)
+
+    def _fusionner_prestation(
+        self, _id_source: int | None, _id_cible: int
+    ) -> bool:
+        """Fusionne le couple source dans le couple cible (133).
+
+        Les dossiers et événements référencés par la source migrent
+        vers la cible, la cible est réactivée si elle était retirée,
+        puis la ligne source disparaît.
+        """
+        if _id_source is None or _id_source == _id_cible:
+            return False
+        # La prestation obligatoire ne fusionne pas : son identité
+        # suivie (117) doit rester une ligne à elle seule.
+        _ligne = self._base.connexion.execute(
+            "SELECT nom, detail FROM prestation WHERE id = ?",
+            (_id_source,),
+        ).fetchone()
+        if _ligne is None:
+            return False
+        if self.est_obligatoire(
+            "prestation",
+            libelle_couple(_ligne["nom"], _ligne["detail"]),
+        ):
+            return False
+        self._base.connexion.execute(
+            "UPDATE dossier SET prestation_id = ? WHERE prestation_id = ?",
+            (_id_cible, _id_source),
+        )
+        self._base.connexion.execute(
+            "UPDATE suivi_activite SET prestation_id = ? "
+            "WHERE prestation_id = ?",
+            (_id_cible, _id_source),
+        )
+        self._base.connexion.execute(
+            "UPDATE prestation SET actif = 1 WHERE id = ? AND actif = 0",
+            (_id_cible,),
+        )
+        self._base.connexion.execute(
+            "DELETE FROM prestation WHERE id = ?",
+            (_id_source,),
+        )
+        return True
 
     def retirer_prestation(self, _nom: str, _detail: str | None) -> bool:
         """Retire une prestation : la ligne du couple seul (125).
@@ -496,6 +551,37 @@ class ReferentielRepository:
             self._base.connexion, _table
         )
         return _identifiant in frozenset(_suivis.values())
+
+    def nom_obligatoire(self, _table: str, _role: str) -> str | None:
+        """Nom courant d'une valeur obligatoire, résolu par identité (133).
+
+        L'identité suivie dans ``parametre`` (117) prime sur le nom : un
+        renommage ultérieur de la valeur obligatoire est suivi. Pour
+        ``prestation``, le libellé calculé du couple est retourné.
+
+        :returns: le nom courant, ou None si le rôle n'est pas suivi
+            (base non amorcée) ou si la ligne a disparu.
+        """
+        if _table not in TABLES_REFERENTIELLES:
+            raise ValueError(f"Table de référence inconnue : {_table}")
+        _identifiant = obligatoires.lire_identifiant(
+            self._base.connexion, _table, _role
+        )
+        if _identifiant is None:
+            return None
+        if _table == "prestation":
+            _ligne = self._base.connexion.execute(
+                "SELECT nom, detail FROM prestation WHERE id = ?",
+                (_identifiant,),
+            ).fetchone()
+            if _ligne is None:
+                return None
+            return libelle_couple(_ligne["nom"], _ligne["detail"])
+        _ligne = self._base.connexion.execute(
+            f"SELECT nom FROM {_table} WHERE id = ?",  # noqa: S608 - table listée blanche
+            (_identifiant,),
+        ).fetchone()
+        return _ligne["nom"] if _ligne else None
 
     def retirer(self, _table: str, _valeur: str) -> bool:
         """Retire une valeur des listes (sans toucher aux événements).

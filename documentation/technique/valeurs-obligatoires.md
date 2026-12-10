@@ -14,16 +14,21 @@ Il est défini une seule fois, dans `src/kpi/bdd/obligatoires.py`
 |---|---|---|
 | `statut_contact` | `statut_client` | client |
 | `statut_contact` | `statut_prospect` | prospect |
-| `prestation` | `prestation_non_definie` | non définie (couple sans détail) |
-| `action` | `action_non_definie` | non définie (action contact **et** photographe) |
-| `canal` | `canal_non_defini` | non défini |
-| `provenance` | `provenance_non_definie` | non définie |
+| `prestation` | `prestation_non_definie` | prestation non définie (couple sans détail) |
+| `action` | `action_non_definie` | action non définie (action contact **et** photographe) |
+| `canal` | `canal_non_defini` | canal non défini |
+| `provenance` | `provenance_non_definie` | provenance non définie |
 
 - « client » et « prospect » sont attendus par le cycle de vie des
   prospects (passage client définitif) et par le moteur de calcul des KPI
   (nombre de prospects, taux de conversion).
-- Les valeurs « non définie » / « non défini » expriment l'absence de
-  renseignement dans chaque liste.
+- Les valeurs préfixées « prestation non définie », « action non
+  définie », « canal non défini » et « provenance non définie »
+  expriment l'absence de renseignement dans chaque liste ; le préfixe
+  du référentiel les distingue à l'œil dans les listes déroulantes
+  (133). Les bases existantes sont migrées à l'ouverture : seules les
+  valeurs portant encore l'ancien nom (« non défini(e) ») sont
+  renommées, un renommage libre reste en place.
 
 ### 🧩 Le cas particulier du détail « non défini » (125)
 
@@ -143,6 +148,61 @@ explicitement (`RoleObligatoireManquantError`) : aucune valeur n'est
 substituée silencieusement. L'amorçage au prochain démarrage répare la
 base.
 
+## 🖋️ Valeur obligatoire unique : défaut des listes de saisie (133)
+
+Quand un référentiel ne porte **qu'une seule** valeur obligatoire
+(prestation, canal, provenance, action), elle est **présélectionnée
+par défaut** dans les listes des formulaires de dossier (« + Dossier »,
+modification) et d'événement (ajout, modification, ré-affichage après
+erreur) : l'option vide « — » disparaît de ces listes, et
+l'enregistrement stocke la valeur explicitement (plus de colonne NULL
+silencieuse pour ces champs). Le **Statut** garde « — » (deux valeurs
+obligatoires) et l'**Action du contact** fait exception avec
+« Demande » — retenu par nom actif, sans suivi d'identité : si cette
+valeur est absente ou inactive, le champ retombe sur l'option vide.
+
+```mermaid
+flowchart LR
+    A["🔐 Valeur obligatoire unique<br/>résolue par identité"] --> B["📋 Défaut du formulaire<br/>_defauts_obligatoires"]
+    B --> C["🖊️ Liste présélectionnée<br/>data-defaut + sans « — »"]
+    C --> D["💾 Enregistrement explicite<br/>colonne renseignée"]
+    B --> E["📊 KPI : NULL et « canal non défini »<br/>regroupés sous le nom courant"]
+```
+
+Points d'implémentation :
+
+- `ReferentielRepository.nom_obligatoire(table, rôle)` lit le **nom
+  courant** de la valeur obligatoire depuis son identité suivie (le
+  libellé calculé du couple pour la prestation) : un renommage est
+  suivi partout, y compris dans les `data-defaut` des gabarits ;
+- `ApplicationWeb._defauts_obligatoires(base)` compose le dictionnaire
+  champ → défaut des quatre formulaires ;
+- `ApplicationWeb._normaliser_defauts(base, valeurs)` replie un POST
+  vide (forgé) sur la valeur obligatoire, avant toute validation ;
+- « Tout effacer » (`saisie.html`) restaure les défauts portés par
+  l'attribut `data-defaut` de chaque liste ;
+- `ApplicationWeb._normaliser_evenements_kpi(base, événements)`
+  aligne l'absence de canal (NULL) sur le nom courant de la valeur
+  obligatoire avant le calcul des indicateurs : l'étiquette
+  « (vide) » n'apparaît plus pour les canaux dans les tableaux KPI.
+  Elle neutralise aussi une action portant la valeur obligatoire en
+  absence (`None`) : les règles métier (demandes, réponses, ghosting)
+  la traitent comme l'absence d'action, rôle historique du tiret
+  « - » du classeur d'origine. Le repli « (vide) » et « - » du moteur
+  reste valable pour un appel direct des indicateurs avec des
+  données brutes ;
+- à l'ouverture de la base, `amorcer` migre l'état historique
+  (133) : une valeur obligatoire portant encore son ancien nom
+  (`ANCIENS_NOMS`, « non défini(e) ») est renommée sur le nom courant
+  du catalogue — un renommage libre de l'utilisatrice est respecté —
+  et `_fusionner_tiret_action` fusionne les lignes d'action
+  « — » / « - » dans « action non définie » (événements re-pointés,
+  lignes supprimées, passe idempotente) ;
+- le Statut de « + Dossier » présente « prospect » par défaut
+  (résolu par identité) ; la modification d'un dossier normalise
+  uniquement la prestation : un statut vide y signifie « ne pas
+  toucher au statut ».
+
 ## 🔁 Interactions avec les autres mécanismes
 
 | Mécanisme | Interaction |
@@ -161,4 +221,12 @@ base.
 - `tests/test_calculs_kpi.py` : comptage des prospects après renommage
   du statut ;
 - `tests/test_web.py` : refus de retrait côté page Listes, badge
-  « obligatoire », badges de cartes après renommage.
+  « obligatoire », badges de cartes après renommage ;
+- `tests/test_bdd.py` (`TestNomObligatoire`,
+  `TestMigrationNomsObligatoires133`, `TestFusionTiretAction133`) et
+  `tests/test_web.py` (`TestDefautsObligatoiresSaisie`) : nom courant
+  après renommage, migration des anciens noms et du tiret, renommage
+  libre respecté, défauts affichés sur les quatre écrans, valeur
+  stockée prime, stockage explicite, repli sans défaut quand
+  « Demande » est inactive, normalisation KPI des canaux et de
+  l'action obligatoire.

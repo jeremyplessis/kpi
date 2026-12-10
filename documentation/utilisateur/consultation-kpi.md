@@ -51,6 +51,12 @@ l'indicateur concerné, en conservant les filtres de période actifs.
 | **Nombre de conversions** | Les « Confirmation » envoyées par la photographe | année, statut, canal |
 | **Taux de conversion** | Le pourcentage de demandes non ghostées (le contact a répondu) qui se sont conclues par une « Confirmation » dans la période | année, statut, canal — avec demandes et confirmations |
 
+> 💡 Les regroupements par canal utilisent la valeur obligatoire
+> « canal non défini » : un événement sans canal y est compté avec
+> ceux qui le portent explicitement, jamais sous une étiquette
+> « (vide) ». Une action « action non définie » (ou l'ancien tiret
+> « - ») compte comme l'absence d'action : ni demande, ni réponse.
+
 ## 📅 Filtrer par période
 
 Le formulaire en haut de la page permet de restreindre l'affichage à
