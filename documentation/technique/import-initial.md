@@ -38,6 +38,14 @@ Points importants :
   de critère de départage dans le tableau des résultats, sans être affiché ;
 - une valeur absente des listes (par exemple une action saisie librement)
   est ajoutée au référentiel plutôt que perdue ;
+- la prestation de chaque événement est le **couple (nom, détail)** :
+  un couple absent du référentiel est créé automatiquement, et la
+  colonne « DetailPrestation » de l'onglet `Listes` est ignorée (98 :
+  le détail fait partie de la prestation) ;
+- les événements ne portent pas de statut (98) : la colonne statut du
+  classeur alimente le **statut stocké de chaque personne** (le
+  dernier statut non vide de ses lignes — « client » si la personne
+  est devenue cliente pendant l'import par le cycle de vie) ;
 - les dates manifestement erronées (par exemple une ligne datée de 2009)
   sont conservées telles quelles et signalées par un avertissement ;
 - les relevés GA d'un mois déjà en base sont remplacés, jamais cumulés :

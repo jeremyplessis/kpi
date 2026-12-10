@@ -51,6 +51,13 @@ l'indicateur concerné, en conservant les filtres de période actifs.
 | **Nombre de conversions** | Les « Confirmation » envoyées par la photographe | année, statut, canal |
 | **Taux de conversion** | Le pourcentage de demandes non ghostées (le contact a répondu) qui se sont conclues par une « Confirmation » dans la période | année, statut, canal — avec demandes et confirmations |
 
+> 💡 Les regroupements par canal utilisent la valeur obligatoire
+> « canal non défini » : un événement sans canal y est compté avec
+> ceux qui le portent explicitement, jamais sous une étiquette
+> « (vide) ». Les actions obligatoires « Demande » (contact) et
+> « Réponse » (photographe, neutre pour les indicateurs) sont des
+> actions pleines : une « Demande » compte comme une demande.
+
 ## 📅 Filtrer par période
 
 Le formulaire en haut de la page permet de restreindre l'affichage à
@@ -85,7 +92,10 @@ nombre de réponses et taux pour chaque mois, plus un graphique combiné
 
 ### 💼 Taux de conversion
 
-La page du « Taux de conversion » détaille, par année, statut et canal :
+La page du « Taux de conversion » détaille, par année, statut et canal
+(le **statut** est celui de la personne — prospect ou client —, tel
+qu'affiché sur ses dossiers ; une personne sans statut compte comme
+« prospect ») :
 le nombre de **demandes non ghostées** (le contact a répondu) et le nombre
 de **confirmations** conclues dans la période, d'où est recalculé le taux.
 La carte du tableau de bord affiche le taux global de la période, calculé

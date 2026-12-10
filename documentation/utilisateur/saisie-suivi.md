@@ -15,109 +15,576 @@ puis ouvre automatiquement votre navigateur sur l'écran de saisie.
   sur Internet.
 - Pour arrêter l'application : fermez la fenêtre du Terminal.
 
+### 🧭 L'en-tête de chaque page
+
+Chaque page porte le même en-tête : le titre **Suivi d'activité**, suivi du
+numéro de version entre parenthèses — par exemple
+`(v1.2.3 - changements · documentation)`. Deux liens y sont attachés :
+
+- **changements** ouvre la liste des nouveautés de chaque version (le
+  `CHANGELOG.md` du projet), dans un nouvel onglet ;
+- **documentation** ouvre la table des matières de cette documentation
+  utilisateur, dans un nouvel onglet également.
+
+> **Exemple concret** : après une mise à jour, cliquez sur « changements »
+> pour découvrir les nouveautés ; en cas de doute sur une manipulation,
+> « documentation » vous ramène au bon guide sans chercher.
+
 > 💡 **Sauvegarde** : pour sauvegarder vos données, il suffit de copier le fichier
 > `kpi.sqlite3` (à la racine du projet) — il contient tout le suivi.
 
-## ✍️ Saisir un événement
+## ✍️ Le suivi, organisé par dossier
 
 **Parcours de saisie, étape par étape** :
 
 ```mermaid
 flowchart TD
-    A["🏠 Double-clic sur KPI.command<br/>le navigateur s'ouvre sur la saisie"] --> B["👀 Voir les derniers événements"]
-    B --> C["➕ Cliquer sur « Ajouter un événement »"]
-    C --> D["📝 Remplir le formulaire<br/>(3 groupes : qui et quand,<br/>la demande, la réponse)"]
+    A["🏠 Double-clic sur KPI.command<br/>le navigateur s'ouvre sur les dossiers"] --> B["👀 Voir la liste des dossiers"]
+    B --> C["➕ Cliquer sur « + Dossier »"]
+    C --> D["📝 Renseigner personne,<br/>prestation, premier événement"]
     D --> E{"Tout est correct ?"}
     E -- "non" --> F["⚠️ Message d'erreur<br/>la saisie est conservée"]
     F --> D
-    E -- "oui" --> G["💾 Enregistrer"]
-    G --> H["✅ Événement ajouté en haut de la liste<br/>le nom de la personne est conservé"]
-    H --> I{"Autre événement pour<br/>la même personne ?"}
-    I -- "oui" --> C
-    I -- "non" --> J["👤 « nouvelle personne »<br/>ou « Fermer » le formulaire"]
+    E -- "oui" --> G["💾 Créer le dossier"]
+    G --> H["📂 Écran du dossier :<br/>personne, prestation, événements"]
+    H --> I{"Autre événement<br/>pour ce dossier ?"}
+    I -- "oui" --> J["➕ « Ajouter un événement »"]
+    J --> H
+    I -- "non" --> K["← Retour à la liste des dossiers"]
 ```
 
 > **Exemple concret** : Léa, contactée via Instagram, demande un devis pour un
-> mariage en juin. Cliquez sur « Ajouter un événement », laissez la date du jour,
-> tapez « Léa » dans le champ personne (elle est créée automatiquement), choisissez
-> « prospect », puis dans « La demande » : prestation « Mariage », action du contact
-> « Demande », canal « instagram », provenance « Instagram ». Enregistrez : la ligne
-> apparaît en haut des derniers événements. Le champ personne reste pré-rempli sur
-> « Léa » : quand elle vous répond, ajoutez directement un deuxième événement.
+> mariage en juin. Cliquez sur « + Dossier » : tapez « Léa » dans le champ
+> personne (elle est créée automatiquement avec son téléphone), choisissez
+> « prospect », puis prestation « Mariage » et détail « Famille ». Le premier
+> événement est pré-rempli : action « Demande », canal « instagram », provenance
+> « Instagram ». Créez le dossier : vous arrivez sur son écran, prêt à suivre
+> la demande de bout en bout. Quand elle vous répond, cliquez simplement sur
+> « Ajouter un événement » : Léa et sa prestation « Mariage — Famille »
+> sont celles du dossier, l'événement le rejoint automatiquement.
 
-L'écran se présente autour de la liste des **Derniers événements**, qui occupe toute
-la largeur par défaut. Le formulaire de saisie est **masqué** : un bouton
-« + Ajouter un événement » en haut de la liste l'affiche (la page se réorganise alors
-en deux colonnes). Un lien « Fermer » permet de le masquer à nouveau. Après un
-enregistrement, le formulaire reste visible pour enchaîner la saisie du même dossier.
-Il est organisé en trois groupes :
+L'écran « **Dossiers** » (le premier onglet de la navigation, anciennement
+« Evénements ») affiche la **liste des dossiers** : c'est votre tableau
+de bord du suivi. Chaque dossier est le fil conducteur d'une demande (une
+personne + une prestation + les événements qui en découlent).
 
-| Groupe | Champs |
+## ➕ Créer un dossier
+
+Le bouton « **+ Dossier** » ouvre un formulaire en trois blocs :
+
+| Bloc | Champs |
 |---|---|
-| Qui et quand | date (pré-remplie avec le jour même), personne, statut |
-| La demande | prestation, détail, action du contact, canal, provenance |
-| La réponse de la photographe | action, canal de réponse, commentaire |
+| Personne | nom, téléphone, email, statut (« prospect » par défaut, prospect ou client) |
+| Prestation | nom (ex. Mariage, Séance), détail (ex. Famille, Nouveau-né) |
+| Premier événement (obligatoire) | date (le jour même par défaut), action du contact (« Demande » par défaut), canal (« canal non défini » par défaut), provenance (« provenance non définie » par défaut), action de la photographe (« Réponse » par défaut), canal de réponse (« canal non défini » par défaut), commentaire |
 
 Points importants :
 
-- **Personne** : le champ propose les noms déjà connus pendant la frappe ; un nom
-  absent de la liste est créé automatiquement, aucune manipulation séparée n'est
-  nécessaire ;
-- **Listes déroulantes** : elles sont modifiables à tout moment via le lien
-  « Listes » dans la barre de navigation (voir ci-dessous) ;
-- **Enregistrement** : après un enregistrement, le formulaire se réinitialise mais
-  **garde le nom de la personne** : pour saisir plusieurs événements concernant le
-  même contact, on enchaîne sans retaper le nom. Un lien « nouvelle personne »
-  réinitialise ce nom ;
+- **Personne** : le champ **Statut** est présélectionné sur
+  **« prospect »** et ne propose plus de choix vide « — » : enregistrez
+  sans y toucher pour une nouvelle personne à suivre comme prospect,
+  choisissez « client » si elle l'est déjà. Le champ propose les noms
+  déjà connus pendant la frappe ;
+  dès que le nom correspond à une personne connue (même sans les accents
+  ni les majuscules), son **téléphone**, son **email** et son **statut**
+  (prospect ou client, selon son parcours) remontent automatiquement
+  dans les champs — plus besoin de les chercher ailleurs. Les champs
+  restent modifiables : un téléphone ou un email corrigé met à jour la
+  fiche à l'enregistrement, un champ laissé vide ne change rien. Un nom
+  inconnu est créé automatiquement avec le téléphone et l'email saisis ;
+  un téléphone déjà porté par un autre contact est refusé avec un
+  message ;
+- **Prestation** : une seule liste propose les prestations existantes,
+  chacune affichée « **Nom — Détails** » (ex. « Séance — Grossesse »)
+  ou par son nom seul quand elle n'a pas de détail (ex. « Mariage »).
+  Elle est présélectionnée sur **« prestation non définie »** (la
+  valeur obligatoire, voir plus bas) : c'est le choix à conserver
+  quand la prestation n'est pas encore connue. Une prestation absente
+  peut **se saisir directement** (voir « Listes saisissables »
+  ci-dessous) ;
+- **Premier événement obligatoire** : la date est pré-remplie avec le jour
+  même, l'action du contact avec « Demande » et l'action de la
+  photographe avec « Réponse » ; les listes du parcours (canaux,
+  provenance) sont présélectionnées sur leur valeur obligatoire —
+  « canal non défini », « provenance non définie » — au lieu du
+  tiret « — » : enregistrez sans y toucher et chaque liste porte déjà
+  sa valeur par défaut ;
 - **Validation** : si un champ obligatoire manque ou si la date est incorrecte,
-  l'enregistrement est refusé avec un message explicatif et **la saisie est
-  intégralement conservée** : rien n'est perdu, on corrige et on enregistre à
-  nouveau.
+  la création est refusée avec un message explicatif et **la saisie est
+  intégralement conservée** : rien n'est perdu.
 
-## 📋 Les derniers événements
+À la création, vous arrivez directement sur **l'écran du dossier**.
 
-Le tableau affiche les interactions les plus récentes **en premier** (tri par date
-décroissante). La liste est **paginée** (10 événements par page) avec des liens
-« Précédent » / « Suivant » en dessous du tableau.
+### ✍️ Listes saisissables
 
-Chaque ligne propose, en première colonne à gauche :
+Toutes les listes des formulaires — **Prestation** des dossiers,
+**Action du contact**, **Canal du contact**, **Provenance**, **Action
+de la photographe** et **Canal de réponse** — fonctionnent comme le
+champ « Personne - Nom » : elles proposent les valeurs connues pendant
+la frappe, **et une valeur absente se saisit directement**, sans
+passer par la page « Listes ».
 
-- **Modifier** : ré-ouvre le formulaire pré-rempli avec les valeurs de l'événement,
-  avec un bouton « Enregistrer la correction » ;
-- **Supprimer** : affiche d'abord un écran de confirmation (date et personne
-  concernées), car la suppression est définitive.
+À l'enregistrement, la valeur saisie est :
 
-La colonne **Commentaire** revient à la ligne automatiquement, même les mots très
-longs (URL) ; de plus, un survol de la souris affiche le commentaire intégral dans
-une infobulle.
+1. **reconnue** si elle existe déjà, même sans les majuscules ni les
+   accents — « INSTAGRAM » réutilise « instagram » déjà enregistré,
+   sans créer de doublon ;
+2. **réactivée** si elle avait été retirée de la liste depuis la page
+   « Listes » — la resaisir la fait revenir dans les suggestions ;
+3. **créée** sinon, et immédiatement disponible dans la page
+   « Listes » et dans les suggestions des autres formulaires.
 
-### 🔎 Filtrer et trier
+> 📝 **Exemples** — Un contact arrive par un canal inconnu ? Tapez
+> « Snapchat » dans « Canal du contact » et enregistrez : le canal est
+> créé. Une prestation inédite ? Tapez « Shooting — Plage » dans
+> « Prestation » : le couple (« Shooting », « Plage ») est créé et
+> posé sur le dossier.
 
-- une barre de filtres au-dessus du tableau permet de ne garder que les lignes
-  correspondant à un texte : personne, statut, action du contact, canal, réponse de
-  la photographe, commentaire. La recherche ne tient pas compte de la casse ;
-  plusieurs filtres se combinent ; le lien « Effacer les filtres » remet la liste
-  à plat ;
-- chaque en-tête de colonne est un lien de tri : cliquer une fois trie par ordre
-  croissant, cliquer à nouveau inverse le sens (une flèche ▲ ou ▼ indique le tri
-  actif). Les filtres restent actifs quand on change de tri, et inversement.
+La page « Listes » reste utile pour **renommer** ou **retirer** des
+valeurs, et pour voir celles créées depuis les formulaires : elles y
+apparaissent immédiatement, actives.
+
+## 📂 L'écran d'un dossier
+
+L'écran d'un dossier récapitule tout ce qui concerne la demande :
+
+- la **personne** (nom, téléphone, email) et son **type** (prospect ou
+  client, affiché comme dans la liste en étiquette colorée 🟢 / 🟡, à côté
+  de l'étiquette « État »), la **prestation** et l'**état** du dossier
+  (Demande, RDV, Devis, Paiement… ou Refus, Confirmation, Ghost) ;
+- la **liste de ses événements**, du premier au dernier : **un clic
+  n'importe où sur la ligne** d'un événement ouvre sa correction (la
+  ligne est surlignée au survol pour le signaler), et l'**icône 🗑️** en
+  début de ligne supprime l'événement (avec écran de confirmation, la
+  suppression est définitive ; l'icône se surligne en jaune au survol,
+  comme la corbeille d'un dossier) ;
+- le bouton « **Ajouter un événement** » : le formulaire s'ouvre dans le
+  contexte de ce dossier — la personne et la prestation de l'événement
+  sont celles du dossier, l'événement le rejoint automatiquement ;
+- l'icône « **✏️** », à côté de la corbeille 🗑️ à droite du nom :
+  corrige les informations du dossier sans toucher aux événements
+  (voir ci-dessous) ;
+- le bouton « **Ghost 👻** » : ferme le dossier quand un contact ne répond
+  plus. Un dossier fermé affiche son motif et sa date ; lui ajouter un
+  événement le **réouvre** automatiquement ;
+- le lien « **← Tous les dossiers** » pour revenir à la liste.
+
+### ✍️ Le formulaire d'événement
+
+Que vous **ajoutiez** un événement ou **corrigiez** un événement existant
+(**clic sur sa ligne** dans la liste des événements du dossier), le
+formulaire occupe **toute la largeur
+de l'écran** pour une lecture plus confortable. En cas d'erreur
+d'enregistrement, le formulaire réapparaît à l'identique, avec la saisie
+conservée et les champs à corriger signalés.
+
+Le formulaire d'événement est **volontairement minimal** : il ne saisit
+que le parcours. Trois blocs seulement :
+
+- **Quand** — la date de l'événement (seul champ de ce bloc) ;
+- **La demande** — Action du contact, Canal du contact, Provenance ;
+- **La réponse de la photographe** — Action de la photographe, Canal de
+  réponse, Commentaire.
+
+La **personne** (nom, téléphone, email) et la **prestation** (nom et
+détail) ne s'y saisissent pas : elles sont portées par le **dossier**
+d'ouverture. L'ajout d'un événement n'est possible que depuis l'écran
+d'un dossier, et l'événement enregistré porte la personne et la
+prestation de ce dossier. La correction d'un événement ne peut donc ni
+changer sa personne, ni changer sa prestation : pour cela, corrigez le
+dossier (icône ✏️).
+
+> 📝 **Exemple** — Depuis le dossier de Justine (prestation
+> « Mariage — Samedi »), vous cliquez « Ajouter un événement »,
+> choisissez la date du 14/06/2026, l'action « Demande », le canal
+> « instagram » et enregistrez : l'événement rejoint le dossier de
+> Justine avec sa prestation « Mariage — Samedi », sans que rien de
+> tout cela n'ait à être ressaisi.
+
+Le formulaire ne comporte **pas de champ statut** : le type prospect ou
+client appartient à la personne (il se règle à la création du dossier ou
+par l'icône ✏️ du dossier), pas aux événements.
+
+Il ne comporte **pas non plus de champ dossier** : le rattachement d'un
+événement à son dossier ne se choisit pas. Depuis l'écran d'un dossier,
+l'événement rejoint ce dossier automatiquement — il n'existe plus de
+saisie « sans dossier » : ouvrez d'abord un dossier (bouton
+« + Dossier ») pour y ajouter des événements. La correction d'un
+événement ne change jamais son dossier : c'est une information figée.
+
+Le lien « **Fermer** », en haut à droite du formulaire, vous ramène
+d'où vous venez. Pour **corriger un événement** (ouvert par **clic sur sa
+ligne**), il ramène à **l'écran du dossier** et à sa liste
+d'événements, d'où la correction avait été ouverte ; si l'événement
+n'est rattaché à aucun dossier, il ramène à la liste des dossiers.
+Pour **ajouter un événement**, il ramène à l'écran du dossier depuis
+lequel le formulaire a été ouvert.
+
+Le bouton « **Tout effacer** », sous le bouton d'enregistrement, ne
+quitte pas le formulaire : il réinitialise d'un clic les champs de la
+demande et de la réponse — **Action du contact** (retour à
+« Demande »), **Canal du contact** et **Canal de réponse** (retour à
+« canal non défini »), **Provenance** (retour à
+« provenance non définie »), **Action de la photographe** (retour à
+« Réponse »), et **Commentaire** (vidé) — sans toucher
+au reste. La date reste en place, et l'événement continue d'être
+rattaché à son dossier.
+
+Un dossier se ferme de quatre façons : un **Refus** du contact, une
+**Confirmation** ou un **Paiement** de la photographe (toutes trois
+automatiques à l'enregistrement de l'événement), ou un **Ghost** manuel.
+
+### ✏️ Modifier les informations d'un dossier
+
+Deux accès identiques, sans toucher aux événements : l'icône « **✏️** »
+à côté de la corbeille 🗑️ à droite du nom dans l'écran d'un dossier,
+ou la même icône en haut à droite de chaque carte
+de la liste. Au survol (ou à la navigation clavier), l'icône se
+surligne en **bleu** pour bien montrer que vous visez la correction
+— et non l'ouverture du dossier. Le formulaire se pré-remplit
+avec les valeurs actuelles :
+
+| Bloc | Champs modifiables | Règles |
+|---|---|---|
+| Personne | téléphone, email, statut | le **nom est figé** (un dossier ne change pas de personne) ; un téléphone déjà porté par un autre contact est refusé ; une cliente ne peut pas redevenir « prospect » (définitif 🟢) |
+| Prestation | la prestation | une seule liste propose les prestations existantes, affichées « Nom — Détails » ou « Nom » seul ; la prestation du dossier est pré-sélectionnée ; une valeur absente se saisit directement (voir « Listes saisissables ») |
+
+À l'enregistrement, un bandeau « **Dossier modifié.** » s'affiche et
+la correction est immédiate : la carte de la liste, l'étiquette de
+statut et la ligne « prestation — détail » reflètent la correction,
+même si aucun événement ne porte ces valeurs. L'écran qui réapparaît
+dépend d'où vous veniez, comme pour « Annuler » (voir ci-dessous) :
+l'écran du dossier après l'icône ✏️ de son en-tête, ou la liste des
+dossiers après l'icône ✏️ d'une carte.
+
+Le lien « **Annuler** » (comme « Fermer ») vous ramène d'où vous
+venez : à l'écran du dossier si le formulaire a été ouvert par son
+icône ✏️, ou à la liste des dossiers si vous l'avez ouvert
+par l'icône ✏️ d'une carte — même après un enregistrement refusé qui
+réaffiche le formulaire.
+
+**Exemple concret** : le détail d'un dossier affiché « Famille » alors
+que la séance était en extérieur s'ouvre en un clic sur ✏️, se corrige
+en « Château » et s'enregistre — sans créer ni modifier le moindre
+événement.
+
+## 🔄 Le cycle de vie prospect → client (automatique)
+
+Dès qu'un dossier **aboutit à une prestation** — c'est-à-dire dès qu'il est
+fermé et contient un événement avec action de la photographe
+« Confirmation » ou « Paiement » — la personne passe **automatiquement**
+en statut « client ». Rien à saisir : l'étiquette 🟢 verte remplace la 🟡
+jaune sur ses dossiers, et sa **date de passage client** est inscrite avec
+la date de fermeture du dossier.
+
+**Exemple concret** : Léa (prospect) règle son acompte : vous enregistrez
+l'événement avec l'action de la photographe « Paiement ». Le dossier se
+ferme automatiquement (motif « Confirmation ») et Léa devient cliente,
+datée du jour du paiement.
+
+Ce passage est **définitif** : une cliente reste cliente, même si le
+dossier abouti est rouvert par un nouvel événement, et le formulaire de
+modification du dossier refuse de la faire revenir en « prospect ». La
+première date de passage client l'emporte toujours.
+
+**Les données existantes sont reprises automatiquement** : au démarrage de
+l'application, une passe vérifie les dossiers déjà enregistrés — les
+dossiers payés ou confirmés restés ouverts sont fermés, et leurs personnes
+passent en client. Cette passe ne modifie jamais ce qui a déjà été traité.
+
+> Un dossier fermé par **Refus** ou **Ghost**, sans Confirmation ni
+> Paiement, ne fait pas passer la personne en client : un refus ou un
+> contact perdu n'est pas une prestation aboutie.
+
+```mermaid
+flowchart LR
+    A["🟡 Prospect"] -->|"Dossier abouti<br/>(fermé + Confirmation ou Paiement)"| B["🟢 Client<br/>(définitif)"]
+    A -->|"Refus ou Ghost<br/>sans aboutissement"| C["🟡 Prospect"]
+    B -->|"Événement « prospect »<br/>ou dossier rouvert"| B
+```
+
+## 📋 La liste des dossiers
+
+Les dossiers sont **regroupés par date de dernier événement**, de la plus
+récente à la plus ancienne : chaque date s'affiche sous forme de titre suivi
+d'une ligne horizontale, puis des cartes de dossiers (4 à 5 par ligne selon la
+largeur de la fenêtre).
+La liste est **paginée par dates** (5 dates par page). La barre de
+pagination apparaît **en haut et en bas** de la liste : inutile de
+faire défiler jusqu'en bas pour changer de page. Les liens y sont
+des **boutons ronds à icônes**, dans l'esprit des boutons d'un
+lecteur multimédia :
+
+| Icône | Effet |
+|---|---|
+| barre + triangle vers la gauche | revenir à la **première page** |
+| triangle vers la gauche | page **précédente** |
+| triangle vers la droite | page **suivante** |
+| triangle + barre vers la droite | aller à la **dernière page** |
+
+Les quatre boutons sont **toujours visibles** ; ceux qui n'auraient
+pas d'effet sur la page affichée (« première page » en page 1, par
+exemple) sont **grisés et inactifs** — la barre entière disparaît
+seulement quand tout tient sur une seule page.
+
+Chaque carte affiche le nom de la personne, la prestation (nom et détail),
+l'état du dossier, et le **type de la personne sous forme d'étiquette
+colorée** :
+
+- 🟢 étiquette **verte** = **client** ;
+- 🟡 étiquette **jaune** = **prospect** (à transformer !) ;
+- étiquette grise = « statut inconnu » (aucun événement ne porte encore de
+  statut pour cette personne).
+
+Le passage de 🟡 à 🟢 est **automatique et définitif** dès qu'un dossier
+aboutit (voir « 🔄 Le cycle de vie prospect → client » plus haut).
+
+**Cliquer sur une carte ouvre l'écran du dossier.**
+
+### 🎨 Le code couleur des statuts
+
+Chaque carte porte un **liseré de couleur à gauche** (issu de la charte
+graphique) qui dit d'un coup d'œil où en est le dossier :
+
+| Liseré | Statut | Signification |
+|---|---|---|
+| 🟢 vert | **en cours** | dossier ouvert, aucune alerte |
+| 🔵 bleu | **sans mouvement** | ouvert, sans événement depuis 7 à 30 jours |
+| 🟡 jaune | **candidat au ghosting** | ouvert, sans événement depuis plus de 30 jours |
+| ⚪ gris | **fermé** | clôturé (Confirmation ou Refus), texte atténué |
+| 🟡 jaune, fond très clair | **ghosté** | clôturé avec le motif Ghost |
+
+Le jaune signale tout ce qui touche au ghosting : un dossier **candidat**
+(jaune vif, encore ouvert) est en route vers le ghosting ; un dossier
+**ghosté** (fond jaune très clair) est définitivement clôturé. Un dossier
+fermé autrement (Confirmation ou Refus) devient discret en gris-beige pour
+laisser la vedette aux dossiers actifs. Le vert des dossiers en cours se
+distingue du vert clair de l'étiquette « client » : un coup d'œil suffit
+pour repérer les dossiers de demande actifs et les contacts déjà
+cliente·s. L'écran d'un dossier reprend le même
+liseré dans son en-tête.
+
+### ⏰ Les alertes d'inactivité
+
+Un bandeau en haut de la liste signale les dossiers qui n'ont pas bougé :
+
+- **⏰ sans mouvement** : aucun événement depuis plus de **7 jours** (mais
+  moins de 30) ;
+- **👻 candidat au ghosting** : aucun événement depuis plus de **30 jours**.
+
+Les deux alertes sont **disjointes** : un dossier silencieux depuis plus de
+30 jours ne compte que comme candidat au ghosting (sa carte porte uniquement
+le badge 👻, avec le liseré jaune 🟡 et non le bleu 🔵).
+Chaque alerte est un lien : il affiche la liste des dossiers concernés (les
+cartes concernées sont aussi mises en surbrillance dans la liste normale).
+Les deux délais sont **paramétrables**. Le bandeau disparaît quand tout est à
+jour, et un dossier fermé (Confirmation, Refus ou Ghost) n'alerte plus.
+
+### 🔎 Filtrer la liste
+
+- le champ **« Personne… »**, le bouton **« Filtrer »** et le lien
+  **« Effacer les filtres »** sont toujours visibles ;
+- le bouton **« Filtres avancés »** révèle des filtres complémentaires :
+  statut, téléphone, email, prestation, détail, provenance, action, canal,
+  photographe, commentaire, état du dossier (essayez « ouvert », « ghost »…).
+  La recherche ne tient pas compte de la casse et plusieurs filtres se
+  combinent ; la zone dépliée **reste visible après « Filtrer »** (et
+  reste repliée si elle l'était), et elle se déplie d'elle-même dès
+  qu'au moins un filtre avancé est actif ;
+- refermer la zone **« Filtres avancés »** l'efface : toutes les
+  valeurs saisies dans les filtres avancés sont retirées (la liste
+  n'est plus filtrée par elles) ; seule la recherche
+  **« Personne… »** est conservée ;
+- les filtres s'appliquent aux **dossiers** : un dossier correspond dès
+  qu'un de ses événements (ou un champ de la personne) correspond.
+
+### 🗑️ Supprimer un dossier
+
+Chaque carte de la liste porte une petite **icône corbeille 🗑️** dans son
+coin supérieur droit. L'écran d'un dossier porte **la même icône**, juste
+à droite du nom de la personne dans son en-tête. Au survol (ou à la
+navigation clavier), l'icône se surligne en **jaune** : l'action
+destructive est bien distincte de l'ouverture du dossier. Cliquer dessus
+n'efface rien immédiatement : une
+**page de confirmation** s'ouvre d'abord, qui rappelle :
+
+- la personne, la prestation et la date d'ouverture du dossier ;
+- son état (Demande, RDV, Ghost…) ;
+- le **nombre d'événements qu'il contient** : ils seront supprimés
+  en même temps que le dossier.
+
+```mermaid
+flowchart LR
+    A["🗑️ Icône corbeille<br/>sur la carte ou l'écran du dossier"] --> B["⚠️ Page de confirmation<br/>personne, prestation,<br/>nombre d'événements"]
+    B -- "Oui, supprimer" --> C["💥 Dossier + événements supprimés<br/>retour à la liste"]
+    B -- "Non" --> D["Retour d'où vous venez :<br/>la liste ou le dossier"]
+```
+
+Points importants :
+
+- la suppression est **définitive et en cascade** : le dossier **et tous
+  ses événements** disparaissent (c'est le but : nettoyer un dossier créé
+  par erreur, un doublon ou un test) ;
+- **la personne n'est pas supprimée** : elle reste dans vos contacts avec
+  ses coordonnées, ainsi que ses autres dossiers s'il y en a ;
+- après confirmation, vous revenez à la liste avec un bandeau
+  « Dossier supprimé. » ;
+- si vous changez d'avis, le lien « Non » vous ramène **d'où vous
+  venez** : à la liste si la confirmation a été ouverte depuis une
+  carte, au dossier si elle a été ouverte depuis son écran ;
+- les indicateurs (KPI) sont recalculés sur les données restantes : les
+  événements supprimés ne comptent plus.
+
+> 💡 Pour supprimer **un seul événement** d'un dossier (sans toucher au
+> reste), ouvrez l'écran du dossier et utilisez l'**icône 🗑️** au début
+> de la ligne de cet événement. Attention : **le dernier événement d'un
+> dossier ne peut pas être supprimé** (voir ci-dessous).
+
+La page de confirmation de suppression d'un événement rappelle sa date et
+sa personne. Deux choix s'offrent à vous :
+
+- « **Oui, supprimer** » : l'événement disparaît définitivement (la
+  suppression est irréversible) et vous revenez à l'écran du dossier ;
+- « **Non, revenir aux événements du dossier** » : rien n'est supprimé et
+  vous revenez à la **liste des événements du dossier**, d'où vous veniez.
+
+> 💡 Si l'événement n'est rattaché à aucun dossier, le lien de refus se
+> lit « Non, revenir à la saisie » et ramène à la liste des dossiers.
+
+```mermaid
+flowchart LR
+    A["🗑️ Icône de suppression<br/>d'un événement"] --> B["⚠️ Page de confirmation<br/>date et personne"]
+    B -- "Oui, supprimer" --> C["💥 Événement supprimé<br/>retour à l'écran du dossier"]
+    B -- "Non, revenir aux événements du dossier" --> D["📂 Liste des événements<br/>du dossier"]
+```
+
+### 🔒 Le dernier événement d'un dossier ne peut pas être supprimé
+
+Un dossier représente une relation suivie avec une personne : il doit
+toujours contenir **au moins un événement**. Si vous ouvrez la
+confirmation de suppression du **seul** événement d'un dossier, la page
+n'offre pas de bouton « Oui, supprimer » : elle vous explique la règle
+et vous propose seulement de revenir aux événements du dossier.
+
+**Exemple** : le dossier de Alice Martin ne contient que la demande du
+14/01/2025. L'icône 🗑️ de la ligne de cet événement ouvre la
+confirmation, qui affiche « l'événement […] est le seul de son dossier :
+il ne peut pas être supprimé ». Alice garde donc sa trace ; dès qu'un
+second événement est enregistré, la suppression redevient possible.
+
+> 💡 Pour faire disparaître **toute** la trace d'une relation, supprimez
+> le **dossier entier** depuis son écran (bouton 🗑️) : le dossier et
+> tous ses événements disparaissent ensemble, après confirmation.
+
+```mermaid
+flowchart LR
+    A["🗑️ Supprimer le dernier<br/>événement d'un dossier"] --> B["🔒 Confirmation sans bouton<br/>« il ne peut pas être supprimé »"]
+    B --> C["📂 Retour aux événements<br/>du dossier"]
+    B -. "Pour tout effacer" .-> D["🗑️ Supprimer le dossier entier<br/>(confirmation, cascade)"]
+```
 
 ## 🎛️ Paramétrer les listes
 
 La page « Listes » (lien « Listes » dans la barre de navigation en haut de page)
-permet de maintenir les valeurs des listes déroulantes : statuts, prestations,
-détails, actions, canaux, provenances.
+permet de maintenir les valeurs des listes : statuts, prestations,
+actions, canaux, provenances. Depuis la demande 138, les valeurs
+manquantes peuvent aussi **se créer directement depuis les
+formulaires de saisie** (voir « Listes saisissables ») : la page
+« Listes » reste le lieu pour les **renommer** ou les **retirer**,
+et elle affiche immédiatement les valeurs créées depuis un formulaire.
 
-- **Ajouter** : la valeur apparaît immédiatement dans les listes du formulaire ;
-- **Renommer** : la nouvelle valeur remplace l'ancienne partout, y compris dans les
-  événements déjà enregistrés (pratique pour corriger une faute de frappe) ;
-- **Retirer** : la valeur disparaît des listes — **sauf si des événements l'utilisent
-  encore** : dans ce cas le retrait est refusé et un message indique combien
-  d'événements sont concernés. Renommez-la d'abord si besoin, ou laissez-la en
-  place. Ré-ajouter plus tard le même nom remet la valeur dans la liste.
+La section **« Prestations »** affiche **une ligne par prestation**, en
+colonnes décomposées : **Nom** (ex. Mariage, Séance), **Détails**
+(ex. Famille, Nouveau-né — « **non défini** » quand la prestation
+n'a pas de détail) et **Utilisée par** (événements et dossiers) :
 
-Chaque valeur affiche le nombre d'événements qui l'utilisent, pour décider en
-connaissance de cause.
+- **Ajouter** : l'ajout se fait en **deux champs** — un nom
+  (obligatoire) et un détail (facultatif) : « Séance » + « Grossesse »
+  crée la prestation « Séance — Grossesse », un champ détail vide crée
+  la prestation sans détail. Le séparateur « — » est refusé dans les
+  deux champs, pour garder les valeurs décomposées ;
+- **Corriger ✏️** : l'icône en bout de ligne, surlignée au survol
+  comme le crayon des dossiers, ouvre **un écran de correction** pour
+  le **nom et le détail** de la prestation sélectionnée, cette ligne
+  seulement — les autres prestations ne changent pas. « Fermer » et
+  « Annuler » ramènent à la page « Listes ». **Laisser la zone
+  « Détail » vide** (ou y saisir « non défini ») supprime le détail.
+  Si la prestation cible existe déjà — par exemple le même nom sans
+  détail, même retiré —, la correction **fusionne** : ses dossiers et
+  événements migrent vers la cible, la cible est réactivée si besoin
+  et l'ancienne ligne disparaît ;
+- **Retirer** : la prestation disparaît des listes — **sauf si des
+  événements ou des dossiers l'utilisent encore** : dans ce cas le
+  retrait est refusé et un message indique le nombre d'utilisations.
+  Ré-ajouter plus tard la même prestation la remet dans la liste.
+
+Le détail « **non défini** » — l'absence de détail — est toujours
+affiché dans la colonne Détails des prestations sans détail : voir
+les valeurs obligatoires ci-dessous.
+
+Chaque prestation affiche son nombre d'utilisations (événements et
+dossiers), pour décider en connaissance de cause.
+
+### 🔒 Les valeurs obligatoires
+
+Certaines valeurs portent l'étiquette **« obligatoire »** et leur bouton
+« Retirer » est grisé :
+
+| Liste | Valeurs obligatoires |
+|---|---|
+| Statuts | client, prospect |
+| Prestations | prestation non définie |
+| Actions du contact | Demande |
+| Actions de la photographe | Réponse |
+| Canaux | canal non défini |
+| Provenances | provenance non définie |
+
+Le détail « **non défini** » des prestations est obligatoire lui
+aussi, à sa façon : il représente l'absence de détail, affiché dans
+la colonne Détails des prestations sans détail.
+
+Ces valeurs sont indispensables au bon fonctionnement de l'application
+(suivi des prospects, calcul des indicateurs, choix « sans renseignement »
+des formulaires) :
+
+- elles sont **toujours présentes** dans leurs listes, même sur une base
+  toute neuve, et ne peuvent pas être retirées — même si aucun événement
+  ne les utilise ;
+- quand une liste ne porte qu'une seule valeur obligatoire, elle est
+  **présélectionnée par défaut** dans les formulaires (création et
+  modification de dossier, création et modification d'événement) à la
+  place du tiret « — », qui disparaît de ces listes. L'**Action du
+  contact** présente « Demande » et l'**Action de la photographe**
+  « Réponse » : enregistrer sans y toucher consigne le geste le plus
+  courant. Le **Statut** présente **« prospect »** par défaut à la
+  création d'un dossier ; seul le formulaire de modification d'un
+  dossier garde son tiret « — » sur le statut (le vide y signifie
+  « ne pas toucher au statut ») ;
+- à la première ouverture de la base après cette mise à jour, la
+  liste des actions est **séparée en deux** : « Actions du contact »
+  et « Actions de la photographe ». Chaque valeur rejoint la liste de
+  la colonne où vos événements l'utilisent (et les deux si aucun
+  événement ne l'utilise) ; les valeurs obligatoires deviennent
+  « Demande » (contact) et « Réponse » (photographe), l'ancien tiret
+  « - » fusionne vers elles selon sa colonne, et l'ancienne valeur
+  « action non définie » est renommée « Demande ». Les autres
+  anciens noms (« non définie », « non défini ») restent renommés
+  automatiquement (« prestation non définie », « canal non défini »,
+  « provenance non définie »). Un renommage que vous avez fait
+  vous-même reste en place ;
+- vous pouvez **les renommer** librement : les indicateurs, le passage
+  client et les étiquettes colorées continuent de fonctionner avec le
+  nouveau nom. Seule exception : le détail « **non défini** », qui
+  représente l'absence de détail — il ne se renomme pas et ne se
+  retire jamais, et le choisir à la correction d'une prestation
+  supprime son détail.
+
+```mermaid
+flowchart LR
+    A["🔐 Valeur obligatoire<br/>ex. « client »"] -- "Renommer" --> B["✏️ « cliente »"]
+    B --> C["📊 Indicateurs inchangés<br/>étiquette verte conservée"]
+    A --> D["🚫 Bouton « Retirer »<br/>désactivé"]
+```
 
 ## 🔒 Garanties et sécurité
 

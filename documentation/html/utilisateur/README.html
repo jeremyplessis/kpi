@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📸 Documentation utilisateur</title>
+<style>
+@font-face {
+    font-family: "Fraunces";
+    font-style: normal;
+    font-weight: 600;
+    src: url("../polices/fraunces-600.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 400;
+    src: url("../polices/red-hat-display-400.woff2")
+        format("woff2");
+}
+@font-face {
+    font-family: "Red Hat Display";
+    font-style: normal;
+    font-weight: 700;
+    src: url("../polices/red-hat-display-700.woff2")
+        format("woff2");
+}
+
+:root {
+    --jaune: #ECD981;
+    --bleu: #C1D3CE;
+    --vert-clair: #D1CF95;
+    --vert: #879675;
+    --beige: #F4F2ED;
+    --sapin: #353F38;
+    --sapin-doux: #757B74;
+    --vert-fonce: #475836;
+    --bord-clair: #D0D3C5;
+    --encre: var(--sapin);
+    --encre-doux: var(--sapin-doux);
+    --fond: var(--beige);
+    --carte: #FBFBF9;
+    --bord: var(--bord-clair);
+    --accent: var(--vert-fonce);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Red Hat Display", "Segoe UI", system-ui,
+        -apple-system, sans-serif;
+    color: var(--encre);
+    background-color: var(--fond);
+    background-image:
+        linear-gradient(rgba(135, 150, 117, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(135, 150, 117, .07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    line-height: 1.5;
+}
+main.contenu {
+    max-width: 50em;
+    margin: 1.5rem auto 3rem;
+    padding: 1.5rem 2rem;
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(53, 63, 56, .08);
+}
+h1, h2 {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
+    font-weight: 600;
+}
+h1 {
+    border-bottom: 2px solid var(--bord);
+    padding-bottom: 0.3em;
+    letter-spacing: .01em;
+}
+h2 {
+    border-bottom: 1px solid var(--bord);
+    padding-bottom: 0.2em;
+    margin-top: 1.8em;
+}
+a {
+    color: var(--accent);
+}
+table {
+    border-collapse: collapse;
+    margin: 1em 0;
+}
+th, td {
+    border: 1px solid var(--bord);
+    padding: 0.4em 0.7em;
+}
+th {
+    background: #E3E8E3;
+}
+code {
+    background: #EAE6DC;
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+    font-size: 0.9em;
+}
+pre {
+    background: #EAE6DC;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+}
+pre code {
+    background: none;
+    padding: 0;
+}
+pre.mermaid {
+    background: none;
+    border: none;
+    padding: 0;
+    overflow: visible;
+    text-align: center;
+}
+blockquote {
+    border-left: 4px solid var(--vert);
+    margin: 1em 0;
+    padding: 0.2em 1em;
+    color: var(--encre-doux);
+}
+img {
+    max-width: 100%;
+}
+</style>
+</head>
+<body>
+<main class="contenu">
+<h1>📸 Documentation utilisateur</h1>
+<p>Ce volet s'adresse à l'utilisatrice au quotidien (Cécile). Aucun prérequis
+technique. Retour à l'<a href="../README.html">index général</a>.</p>
+<h2>📑 Table des matières</h2>
+<table>
+<thead>
+<tr>
+<th>Document</th>
+<th>Contenu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="saisie-suivi.html"><code>saisie-suivi.md</code></a></td>
+<td>✍️ Saisir le suivi d'activité : lancer l'application, gérer les dossiers, le cycle de vie prospect → client, ajouter/modifier/supprimer un événement, filtrer et trier, paramétrer les listes</td>
+</tr>
+<tr>
+<td><a href="consultation-kpi.html"><code>consultation-kpi.md</code></a></td>
+<td>📊 Consulter les indicateurs (KPI) : tableau de bord, filtres par période, détail de chaque indicateur</td>
+</tr>
+<tr>
+<td><a href="sauvegardes-automatiques.html"><code>sauvegardes-automatiques.md</code></a></td>
+<td>💾 Les sauvegardes automatiques de la base : fichiers horodatés, limite de 7, revenir en arrière (restauration)</td>
+</tr>
+</tbody>
+</table>
+<h2>🔗 Lectures croisées</h2>
+<ul>
+<li>Dans l'application, les liens « changements » et « documentation » de l'en-tête
+  ouvrent des pages HTML <strong>locales</strong> 📄 : elles s'affichent correctement mises en
+  forme, dans un nouvel onglet, même sans connexion internet.</li>
+<li>Après avoir <a href="saisie-suivi.html">saisi vos événements</a>, consultez leurs effets dans
+  le <a href="consultation-kpi.html">tableau de bord KPI</a>.</li>
+<li>Les valeurs des listes déroulantes se règlent depuis la page « Listes », décrite
+  dans le guide de <a href="saisie-suivi.html">saisie</a>.</li>
+</ul>
+</main>
+</body>
+</html>

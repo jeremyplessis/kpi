@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titre %}Supprimer un dossier{% endblock %}
+{% set onglet_actif = "evenements" %}
+
+{% block contenu %}
+
+<div class="carte">
+  <h2 class="section">Confirmer la suppression</h2>
+  <p>
+    Supprimer définitivement le dossier de <strong>{{ personne.nom }}</strong>
+    ({{ dossier.prestation or "prestation inconnue" }}, ouvert le
+    {{ dossier.date_ouverture | date_fr }}, état : {{ etat }}) ?
+  </p>
+  <p>
+    Ce dossier contient <strong>{{ nb_evenements }}</strong>
+    événement{{ "s" if nb_evenements > 1 }} : il{{ "s" if nb_evenements > 1 }}
+    sera{{ "ont" if nb_evenements > 1 }} également supprimé{{ "s" if nb_evenements > 1 }}.
+  </p>
+  <p class="aide">Cette action est irréversible.</p>
+  <form method="post" action="/dossier/{{ identifiant }}/supprimer">
+    <div class="actions">
+      <button type="submit" class="primaire">Oui, supprimer</button>
+      {% if retour_dossier %}
+      <a class="discret" href="/dossier/{{ identifiant }}">
+        Non, revenir au dossier</a>
+      {% else %}
+      <a class="discret" href="/">Non, revenir aux dossiers</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+{% endblock %}
