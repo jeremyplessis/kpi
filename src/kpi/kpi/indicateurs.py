@@ -97,16 +97,21 @@ class NbProspects(Indicateur):
 
     libelle: ClassVar[str] = "Nombre de prospects"
     description: ClassVar[str] = (
-        "Événements du suivi portant le statut « prospect », "
-        "regroupés par année, mois et canal."
+        "Événements du suivi dont la personne a le statut obligatoire "
+        "« prospect » (résolu par rôle canonique, 117), regroupés par "
+        "année, mois et canal."
     )
     dimensions: ClassVar[tuple[str, ...]] = ("année", "mois", "canal")
 
     def calculer(self, _evenements: Sequence[EvenementSuivi]) -> list[LigneIndicateur]:
-        """Compte les événements de prospects par (année, mois, canal)."""
+        """Compte les événements de prospects par (année, mois, canal).
+
+        Le statut est comparé par rôle canonique (117) : un renommage du
+        statut obligatoire « prospect » ne change pas le comptage.
+        """
         _comptes: dict[tuple, int] = defaultdict(int)
         for _evenement in _evenements:
-            if _evenement.statut_contact == "prospect":
+            if _evenement.statut_obligatoire == "prospect":
                 _cle = (_evenement.annee, _evenement.mois, _evenement.canal or "(vide)")
                 _comptes[_cle] += 1
         return [
@@ -271,8 +276,9 @@ def _calculer_demandeurs_ouverts(
       **quand même** dans le dénominateur. Les demandes ouvertes avant la
       période comptent donc dans le dénominateur, à condition de ne pas
       être ghostées.
-    - ``statut`` : statut de la première demande de chaque personne
-      (chronologiquement). Un statut vide (None) vaut « prospect ».
+    - ``statut`` : statut stocké de chaque personne (jointure à la
+      lecture sur ``personne.statut_contact_id``, demande 98). Un
+      statut vide (None) vaut « prospect ».
     - ``canal`` : canal de la première demande de chaque personne.
     """
     _premiere_demande: dict[str, tuple[tuple[int, int], str, str]] = {}
@@ -284,7 +290,7 @@ def _calculer_demandeurs_ouverts(
             if _ev.personne not in _premiere_demande:
                 _premiere_demande[_ev.personne] = (
                     _cle,
-                    _ev.statut_contact or "prospect",
+                    _ev.statut_personne or "prospect",
                     _ev.canal or "(vide)",
                 )
             if _fin is None or _cle <= _fin:
@@ -321,7 +327,7 @@ class NbConversions(Indicateur):
     libelle: ClassVar[str] = "Nombre de conversions"
     description: ClassVar[str] = (
         "Événements « Confirmation » du photographe dans la période, "
-        "regroupés par année, statut puis canal de la première demande."
+        "regroupés par année, statut stocké de la personne puis canal."
     )
     dimensions: ClassVar[tuple[str, ...]] = ("année", "statut", "canal")
 
