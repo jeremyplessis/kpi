@@ -157,7 +157,10 @@ class TestEcranSaisie(unittest.TestCase):
         for _champ in ("personne", "telephone", "email",
                        "prestation", "detail_prestation"):
             self.assertNotIn(f'name="{_champ}"', _reponse.text)
-        self.assertNotIn("<datalist", _reponse.text)
+        # Aucune liste de suggestions de personnes : la personne est
+        # portée par le dossier (111) ; les listes saisissables du
+        # parcours (138) n'offrent que référentiels de parcours.
+        self.assertNotIn('list="personnes"', _reponse.text)
 
     def test_formulaire_en_pleine_largeur(self) -> None:
         """Ajout et modification occupent toute la largeur (D90).
@@ -751,8 +754,8 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertIn("max-width: 22rem", _reponse.text)
         self.assertIn("overflow-wrap: break-word", _reponse.text)
 
-    def test_action_inconnue_refusee(self) -> None:
-        """Une action absente du référentiel est refusée, rien n'est enregistré."""
+    def test_action_inconnue_creee(self) -> None:
+        """Une action absente du référentiel est créée et enregistrée (138)."""
         _dossier = creer_dossier(self._chemin_base)
         _reponse = self._client.post(
             "/evenements",
@@ -762,13 +765,12 @@ class TestEcranSaisie(unittest.TestCase):
                 "action_public": "rdv programmé 20/02",
             },
         )
-        self.assertEqual(_reponse.status_code, 400)
-        self.assertIn("ne figure pas dans la liste des actions", _reponse.text)
-        self.assertEqual(self._compter(), 0)
-        # Aucune valeur n'a été créée dans le référentiel.
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(self._compter(), 1)
+        # La valeur saisie est créée dans le référentiel, active.
         _base = BaseDonnees(self._chemin_base)
         try:
-            self.assertNotIn(
+            self.assertIn(
                 "rdv programmé 20/02",
                 ReferentielRepository(_base).lister("action"),
             )
@@ -789,8 +791,8 @@ class TestEcranSaisie(unittest.TestCase):
         self.assertEqual(_reponse.status_code, 200)
         self.assertEqual(self._compter(), 1)
 
-    def test_action_retiree_refusee(self) -> None:
-        """Une action retirée (actif=0) est refusée comme inconnue."""
+    def test_action_retiree_reactivee(self) -> None:
+        """Une action retirée (actif=0) resaisie est réactivée (138)."""
         # Retirer « Paiement » via l'écran Listes.
         self._client.post(
             "/listes/retirer", data={"table": "action", "ancienne": "Paiement"}
@@ -804,12 +806,20 @@ class TestEcranSaisie(unittest.TestCase):
                 "action_photographe": "Paiement",
             },
         )
-        self.assertEqual(_reponse.status_code, 400)
-        self.assertIn("ne figure pas dans la liste des actions", _reponse.text)
-        self.assertEqual(self._compter(), 0)
+        self.assertEqual(_reponse.status_code, 200)
+        self.assertEqual(self._compter(), 1)
+        # La valeur retirée est de retour dans la liste (réactivée).
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            self.assertIn(
+                "Paiement",
+                ReferentielRepository(_base).lister("action"),
+            )
+        finally:
+            _base.fermer()
 
-    def test_modification_action_inconnue_refusee(self) -> None:
-        """La modification avec une action inconnue est refusée (400)."""
+    def test_modification_action_inconnue_creee(self) -> None:
+        """La modification avec une action inconnue la crée (138)."""
         _identifiant, _ = self._evenement_attache()
         _reponse = self._client.post(
             f"/evenements/{_identifiant}/modifier",
@@ -818,8 +828,19 @@ class TestEcranSaisie(unittest.TestCase):
                 "action_public": "Ghost",
             },
         )
-        self.assertEqual(_reponse.status_code, 400)
-        self.assertIn("ne figure pas dans la liste des actions", _reponse.text)
+        self.assertEqual(_reponse.status_code, 200)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            self.assertEqual(
+                SuiviRepository(_base).obtenir(_identifiant).action_public,
+                "Ghost",
+            )
+            self.assertIn(
+                "Ghost",
+                ReferentielRepository(_base).lister("action"),
+            )
+        finally:
+            _base.fermer()
 
     def test_pre_remplissage_depuis_dernier_evenement(self) -> None:
         """Le dossier pré-remplit canal/provenance du dernier événement (111).
@@ -845,14 +866,15 @@ class TestEcranSaisie(unittest.TestCase):
         # Plus de champ statut ni prestation dans le formulaire (98, 111).
         self.assertNotIn('id="statut_contact"', _reponse.text)
         self.assertNotIn('name="prestation"', _reponse.text)
-        # Les valeurs du dernier événement sont sélectionnées dans les listes.
+        # Les valeurs du dernier événement pré-remplissent les listes
+        # saisissables (111, 138).
         self.assertRegex(
             _reponse.text,
-            r'<option value="mail" selected>mail</option>',
+            r'<input type="text" id="canal"[^>]*value="mail"',
         )
         self.assertRegex(
             _reponse.text,
-            r'<option value="Google" selected>Google</option>',
+            r'<input type="text" id="provenance"[^>]*value="Google"',
         )
         # La personne ne s'affiche pas : elle est portée par le dossier.
         self.assertNotIn('name="personne"', _reponse.text)
@@ -3152,18 +3174,18 @@ class TestBoutonDossier(unittest.TestCase):
         self.assertIn("Personne", _reponse.text)
         self.assertIn("Prestation", _reponse.text)
         self.assertIn("Premier événement (obligatoire)", _reponse.text)
-        # Action du contact « Demande » sélectionnée par défaut.
-        self.assertRegex(
-            _reponse.text,
-            r'<option value="Demande" selected>Demande</option>',
+        # Action du contact « Demande » préremplie par défaut (133, 138).
+        self.assertIn(
+            'value="Demande"',
+            bloc_saisissable(_reponse.text, "action_public"),
         )
         self.assertIn('action="/dossier"', _reponse.text)
 
     def test_deroulante_prestation_unique(self) -> None:
-        """Une seule déroulante Prestation, aux libellés calculés (125).
+        """Une seule liste Prestation, aux libellés calculés (125, 138).
 
         « Nom — Détails » si les deux sont définis, « Nom » seul sinon ;
-        la déroulante « Détail » a disparu.
+        le champ « Détail » a disparu.
         """
         self._client.post(
             "/listes/ajouter",
@@ -3172,16 +3194,9 @@ class TestBoutonDossier(unittest.TestCase):
         )
         _reponse = self._client.get("/nouveau-dossier")
         self.assertEqual(_reponse.status_code, 200)
-        _bloc = re.search(
-            r'<select id="prestation".*?</select>',
-            _reponse.text,
-            re.DOTALL,
-        )
-        assert _bloc is not None
-        self.assertIn('<option value="Mariage" >', _bloc.group(0))
-        self.assertIn(
-            '<option value="Séance — Grossesse" >', _bloc.group(0)
-        )
+        _bloc = bloc_saisissable(_reponse.text, "prestation")
+        self.assertIn('<option value="Mariage">', _bloc)
+        self.assertIn('<option value="Séance — Grossesse">', _bloc)
         self.assertNotIn('id="detail_prestation"', _reponse.text)
 
     def test_creation_prestation_sans_detail(self) -> None:
@@ -4364,9 +4379,10 @@ class TestModificationDossier(unittest.TestCase):
         self.assertRegex(
             _reponse.text, r'<option value="prospect" selected>'
         )
-        # La déroulante unique sélectionne le libellé calculé (125).
-        self.assertRegex(
-            _reponse.text, r'<option value="Mariage — Famille" selected>'
+        # La liste saisissable unique porte le libellé calculé (125, 138).
+        self.assertIn(
+            'value="Mariage — Famille"',
+            bloc_saisissable(_reponse.text, "prestation"),
         )
         # Aucun champ d'événement : la modification est hors événements.
         self.assertNotIn('name="date"', _reponse.text)
@@ -4492,8 +4508,8 @@ class TestModificationDossier(unittest.TestCase):
         )
         self.assertEqual(_reponse.status_code, 400)
         self.assertIn(
-            '<option value="Séances — Portrait" selected>',
-            _reponse.text,
+            'value="Séances — Portrait"',
+            bloc_saisissable(_reponse.text, "prestation"),
         )
 
     def test_telephone_d_une_autre_personne_refuse(self) -> None:
@@ -4804,6 +4820,18 @@ def bloc_select(_texte: str, _identifiant: str) -> str:
     return _bloc.group(0)
 
 
+def bloc_saisissable(_texte: str, _identifiant: str) -> str:
+    """Extrait le bloc HTML d'une liste saisissable (138)."""
+    _motif = re.compile(
+        r'<input type="text" id="' + re.escape(_identifiant)
+        + r'".*?</datalist>',
+        re.DOTALL,
+    )
+    _bloc = _motif.search(_texte)
+    assert _bloc is not None, f"Champ « {_identifiant} » introuvable"
+    return _bloc.group(0)
+
+
 class TestDefautsObligatoiresSaisie(unittest.TestCase):
     """Tests des valeurs obligatoires par défaut dans les listes (133)."""
 
@@ -4861,14 +4889,14 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
             "provenance": "provenance non définie",
             "action_photographe": "action non définie",
             "action_public": "Demande",
-            "statut_contact": "prospect",
         }
         for _champ, _valeur in _attendus.items():
-            _bloc = bloc_select(_reponse.text, _champ)
-            self.assertIn(
-                f'<option value="{_valeur}" selected>', _bloc, _champ
-            )
-            self.assertNotIn("<option value=\"\">—", _bloc, _champ)
+            _bloc = bloc_saisissable(_reponse.text, _champ)
+            self.assertIn(f'value="{_valeur}"', _bloc, _champ)
+            self.assertIn(f'data-defaut="{_valeur}"', _bloc, _champ)
+        # Le statut reste une déroulante (133), sans option vide.
+        _bloc = bloc_select(_reponse.text, "statut_contact")
+        self.assertIn('<option value="prospect" selected>', _bloc)
 
     def test_saisie_evenement_defauts_et_data_defaut(self) -> None:
         """Le formulaire d'événement porte les défauts et data-defaut (133)."""
@@ -4883,12 +4911,9 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
             "action_photographe": "action non définie",
         }
         for _champ, _valeur in _attendus.items():
-            _bloc = bloc_select(_reponse.text, _champ)
-            self.assertIn(
-                f'<option value="{_valeur}" selected>', _bloc, _champ
-            )
+            _bloc = bloc_saisissable(_reponse.text, _champ)
+            self.assertIn(f'value="{_valeur}"', _bloc, _champ)
             self.assertIn(f'data-defaut="{_valeur}"', _bloc, _champ)
-            self.assertNotIn("<option value=\"\">—", _bloc, _champ)
         # « Tout effacer » restaure les défauts, pas des champs vides.
         self.assertIn("champ.value = champ.dataset.defaut", _reponse.text)
 
@@ -4907,16 +4932,16 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
         _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn(
-            '<option value="instagram" selected>',
-            bloc_select(_reponse.text, "canal"),
+            'value="instagram"',
+            bloc_saisissable(_reponse.text, "canal"),
         )
         self.assertIn(
-            '<option value="provenance non définie" selected>',
-            bloc_select(_reponse.text, "provenance"),
+            'value="provenance non définie"',
+            bloc_saisissable(_reponse.text, "provenance"),
         )
         self.assertIn(
-            '<option value="action non définie" selected>',
-            bloc_select(_reponse.text, "action_photographe"),
+            'value="action non définie"',
+            bloc_saisissable(_reponse.text, "action_photographe"),
         )
 
     def test_modification_evenement_canal_vide_defaut(self) -> None:
@@ -4926,8 +4951,8 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
         _reponse = self._client.get(f"/evenements/{_identifiant}/modifier")
         self.assertEqual(_reponse.status_code, 200)
         self.assertIn(
-            '<option value="canal non défini" selected>',
-            bloc_select(_reponse.text, "canal"),
+            'value="canal non défini"',
+            bloc_saisissable(_reponse.text, "canal"),
         )
 
     def test_modification_dossier_sans_prestation_defaut(self) -> None:
@@ -4935,11 +4960,9 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
         _dossier = creer_dossier(self._chemin_base, _prestation=None)
         _reponse = self._client.get(f"/dossier/{_dossier}/modifier")
         self.assertEqual(_reponse.status_code, 200)
-        _bloc = bloc_select(_reponse.text, "prestation")
-        self.assertIn(
-            '<option value="prestation non définie" selected>', _bloc
-        )
-        self.assertNotIn("<option value=\"\">—", _bloc)
+        _bloc = bloc_saisissable(_reponse.text, "prestation")
+        self.assertIn('value="prestation non définie"', _bloc)
+        self.assertIn('data-defaut="prestation non définie"', _bloc)
         # L'écran de modification garde « — » sur le statut : le vide y
         # signifie « ne pas toucher au statut » (133).
         self.assertIn(
@@ -5016,9 +5039,9 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
             data={"date": "pas-une-date", "dossier": str(_dossier)},
         )
         self.assertEqual(_reponse.status_code, 400)
-        _bloc = bloc_select(_reponse.text, "canal")
+        _bloc = bloc_saisissable(_reponse.text, "canal")
         self.assertIn('data-defaut="canal non défini"', _bloc)
-        self.assertNotIn("<option value=\"\">—", _bloc)
+        self.assertIn('value="canal non défini"', _bloc)
         self.assertIn("pas valide (jj/mm/aaaa)", _reponse.text)
 
     def test_action_demande_absente_sans_defaut(self) -> None:
@@ -5033,9 +5056,12 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
             _base.fermer()
         _reponse = self._client.get("/nouveau-dossier")
         self.assertEqual(_reponse.status_code, 200)
-        _bloc = bloc_select(_reponse.text, "action_public")
-        self.assertIn("<option value=\"\">—", _bloc)
-        self.assertNotIn('<option value="Demande" selected>', _bloc)
+        _bloc = bloc_saisissable(_reponse.text, "action_public")
+        # Sans valeur par défaut disponible, le champ saisissable reste
+        # vide et ne porte pas de data-defaut (133, 138).
+        self.assertNotIn("data-defaut", _bloc)
+        self.assertRegex(_bloc, r'value=""')
+        self.assertNotIn('value="Demande"', _bloc)
 
     def test_kpi_canaux_normalises_apres_renommage(self) -> None:
         """KPI : NULL et valeur obligatoire regroupés après renommage (133).
@@ -5079,3 +5105,194 @@ class TestDefautsObligatoiresSaisie(unittest.TestCase):
             )
         finally:
             _base.fermer()
+
+
+class TestListesSaisissables(unittest.TestCase):
+    """Tests des listes saisissables des formulaires (138).
+
+    Les listes Prestation, Action du contact, Canal du contact,
+    Provenance, Action de la photographe et Canal de réponse se
+    comportent comme « Personne - Nom » : suggestions des valeurs
+    actives, saisie libre d'une valeur absente, résolution à
+    l'enregistrement (rapprochement sans casse ni accents,
+    réactivation d'une valeur retirée, création sinon).
+    """
+
+    def setUp(self) -> None:
+        """Prépare une base temporaire amorcée et le client de test."""
+        self._dossier = tempfile.TemporaryDirectory()
+        self._chemin_base = Path(self._dossier.name) / "test.sqlite3"
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _referentiels = ReferentielRepository(_base)
+            for _table, _valeurs in REFERENTIELS_TEST.items():
+                for _valeur in _valeurs:
+                    _referentiels.obtenir_ou_creer(_table, _valeur)
+            _base.valider()
+        finally:
+            _base.fermer()
+        self._application = ApplicationWeb(self._chemin_base)
+        self._client = TestClient(self._application.application)
+
+    def tearDown(self) -> None:
+        """Supprime le dossier temporaire (le client est déjà refermé)."""
+        self._dossier.cleanup()
+
+    def test_listes_saisissables_dans_le_formulaire(self) -> None:
+        """Chaque liste du formulaire est un champ texte avec suggestions."""
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
+        self.assertEqual(_reponse.status_code, 200)
+        for _champ in ("action_public", "canal", "provenance",
+                       "action_photographe", "canal2"):
+            _bloc = bloc_saisissable(_reponse.text, _champ)
+            self.assertIn(f'list="{_champ}-liste"', _bloc)
+            self.assertIn("<datalist", _bloc)
+
+    def test_valeurs_retirees_absentes_des_suggestions(self) -> None:
+        """Une valeur retirée n'est plus proposée en suggestion (138)."""
+        self._client.post(
+            "/listes/retirer",
+            data={"table": "canal", "ancienne": "instagram"},
+        )
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.get(f"/evenements/nouveau?dossier={_dossier}")
+        _bloc = bloc_saisissable(_reponse.text, "canal")
+        self.assertNotIn('<option value="instagram">', _bloc)
+        self.assertIn('<option value="mail">', _bloc)
+
+    def test_canal_inconnu_cree(self) -> None:
+        """Un canal saisi absent du référentiel est créé (138).
+
+        Valeur témoin : « Snapchat » saisi dans Canal du contact —
+        l'événement l'enregistre et le référentiel l'acquiert actif.
+        """
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.post(
+            "/evenements",
+            data={
+                "date": "2025-01-14",
+                "dossier": str(_dossier),
+                "action_public": "Demande",
+                "canal": "Snapchat",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenement = SuiviRepository(_base).lister_par_dossier(
+                _dossier
+            )[0]
+            self.assertEqual(_evenement.canal, "Snapchat")
+            self.assertIn(
+                "Snapchat", ReferentielRepository(_base).lister("canal")
+            )
+        finally:
+            _base.fermer()
+
+    def test_casse_et_accents_reutilisent_l_orthographe(self) -> None:
+        """« INSTAGRAM » réutilise « instagram », sans doublon (138)."""
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.post(
+            "/evenements",
+            data={
+                "date": "2025-01-14",
+                "dossier": str(_dossier),
+                "action_public": "Demande",
+                "canal": "INSTAGRAM",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _evenement = SuiviRepository(_base).lister_par_dossier(
+                _dossier
+            )[0]
+            self.assertEqual(_evenement.canal, "instagram")
+            # Aucun quasi-doublon créé dans le référentiel.
+            _canaux = ReferentielRepository(_base).lister("canal")
+            self.assertEqual(_canaux.count("instagram"), 1)
+            self.assertNotIn("INSTAGRAM", _canaux)
+        finally:
+            _base.fermer()
+
+    def test_prestation_saisie_inconnue_creee(self) -> None:
+        """« + Dossier » accepte une prestation saisie inconnue (138).
+
+        Valeur témoin : « Shooting — Plage » saisi — le couple
+        (« Shooting », « Plage ») est créé et posé sur le dossier.
+        """
+        _reponse = self._client.post(
+            "/dossier",
+            data={
+                "personne": "Alice Martin",
+                "prestation": "Shooting — Plage",
+                "date": "2025-01-14",
+                "action_public": "Demande",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _ligne = _base.connexion.execute(
+                """
+                SELECT pe.nom, pe.detail FROM dossier d
+                JOIN prestation pe ON pe.id = d.prestation_id
+                ORDER BY d.id LIMIT 1
+                """
+            ).fetchone()
+            self.assertEqual(
+                (_ligne["nom"], _ligne["detail"]),
+                ("Shooting", "Plage"),
+            )
+        finally:
+            _base.fermer()
+
+    def test_modification_dossier_prestation_saisie_inconnue(self) -> None:
+        """La modification d'un dossier accepte une saisie inconnue (138)."""
+        _id = creer_dossier(
+            self._chemin_base, "Alice Martin", "Mariage", None
+        )
+        _reponse = self._client.post(
+            f"/dossier/{_id}/modifier",
+            data={
+                "telephone": "",
+                "email": "",
+                "statut_contact": "",
+                "prestation": "Shooting — Plage",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 200)
+        _base = BaseDonnees(self._chemin_base)
+        try:
+            _ligne = _base.connexion.execute(
+                """
+                SELECT pe.nom, pe.detail FROM dossier d
+                JOIN prestation pe ON pe.id = d.prestation_id
+                WHERE d.id = ?
+                """,
+                (_id,),
+            ).fetchone()
+            self.assertEqual(
+                (_ligne["nom"], _ligne["detail"]),
+                ("Shooting", "Plage"),
+            )
+        finally:
+            _base.fermer()
+
+    def test_reaffichage_apres_erreur_maintient_la_saisie(self) -> None:
+        """Après une erreur, la valeur saisie reste dans le champ (138)."""
+        _dossier = creer_dossier(self._chemin_base)
+        _reponse = self._client.post(
+            "/evenements",
+            data={
+                "date": "pas-une-date",
+                "dossier": str(_dossier),
+                "canal": "Snapchat",
+            },
+        )
+        self.assertEqual(_reponse.status_code, 400)
+        self.assertIn(
+            'value="Snapchat"',
+            bloc_saisissable(_reponse.text, "canal"),
+        )
